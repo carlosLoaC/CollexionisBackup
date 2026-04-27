@@ -1,0 +1,94 @@
+{
+  "common": {
+    "loading": "Loading...",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "continue": "Continue",
+    "back": "Back",
+    "errorTitle": "Something went wrong",
+    "errorGeneric": "An unexpected error occurred. Please try again.",
+    "unnamed": "Unnamed"
+  },
+  "economy": {
+    "policyTitle": "Collexionis token policy",
+    "policyVersion": "Policy version",
+    "tokens": {
+      "name": "Collexionis Token",
+      "unitValueUsd": "1 token = $0.001 USD",
+      "balance": "Balance",
+      "consumed": "Consumed",
+      "granted": "Granted",
+      "scarcity": "Scarcity",
+      "visibility": "Visibility",
+      "supply": "Supply"
+    },
+    "plans": {
+      "free": "Free plan",
+      "pro": "Pro plan",
+      "elite": "Elite plan",
+      "upgrade": "Upgrade plan",
+      "currentPlan": "Current plan"
+    },
+    "achievements": {
+      "pionner": "Collexionis Pioneer",
+      "pionnerDescription": "Recognition for the founding collectors of the platform."
+    },
+    "payments": {
+      "sandbox": "Sandbox payment (beta)",
+      "status": {
+        "pending": "Pending",
+        "requiresPayment": "Requires payment",
+        "succeeded": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "refunded": "Refunded"
+      }
+    }
+  },
+  "emails": {
+    "common": {
+      "greeting": "Hi",
+      "brandTagline": "FROM COLLECTORS, FOR COLLECTORS.",
+      "signoff": "The Collexionis team",
+      "footerRights": "© {year} Collexionis. All rights reserved.",
+      "contact": "Questions? Write us at {email}",
+      "unsubscribe": "To stop receiving these messages, reply with SUBJECT: UNSUBSCRIBE"
+    },
+    "pionner": {
+      "subject": "Welcome to Collexionis, pioneer",
+      "preheader": "Your founder status is secured.",
+      "title": "Welcome, pioneer",
+      "body1": "Thank you for believing in Collexionis from day one. Your account has been marked as pioneer and you'll get priority access to the private beta.",
+      "body2": "We'll email you as soon as your Google Play invitation is ready.",
+      "cta": "See the plan",
+      "legal": "This message is sent to users who requested early access."
+    },
+    "verify": {
+      "subject": "Verify your email at Collexionis",
+      "title": "Confirm your email",
+      "body": "Click the button to confirm your email and activate your account.",
+      "cta": "Confirm email",
+      "expires": "This link expires in {minutes} minutes."
+    },
+    "passwordReset": {
+      "subject": "Reset your password",
+      "title": "Password reset request",
+      "body": "We received a request to reset your password. If it wasn't you, ignore this message.",
+      "cta": "Reset password",
+      "expires": "This link expires in {minutes} minutes."
+    }
+  },
+  "legal": {
+    "operator": "Operated by",
+    "lastUpdated": "Last updated",
+    "version": "Version",
+    "contactDpo": "Data officer contact",
+    "readMore": "Read more",
+    "economy": {
+      "title": "Economy and token policy",
+      "intro": "This policy describes how tokens, subscription plans and payments work inside Collexionis."
+    }
+  }
+}

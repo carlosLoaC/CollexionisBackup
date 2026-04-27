@@ -1,0 +1,27 @@
+
+{
+  "compilerOptions": {
+    "ignoreDeprecations": "5.0",
+    "target": "ES2020",
+    "module": "Node16",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "moduleResolution": "node16",
+    "resolveJsonModule": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strictPropertyInitialization": false,
+    "allowSyntheticDefaultImports": true,
+    "paths": {
+      "@collexionis/lib": ["./lib/dist"],
+      "@collexionis/lib/dtos": ["./lib/dist/dtos"],
+      "@collexionis/lib/utils": ["./lib/dist/utils"],
+      "@collexionis/dtos": ["./dtos"],
+      "@collexionis/email": ["./services/email/src"],
+      "@collexionis/*": ["./packages/*/src"],
+      "@/*": ["./apps/web/src/*"]
+    }
+  },
+  "exclude": ["node_modules", "dist"]
+}

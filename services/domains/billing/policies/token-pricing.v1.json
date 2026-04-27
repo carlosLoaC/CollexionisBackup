@@ -1,0 +1,86 @@
+{
+  "$schema": "./token-pricing.schema.json",
+  "policyId": "token-pricing",
+  "version": "1.0.0",
+  "effectiveDate": "2026-04-22",
+  "status": "beta",
+  "description": "Scarcity-aware token pricing policy for advisor/agent matching. All numeric values are provisional and will be recalibrated once we have tester telemetry. Every token ledger entry must store the inputs used by this formula so that prices can be recomputed retroactively when the policy version changes.",
+  "unit": {
+    "aiTokenValueUsd": 0.001,
+    "description": "1 AIToken = USD 0.001 (canonical accounting unit). User-facing prices may be rounded or bundled."
+  },
+  "formula": {
+    "expression": "token_cost_usd = base_infra_cost_usd * scarcity_multiplier * market_friction_multiplier * margin_multiplier",
+    "scarcityMultiplierExpression": "clamp(1 + (1 - supply_ratio) * (1 - visibility_ratio) * (1 / max(rarity_score, 1)), 1.0, 5.0)"
+  },
+  "inputs": {
+    "base_infra_cost_usd": {
+      "description": "Estimated infrastructure cost per advisor/agent match, derived from Render service plan cost divided by projected monthly match volume.",
+      "source": "ops-dashboard",
+      "defaultUsd": 0.002
+    },
+    "rarity_score": {
+      "description": "worldCount — total known copies of the item across the Collexionis universe. Lower values increase price.",
+      "source": "inventory.ItemWorldCount"
+    },
+    "supply_ratio": {
+      "description": "sum(repeated_units_in_user_inventories) / active_collectors. Ratio in [0,1]; higher means the market has more repeated copies available.",
+      "source": "inventory.UserItemDuplicates"
+    },
+    "visibility_ratio": {
+      "description": "exp(-days_since_last_listed / half_life_days). Ratio in (0,1]; higher means the item has been seen recently on the marketplace.",
+      "source": "marketplace.Listing.lastSeenAt",
+      "halfLifeDays": 30
+    }
+  },
+  "multipliers": {
+    "marketFriction": {
+      "default": 1.1,
+      "description": "Friction premium charged for operating the advisor/agent service itself (matchmaking, notifications, dispute handling). Updated by ops team based on support load."
+    },
+    "margin": {
+      "default": 1.25,
+      "description": "Platform margin. Deliberately conservative during beta; will be tuned once conversion data is available."
+    },
+    "scarcityBounds": {
+      "min": 1.0,
+      "max": 5.0,
+      "description": "Scarcity multiplier is clamped to [1.0, 5.0] so that ultra-rare items cannot bankrupt a user's wallet in a single match."
+    }
+  },
+  "entitlements": {
+    "FREE": {
+      "aiTokensMonthly": null,
+      "aiTokensGrantOnJoin": null,
+      "description": "Entitlements deferred during beta. All users currently receive the same access while we measure real usage."
+    },
+    "PRO": {
+      "aiTokensMonthly": null,
+      "aiTokensGrantOnJoin": null
+    },
+    "ELITE": {
+      "aiTokensMonthly": null,
+      "aiTokensGrantOnJoin": null
+    }
+  },
+  "auditability": {
+    "ledgerColumns": [
+      "baseCostUsd",
+      "finalCostUsd",
+      "rarityScore",
+      "supplyRatio",
+      "visibilityRatio",
+      "multipliers",
+      "pricingVersion"
+    ],
+    "requirement": "Every EconomyTokenLedger row MUST persist these columns at transaction time so that a future policy version can recompute historical prices without data loss."
+  },
+  "changeManagement": {
+    "semverRules": {
+      "patch": "Editorial changes, documentation-only, no behavioural effect.",
+      "minor": "Adds inputs or multipliers with safe defaults; backwards compatible.",
+      "major": "Changes formula semantics or clamp bounds; requires a migration strategy for open subscriptions."
+    },
+    "rollout": "New versions must be announced on /legal/economy at least 14 days before the effectiveDate for paid users (beta users may receive shorter notice)."
+  }
+}

@@ -1,0 +1,6 @@
+ALTER TABLE "UserSettings"
+	ADD COLUMN IF NOT EXISTS "locationPrecision" TEXT NOT NULL DEFAULT 'off',
+	ADD COLUMN IF NOT EXISTS "lastLatitude" NUMERIC(9, 6),
+	ADD COLUMN IF NOT EXISTS "lastLongitude" NUMERIC(9, 6),
+	ADD COLUMN IF NOT EXISTS "lastLocationAccuracy" NUMERIC(8, 2),
+	ADD COLUMN IF NOT EXISTS "lastLocationUpdatedAt" TIMESTAMPTZ;

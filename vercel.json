@@ -1,0 +1,6 @@
+{
+  "installCommand": "corepack enable && pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm --filter @collexionis/lib build && pnpm --filter @collexionis/web build",
+  "framework": "nextjs",
+  "outputDirectory": "web/.next"
+}

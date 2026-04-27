@@ -1,0 +1,18 @@
+packages:
+  - lib
+  - web
+  - mobile
+  - services/domains/*
+  - services/platform/*
+
+ignoredBuiltDependencies:
+  - '@nestjs/core'
+  - '@prisma/client'
+  - '@prisma/engines'
+  - core-js
+  - msgpackr-extract
+  - prisma
+  - unrs-resolver
+
+onlyBuiltDependencies:
+  - esbuild

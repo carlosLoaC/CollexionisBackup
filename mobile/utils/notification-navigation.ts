@@ -1,0 +1,151 @@
+import { GovernanceNotification } from '@collexionis/lib';
+
+export type NotificationRoutePath =
+  | '/(tabs)/Notifications'
+  | '/(tabs)/Votations'
+  | '/(tabs)/Wiki'
+  | '/(tabs)/MyShowcase';
+
+export type NotificationNavigationTarget = {
+  pathname: NotificationRoutePath;
+  params?: Record<string, string>;
+  reason: string;
+};
+
+function normalizeType(type: unknown): string {
+  return String(type || '').trim().toUpperCase();
+}
+
+function normalizeActionUrl(actionUrl: unknown): string {
+  return String(actionUrl || '').trim();
+}
+
+function extractSuggestionIdFromActionUrl(actionUrl: string): string | null {
+  const match = actionUrl.match(/\/governance\/suggestions\/([^/?#]+)/i);
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
+function extractSuggestionId(input: {
+  suggestionId?: unknown;
+  actionUrl?: unknown;
+  data?: Record<string, unknown> | undefined;
+}): string | null {
+  const direct = String(input.suggestionId || '').trim();
+  if (direct) return direct;
+
+  const fromData = String(input.data?.suggestionId || '').trim();
+  if (fromData) return fromData;
+
+  const actionUrl = normalizeActionUrl(input.actionUrl || input.data?.actionUrl);
+  if (!actionUrl) return null;
+
+  return extractSuggestionIdFromActionUrl(actionUrl);
+}
+
+function resolveSuggestionTarget(
+  suggestionId: string | null,
+  reason: string,
+): NotificationNavigationTarget {
+  return {
+    pathname: '/(tabs)/Votations',
+    params: suggestionId
+      ? {
+          suggestionId,
+          openInspector: '1',
+          source: 'notification',
+        }
+      : undefined,
+    reason,
+  };
+}
+
+export function resolveNotificationNavigation(entry: GovernanceNotification): NotificationNavigationTarget {
+  const type = normalizeType(entry.type);
+  const actionUrl = normalizeActionUrl(entry.actionUrl);
+  const suggestionId = extractSuggestionId({
+    suggestionId: entry.suggestionId,
+    actionUrl,
+  });
+
+  if (
+    suggestionId ||
+    type.includes('SUGGESTION') ||
+    type.includes('VOTE') ||
+    type.includes('PUBLISHER_REVIEW') ||
+    type.includes('ESCALATED') ||
+    actionUrl.includes('/governance/suggestions/')
+  ) {
+    return resolveSuggestionTarget(suggestionId, 'governance-suggestion');
+  }
+
+  if (
+    type.includes('OFFER') ||
+    type.includes('TRANSACTION') ||
+    type.includes('BID') ||
+    type.includes('PURCHASE')
+  ) {
+    return {
+      pathname: '/(tabs)/MyShowcase',
+      reason: 'market-flow',
+    };
+  }
+
+  if (actionUrl.includes('/wiki/') || type.includes('WIKI')) {
+    return {
+      pathname: '/(tabs)/Wiki',
+      reason: 'wiki-flow',
+    };
+  }
+
+  return {
+    pathname: '/(tabs)/Notifications',
+    reason: 'default-notifications',
+  };
+}
+
+export function resolvePushNavigation(
+  data?: Record<string, unknown>,
+): NotificationNavigationTarget {
+  const type = normalizeType(data?.type);
+  const actionUrl = normalizeActionUrl(data?.actionUrl);
+  const suggestionId = extractSuggestionId({
+    suggestionId: data?.suggestionId,
+    actionUrl,
+    data,
+  });
+
+  if (
+    suggestionId ||
+    type.includes('SUGGESTION') ||
+    type.includes('VOTE') ||
+    type.includes('PUBLISHER_REVIEW') ||
+    type.includes('ESCALATED') ||
+    actionUrl.includes('/governance/suggestions/')
+  ) {
+    return resolveSuggestionTarget(suggestionId, 'push-governance-suggestion');
+  }
+
+  if (
+    type.includes('OFFER') ||
+    type.includes('TRANSACTION') ||
+    type.includes('BID') ||
+    type.includes('PURCHASE')
+  ) {
+    return {
+      pathname: '/(tabs)/MyShowcase',
+      reason: 'push-market-flow',
+    };
+  }
+
+  if (actionUrl.includes('/wiki/') || type.includes('WIKI')) {
+    return {
+      pathname: '/(tabs)/Wiki',
+      reason: 'push-wiki-flow',
+    };
+  }
+
+  return {
+    pathname: '/(tabs)/Notifications',
+    reason: 'push-default-notifications',
+  };
+}

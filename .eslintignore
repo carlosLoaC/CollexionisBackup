@@ -1,0 +1,39 @@
+# Prisma
+packages/prisma/prisma/schema.prisma
+
+# Node modules
+node_modules/
+dist/
+.next/
+.expo/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+**/node_modules
+
+# Build outputs
+build/
+out/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Turbo
+.turbo/

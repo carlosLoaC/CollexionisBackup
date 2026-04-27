@@ -1,0 +1,198 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+  DESIGN TOKENS
+  ============================================================================
+  Sourced directly from @collexionis/lib via runtime CSS injection in layout.tsx
+*/
+
+/* ============================================================================
+   BASE RESET
+   ============================================================================
+*/
+@layer base {
+  *,
+  ::before,
+  ::after {
+    @apply border-border;
+  }
+
+  html {
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  body {
+    @apply text-primary antialiased;
+    background: linear-gradient(
+      180deg,
+      hsl(var(--cx-background)) 0%,
+      hsl(var(--cx-surface)) 55%,
+      hsl(var(--cx-surface-alt)) 100%
+    );
+    min-height: 100vh;
+  }
+
+  /* Prevent browser autofill from breaking dark input styling */
+  input:-webkit-autofill,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: hsl(var(--cx-text-primary));
+    caret-color: hsl(var(--cx-text-primary));
+    box-shadow: 0 0 0px 1000px hsl(var(--cx-surface)) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+}
+
+/* ============================================================================
+   THEME ACTIVATION
+   ============================================================================
+   Default theme is applied at root.
+   Additional themes are applied via class.
+*/
+
+/* Default (root) → tokens.css already defines :root */
+.petrolio,
+.amatista,
+.dark,
+.light {
+  /* theme scope only, tokens already defined */
+}
+
+/* ============================================================================
+   BACKGROUND ATMOSPHERE (OPTIONAL, NON-BRANDING)
+   ============================================================================
+   Uses tokens only. Safe to remove per product.
+*/
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+
+  background:
+    radial-gradient(
+      1200px 600px at 18% 12%,
+      hsl(var(--cx-primary-500) / 0.12),
+      transparent 60%
+    ),
+    radial-gradient(
+      900px 520px at 85% 18%,
+      hsl(var(--cx-accent-500) / 0.10),
+      transparent 60%
+    );
+
+  background-repeat: no-repeat;
+}
+
+/* ============================================================================
+   LINKS
+   ============================================================================
+*/
+
+a {
+  color: hsl(var(--cx-text-secondary));
+  transition: color 0.2s ease;
+}
+
+a:hover {
+  color: hsl(var(--cx-text-primary));
+}
+
+/* ============================================================================
+   SELECTION & FOCUS
+   ============================================================================
+*/
+
+::selection {
+  background-color: hsl(var(--cx-primary-500) / 0.25);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px hsl(var(--cx-focus) / 0.6);
+}
+
+/* ==========================================================================
+   MATCH AURA
+   ========================================================================== */
+
+.match-aura-soft,
+.match-aura-white {
+  background: radial-gradient(
+    circle at center,
+    hsl(var(--accent) / 0.26) 0%,
+    hsl(var(--accent) / 0.16) 38%,
+    hsl(var(--accent) / 0.06) 60%,
+    transparent 82%
+  );
+  filter: blur(12px);
+  opacity: 0.9;
+  transform: scale(1.03);
+}
+
+.match-aura-strong,
+.match-aura-gold {
+  background: radial-gradient(
+    circle at center,
+    hsl(var(--accent) / 0.52) 0%,
+    hsl(var(--accent) / 0.3) 34%,
+    hsl(var(--accent) / 0.12) 58%,
+    transparent 82%
+  );
+  filter: blur(14px);
+  opacity: 1;
+  transform: scale(1.04);
+}
+
+.match-border-white {
+  border: 2px solid hsl(var(--accent) / 0.5);
+}
+
+.match-aura-pulse-strong,
+.match-aura-pulse-gold {
+  animation: match-aura-breath-strong 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes match-aura-breath-strong {
+  0% {
+    transform: scale(1.035);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.035);
+    opacity: 0.88;
+  }
+}
+
+/* ==========================================================================
+   BRANDED LOADER SHIMMER
+   ========================================================================== */
+
+@keyframes cx-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+/* ==========================================================================
+   CTA BUTTON STYLES (CALL-TO-ACTION)
+   ========================================================================== */
+
+.btn-cta {
+  @apply bg-gradient-to-b from-ui-cta-bg to-[hsl(var(--cx-ui-cta-bg)/0.88)]
+    border-[2.5px] border-ui-cta-border
+    text-ui-cta-text font-semibold
+    shadow-[0_6px_20px_hsl(var(--cx-ui-cta-bg)/0.42),inset_0_1px_0_hsl(255,255,255,0.25),inset_0_-2px_6px_hsl(var(--cx-background)/0.2)]
+    hover:shadow-[0_8px_24px_hsl(var(--cx-ui-cta-bg)/0.5),inset_0_1px_0_hsl(255,255,255,0.25),inset_0_-2px_6px_hsl(var(--cx-background)/0.2)];
+}

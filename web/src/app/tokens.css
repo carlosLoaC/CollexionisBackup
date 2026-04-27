@@ -1,0 +1,579 @@
+:root {
+  --cx-background: 194 68% 14%;
+  --cx-surface: 229 63% 5%;
+  --cx-surface-alt: 220 60% 10%;
+  --cx-card: 220 60% 10%;
+  --cx-border: 279 10% 53%;
+  --cx-input: 279 10% 53%;
+  --cx-ring: 47 55% 78%;
+
+  --cx-text-primary: 40 26% 93%;
+  --cx-text-secondary: 40 26% 93%;
+  --cx-text-muted: 40 26% 93%;
+  --cx-text-inverse: 194 68% 14%;
+
+  --cx-primary: 40 26% 93%;
+  --cx-primary-foreground: 194 68% 14%;
+  --cx-secondary: 279 10% 53%;
+  --cx-secondary-foreground: 40 26% 93%;
+  --cx-accent: 47 55% 78%;
+  --cx-accent-foreground: 220 60% 10%;
+
+  --cx-muted: 220 60% 10%;
+  --cx-muted-foreground: 40 26% 93%;
+
+  --cx-destructive: 279 10% 53%;
+  --cx-destructive-foreground: 40 26% 93%;
+
+  --cx-success: 279 10% 53%;
+  --cx-warning: 47 55% 78%;
+  --cx-error: 279 10% 53%;
+  --cx-info: 40 26% 93%;
+
+  --cx-focus: 47 55% 78%;
+
+  /* UI semantic tokens: cards / lists / checklist */
+  --cx-ui-card-bg-top: 214 55% 12%;
+  --cx-ui-card-bg-bottom: 220 56% 9%;
+  --cx-ui-card-border: 220 24% 31%;
+  --cx-ui-card-border-soft: 220 18% 24%;
+  --cx-ui-card-glow: 47 55% 78%;
+  --cx-ui-card-overlay: 220 60% 8%;
+
+  --cx-ui-badge-bg: 220 54% 10%;
+  --cx-ui-badge-text: 40 26% 93%;
+  --cx-ui-badge-border: 220 22% 30%;
+  --cx-ui-badge-accent-text: 47 55% 78%;
+
+  --cx-ui-title: 40 26% 93%;
+  --cx-ui-meta: 40 20% 78%;
+  --cx-ui-subtle: 40 16% 66%;
+
+  --cx-ui-button-bg: 220 48% 14%;
+  --cx-ui-button-hover: 220 48% 18%;
+  --cx-ui-button-border: 220 24% 33%;
+
+  --cx-ui-cta-bg: 47 55% 78%;
+  --cx-ui-cta-text: 220 60% 9%;
+  --cx-ui-cta-border: 47 52% 72%;
+
+  --cx-ui-progress-track: 220 24% 20%;
+  --cx-ui-progress-start: 47 55% 78%;
+  --cx-ui-progress-end: 279 10% 53%;
+
+  --cx-ui-list-bg: 220 52% 10%;
+  --cx-ui-list-hover: 220 48% 14%;
+  --cx-ui-list-border: 220 23% 30%;
+  --cx-ui-list-chip-bg: 220 28% 16%;
+  --cx-ui-list-chip-text: 40 20% 82%;
+
+  --cx-ui-check-on-bg: 47 55% 78%;
+  --cx-ui-check-on-text: 220 60% 10%;
+  --cx-ui-check-on-border: 47 52% 72%;
+  --cx-ui-check-on-ring: 47 55% 78%;
+  --cx-ui-check-off-bg: 220 40% 12%;
+  --cx-ui-check-off-text: 40 20% 84%;
+  --cx-ui-check-off-border: 220 22% 32%;
+  --cx-ui-check-hover-bg: 220 44% 16%;
+  --cx-ui-check-hover-border: 47 40% 66%;
+  --cx-ui-check-counter-bg: 220 60% 10%;
+  --cx-ui-check-counter-text: 47 55% 78%;
+  --cx-ui-check-counter-border: 47 40% 66%;
+
+  --cx-primary-50: 40 26% 93%;
+  --cx-primary-100: 40 26% 93%;
+  --cx-primary-200: 40 26% 93%;
+  --cx-primary-300: 40 26% 93%;
+  --cx-primary-400: 40 26% 93%;
+  --cx-primary-500: 40 26% 93%;
+  --cx-primary-600: 40 26% 93%;
+  --cx-primary-700: 40 26% 93%;
+  --cx-primary-800: 40 26% 93%;
+  --cx-primary-900: 40 26% 93%;
+
+  --cx-secondary-50: 279 10% 53%;
+  --cx-secondary-100: 279 10% 53%;
+  --cx-secondary-200: 279 10% 53%;
+  --cx-secondary-300: 279 10% 53%;
+  --cx-secondary-400: 279 10% 53%;
+  --cx-secondary-500: 279 10% 53%;
+  --cx-secondary-600: 279 10% 53%;
+  --cx-secondary-700: 279 10% 53%;
+  --cx-secondary-800: 279 10% 53%;
+  --cx-secondary-900: 279 10% 53%;
+
+  --cx-accent-50: 47 55% 78%;
+  --cx-accent-100: 47 55% 78%;
+  --cx-accent-200: 47 55% 78%;
+  --cx-accent-300: 47 55% 78%;
+  --cx-accent-400: 47 55% 78%;
+  --cx-accent-500: 47 55% 78%;
+  --cx-accent-600: 47 55% 78%;
+  --cx-accent-700: 47 55% 78%;
+  --cx-accent-800: 47 55% 78%;
+  --cx-accent-900: 47 55% 78%;
+}
+
+.petrolio {
+  --cx-background: 194 68% 14%;
+  --cx-surface: 229 63% 5%;
+  --cx-surface-alt: 220 60% 10%;
+  --cx-card: 220 60% 10%;
+  --cx-border: 279 10% 53%;
+  --cx-input: 279 10% 53%;
+  --cx-ring: 47 55% 78%;
+
+  --cx-text-primary: 40 26% 93%;
+  --cx-text-secondary: 40 26% 93%;
+  --cx-text-muted: 40 26% 93%;
+  --cx-text-inverse: 194 68% 14%;
+
+  --cx-primary: 40 26% 93%;
+  --cx-primary-foreground: 194 68% 14%;
+  --cx-secondary: 279 10% 53%;
+  --cx-secondary-foreground: 40 26% 93%;
+  --cx-accent: 47 55% 78%;
+  --cx-accent-foreground: 220 60% 10%;
+
+  --cx-muted: 220 60% 10%;
+  --cx-muted-foreground: 40 26% 93%;
+
+  --cx-destructive: 279 10% 53%;
+  --cx-destructive-foreground: 40 26% 93%;
+
+  --cx-success: 279 10% 53%;
+  --cx-warning: 47 55% 78%;
+  --cx-error: 279 10% 53%;
+  --cx-info: 40 26% 93%;
+
+  --cx-focus: 47 55% 78%;
+
+  /* UI semantic tokens: cards / lists / checklist */
+  --cx-ui-card-bg-top: 214 55% 12%;
+  --cx-ui-card-bg-bottom: 220 56% 9%;
+  --cx-ui-card-border: 220 24% 31%;
+  --cx-ui-card-border-soft: 220 18% 24%;
+  --cx-ui-card-glow: 47 55% 78%;
+  --cx-ui-card-overlay: 220 60% 8%;
+
+  --cx-ui-badge-bg: 220 54% 10%;
+  --cx-ui-badge-text: 40 26% 93%;
+  --cx-ui-badge-border: 220 22% 30%;
+  --cx-ui-badge-accent-text: 47 55% 78%;
+
+  --cx-ui-title: 40 26% 93%;
+  --cx-ui-meta: 40 20% 78%;
+  --cx-ui-subtle: 40 16% 66%;
+
+  --cx-ui-button-bg: 220 48% 14%;
+  --cx-ui-button-hover: 220 48% 18%;
+  --cx-ui-button-border: 220 24% 33%;
+
+  --cx-ui-cta-bg: 47 55% 78%;
+  --cx-ui-cta-text: 220 60% 9%;
+  --cx-ui-cta-border: 47 52% 72%;
+
+  --cx-ui-progress-track: 220 24% 20%;
+  --cx-ui-progress-start: 47 55% 78%;
+  --cx-ui-progress-end: 279 10% 53%;
+
+  --cx-ui-list-bg: 220 52% 10%;
+  --cx-ui-list-hover: 220 48% 14%;
+  --cx-ui-list-border: 220 23% 30%;
+  --cx-ui-list-chip-bg: 220 28% 16%;
+  --cx-ui-list-chip-text: 40 20% 82%;
+
+  --cx-ui-check-on-bg: 47 55% 78%;
+  --cx-ui-check-on-text: 220 60% 10%;
+  --cx-ui-check-on-border: 47 52% 72%;
+  --cx-ui-check-on-ring: 47 55% 78%;
+  --cx-ui-check-off-bg: 220 40% 12%;
+  --cx-ui-check-off-text: 40 20% 84%;
+  --cx-ui-check-off-border: 220 22% 32%;
+  --cx-ui-check-hover-bg: 220 44% 16%;
+  --cx-ui-check-hover-border: 47 40% 66%;
+  --cx-ui-check-counter-bg: 220 60% 10%;
+  --cx-ui-check-counter-text: 47 55% 78%;
+  --cx-ui-check-counter-border: 47 40% 66%;
+
+  --cx-primary-50: 40 26% 93%;
+  --cx-primary-100: 40 26% 93%;
+  --cx-primary-200: 40 26% 93%;
+  --cx-primary-300: 40 26% 93%;
+  --cx-primary-400: 40 26% 93%;
+  --cx-primary-500: 40 26% 93%;
+  --cx-primary-600: 40 26% 93%;
+  --cx-primary-700: 40 26% 93%;
+  --cx-primary-800: 40 26% 93%;
+  --cx-primary-900: 40 26% 93%;
+
+  --cx-secondary-50: 279 10% 53%;
+  --cx-secondary-100: 279 10% 53%;
+  --cx-secondary-200: 279 10% 53%;
+  --cx-secondary-300: 279 10% 53%;
+  --cx-secondary-400: 279 10% 53%;
+  --cx-secondary-500: 279 10% 53%;
+  --cx-secondary-600: 279 10% 53%;
+  --cx-secondary-700: 279 10% 53%;
+  --cx-secondary-800: 279 10% 53%;
+  --cx-secondary-900: 279 10% 53%;
+
+  --cx-accent-50: 47 55% 78%;
+  --cx-accent-100: 47 55% 78%;
+  --cx-accent-200: 47 55% 78%;
+  --cx-accent-300: 47 55% 78%;
+  --cx-accent-400: 47 55% 78%;
+  --cx-accent-500: 47 55% 78%;
+  --cx-accent-600: 47 55% 78%;
+  --cx-accent-700: 47 55% 78%;
+  --cx-accent-800: 47 55% 78%;
+  --cx-accent-900: 47 55% 78%;
+}
+
+.amatista {
+  --cx-background: 262 36% 7%;
+  --cx-surface: 264 32% 11%;
+  --cx-surface-alt: 258 24% 16%;
+  --cx-card: 264 32% 11%;
+  --cx-border: 268 18% 28%;
+  --cx-input: 268 18% 28%;
+  --cx-ring: 270 70% 58%;
+
+  --cx-text-primary: 260 18% 92%;
+  --cx-text-secondary: 260 18% 72%;
+  --cx-text-muted: 260 18% 72%;
+  --cx-text-inverse: 270 100% 97%;
+
+  --cx-primary: 270 70% 58%;
+  --cx-primary-foreground: 270 100% 97%;
+  --cx-secondary: 285 40% 42%;
+  --cx-secondary-foreground: 270 32% 92%;
+  --cx-accent: 310 70% 62%;
+  --cx-accent-foreground: 270 100% 97%;
+
+  --cx-muted: 258 24% 16%;
+  --cx-muted-foreground: 260 18% 72%;
+
+  --cx-destructive: 0 62% 48%;
+  --cx-destructive-foreground: 0 0% 98%;
+
+  --cx-success: 285 40% 42%;
+  --cx-warning: 310 70% 62%;
+  --cx-error: 0 62% 48%;
+  --cx-info: 270 70% 58%;
+
+  --cx-focus: 270 70% 58%;
+
+  /* UI semantic tokens: cards / lists / checklist */
+  --cx-ui-card-bg-top: 264 34% 13%;
+  --cx-ui-card-bg-bottom: 262 34% 10%;
+  --cx-ui-card-border: 268 20% 30%;
+  --cx-ui-card-border-soft: 268 18% 24%;
+  --cx-ui-card-glow: 310 70% 62%;
+  --cx-ui-card-overlay: 262 30% 9%;
+
+  --cx-ui-badge-bg: 262 32% 12%;
+  --cx-ui-badge-text: 260 18% 92%;
+  --cx-ui-badge-border: 268 18% 30%;
+  --cx-ui-badge-accent-text: 310 70% 62%;
+
+  --cx-ui-title: 260 18% 92%;
+  --cx-ui-meta: 260 16% 78%;
+  --cx-ui-subtle: 260 14% 66%;
+
+  --cx-ui-button-bg: 264 30% 16%;
+  --cx-ui-button-hover: 264 30% 20%;
+  --cx-ui-button-border: 268 18% 30%;
+
+  --cx-ui-cta-bg: 310 70% 62%;
+  --cx-ui-cta-text: 270 100% 97%;
+  --cx-ui-cta-border: 310 66% 56%;
+
+  --cx-ui-progress-track: 262 20% 20%;
+  --cx-ui-progress-start: 310 70% 62%;
+  --cx-ui-progress-end: 270 70% 58%;
+
+  --cx-ui-list-bg: 264 30% 12%;
+  --cx-ui-list-hover: 264 30% 16%;
+  --cx-ui-list-border: 268 18% 30%;
+  --cx-ui-list-chip-bg: 262 24% 18%;
+  --cx-ui-list-chip-text: 260 16% 82%;
+
+  --cx-ui-check-on-bg: 310 70% 62%;
+  --cx-ui-check-on-text: 270 100% 97%;
+  --cx-ui-check-on-border: 310 66% 56%;
+  --cx-ui-check-on-ring: 310 70% 62%;
+  --cx-ui-check-off-bg: 262 24% 16%;
+  --cx-ui-check-off-text: 260 16% 84%;
+  --cx-ui-check-off-border: 268 18% 30%;
+  --cx-ui-check-hover-bg: 262 26% 20%;
+  --cx-ui-check-hover-border: 310 54% 60%;
+  --cx-ui-check-counter-bg: 262 36% 7%;
+  --cx-ui-check-counter-text: 310 70% 62%;
+  --cx-ui-check-counter-border: 310 54% 60%;
+
+  --cx-primary-50: 270 70% 58%;
+  --cx-primary-100: 270 70% 58%;
+  --cx-primary-200: 270 70% 58%;
+  --cx-primary-300: 270 70% 58%;
+  --cx-primary-400: 270 70% 58%;
+  --cx-primary-500: 270 70% 58%;
+  --cx-primary-600: 270 70% 58%;
+  --cx-primary-700: 270 70% 58%;
+  --cx-primary-800: 270 70% 58%;
+  --cx-primary-900: 270 70% 58%;
+
+  --cx-secondary-50: 285 40% 42%;
+  --cx-secondary-100: 285 40% 42%;
+  --cx-secondary-200: 285 40% 42%;
+  --cx-secondary-300: 285 40% 42%;
+  --cx-secondary-400: 285 40% 42%;
+  --cx-secondary-500: 285 40% 42%;
+  --cx-secondary-600: 285 40% 42%;
+  --cx-secondary-700: 285 40% 42%;
+  --cx-secondary-800: 285 40% 42%;
+  --cx-secondary-900: 285 40% 42%;
+
+  --cx-accent-50: 310 70% 62%;
+  --cx-accent-100: 310 70% 62%;
+  --cx-accent-200: 310 70% 62%;
+  --cx-accent-300: 310 70% 62%;
+  --cx-accent-400: 310 70% 62%;
+  --cx-accent-500: 310 70% 62%;
+  --cx-accent-600: 310 70% 62%;
+  --cx-accent-700: 310 70% 62%;
+  --cx-accent-800: 310 70% 62%;
+  --cx-accent-900: 310 70% 62%;
+}
+
+.dark {
+  --cx-background: 240 10% 4%;
+  --cx-surface: 240 10% 7%;
+  --cx-surface-alt: 240 4% 16%;
+  --cx-card: 240 10% 7%;
+  --cx-border: 240 4% 18%;
+  --cx-input: 240 4% 18%;
+  --cx-ring: 240 5% 64%;
+
+  --cx-text-primary: 0 0% 98%;
+  --cx-text-secondary: 240 5% 64%;
+  --cx-text-muted: 240 5% 64%;
+  --cx-text-inverse: 240 6% 10%;
+
+  --cx-primary: 0 0% 98%;
+  --cx-primary-foreground: 240 6% 10%;
+  --cx-secondary: 240 4% 16%;
+  --cx-secondary-foreground: 0 0% 98%;
+  --cx-accent: 210 24% 82%;
+  --cx-accent-foreground: 240 6% 10%;
+
+  --cx-muted: 240 4% 16%;
+  --cx-muted-foreground: 240 5% 64%;
+
+  --cx-destructive: 0 62% 48%;
+  --cx-destructive-foreground: 0 0% 98%;
+
+  --cx-success: 240 4% 16%;
+  --cx-warning: 210 24% 82%;
+  --cx-error: 0 62% 48%;
+  --cx-info: 0 0% 98%;
+
+  --cx-focus: 240 5% 64%;
+
+  /* UI semantic tokens: cards / lists / checklist */
+  --cx-ui-card-bg-top: 240 10% 9%;
+  --cx-ui-card-bg-bottom: 240 10% 7%;
+  --cx-ui-card-border: 240 4% 20%;
+  --cx-ui-card-border-soft: 240 4% 16%;
+  --cx-ui-card-glow: 240 5% 64%;
+  --cx-ui-card-overlay: 240 10% 6%;
+
+  --cx-ui-badge-bg: 240 10% 9%;
+  --cx-ui-badge-text: 0 0% 98%;
+  --cx-ui-badge-border: 240 4% 20%;
+  --cx-ui-badge-accent-text: 0 0% 98%;
+
+  --cx-ui-title: 0 0% 98%;
+  --cx-ui-meta: 240 5% 74%;
+  --cx-ui-subtle: 240 5% 64%;
+
+  --cx-ui-button-bg: 240 10% 10%;
+  --cx-ui-button-hover: 240 10% 13%;
+  --cx-ui-button-border: 240 4% 20%;
+
+  --cx-ui-cta-bg: 0 0% 98%;
+  --cx-ui-cta-text: 240 10% 4%;
+  --cx-ui-cta-border: 240 5% 84%;
+
+  --cx-ui-progress-track: 240 4% 18%;
+  --cx-ui-progress-start: 0 0% 98%;
+  --cx-ui-progress-end: 240 5% 64%;
+
+  --cx-ui-list-bg: 240 10% 8%;
+  --cx-ui-list-hover: 240 10% 11%;
+  --cx-ui-list-border: 240 4% 20%;
+  --cx-ui-list-chip-bg: 240 4% 16%;
+  --cx-ui-list-chip-text: 240 5% 78%;
+
+  --cx-ui-check-on-bg: 0 0% 98%;
+  --cx-ui-check-on-text: 240 6% 10%;
+  --cx-ui-check-on-border: 0 0% 92%;
+  --cx-ui-check-on-ring: 240 5% 64%;
+  --cx-ui-check-off-bg: 240 4% 16%;
+  --cx-ui-check-off-text: 240 5% 78%;
+  --cx-ui-check-off-border: 240 4% 20%;
+  --cx-ui-check-hover-bg: 240 4% 20%;
+  --cx-ui-check-hover-border: 240 5% 64%;
+  --cx-ui-check-counter-bg: 240 6% 10%;
+  --cx-ui-check-counter-text: 0 0% 98%;
+  --cx-ui-check-counter-border: 0 0% 98%;
+
+  --cx-primary-50: 0 0% 98%;
+  --cx-primary-100: 0 0% 98%;
+  --cx-primary-200: 0 0% 98%;
+  --cx-primary-300: 0 0% 98%;
+  --cx-primary-400: 0 0% 98%;
+  --cx-primary-500: 0 0% 98%;
+  --cx-primary-600: 0 0% 98%;
+  --cx-primary-700: 0 0% 98%;
+  --cx-primary-800: 0 0% 98%;
+  --cx-primary-900: 0 0% 98%;
+
+  --cx-secondary-50: 240 4% 16%;
+  --cx-secondary-100: 240 4% 16%;
+  --cx-secondary-200: 240 4% 16%;
+  --cx-secondary-300: 240 4% 16%;
+  --cx-secondary-400: 240 4% 16%;
+  --cx-secondary-500: 240 4% 16%;
+  --cx-secondary-600: 240 4% 16%;
+  --cx-secondary-700: 240 4% 16%;
+  --cx-secondary-800: 240 4% 16%;
+  --cx-secondary-900: 240 4% 16%;
+
+  --cx-accent-50: 210 24% 82%;
+  --cx-accent-100: 210 24% 82%;
+  --cx-accent-200: 210 24% 82%;
+  --cx-accent-300: 210 24% 82%;
+  --cx-accent-400: 210 24% 82%;
+  --cx-accent-500: 210 24% 82%;
+  --cx-accent-600: 210 24% 82%;
+  --cx-accent-700: 210 24% 82%;
+  --cx-accent-800: 210 24% 82%;
+  --cx-accent-900: 210 24% 82%;
+}
+
+.light {
+  --cx-background: 0 0% 100%;
+  --cx-surface: 0 0% 100%;
+  --cx-surface-alt: 240 5% 96%;
+  --cx-card: 0 0% 100%;
+  --cx-border: 240 6% 90%;
+  --cx-input: 240 6% 90%;
+  --cx-ring: 240 5% 64%;
+
+  --cx-text-primary: 240 10% 4%;
+  --cx-text-secondary: 240 4% 46%;
+  --cx-text-muted: 240 4% 46%;
+  --cx-text-inverse: 0 0% 98%;
+
+  --cx-primary: 240 6% 10%;
+  --cx-primary-foreground: 0 0% 98%;
+  --cx-secondary: 215 32% 30%;
+  --cx-secondary-foreground: 0 0% 98%;
+  --cx-accent: 190 45% 38%;
+  --cx-accent-foreground: 0 0% 98%;
+
+  --cx-muted: 240 5% 96%;
+  --cx-muted-foreground: 240 4% 46%;
+
+  --cx-destructive: 0 62% 48%;
+  --cx-destructive-foreground: 0 0% 98%;
+
+  --cx-success: 215 32% 30%;
+  --cx-warning: 190 45% 38%;
+  --cx-error: 0 62% 48%;
+  --cx-info: 240 6% 10%;
+
+  --cx-focus: 240 5% 64%;
+
+  /* UI semantic tokens: cards / lists / checklist */
+  --cx-ui-card-bg-top: 0 0% 100%;
+  --cx-ui-card-bg-bottom: 240 5% 98%;
+  --cx-ui-card-border: 240 6% 86%;
+  --cx-ui-card-border-soft: 240 6% 92%;
+  --cx-ui-card-glow: 190 45% 38%;
+  --cx-ui-card-overlay: 240 5% 95%;
+
+  --cx-ui-badge-bg: 0 0% 100%;
+  --cx-ui-badge-text: 240 10% 4%;
+  --cx-ui-badge-border: 240 6% 86%;
+  --cx-ui-badge-accent-text: 190 45% 38%;
+
+  --cx-ui-title: 240 10% 4%;
+  --cx-ui-meta: 240 4% 38%;
+  --cx-ui-subtle: 240 4% 46%;
+
+  --cx-ui-button-bg: 240 5% 98%;
+  --cx-ui-button-hover: 240 5% 94%;
+  --cx-ui-button-border: 240 6% 86%;
+
+  --cx-ui-cta-bg: 190 45% 38%;
+  --cx-ui-cta-text: 0 0% 100%;
+  --cx-ui-cta-border: 190 42% 32%;
+
+  --cx-ui-progress-track: 240 5% 91%;
+  --cx-ui-progress-start: 190 45% 38%;
+  --cx-ui-progress-end: 215 32% 30%;
+
+  --cx-ui-list-bg: 0 0% 100%;
+  --cx-ui-list-hover: 240 5% 96%;
+  --cx-ui-list-border: 240 6% 88%;
+  --cx-ui-list-chip-bg: 240 5% 94%;
+  --cx-ui-list-chip-text: 240 4% 34%;
+
+  --cx-ui-check-on-bg: 240 6% 10%;
+  --cx-ui-check-on-text: 0 0% 98%;
+  --cx-ui-check-on-border: 240 6% 16%;
+  --cx-ui-check-on-ring: 190 45% 38%;
+  --cx-ui-check-off-bg: 240 5% 98%;
+  --cx-ui-check-off-text: 240 4% 34%;
+  --cx-ui-check-off-border: 240 6% 86%;
+  --cx-ui-check-hover-bg: 240 5% 94%;
+  --cx-ui-check-hover-border: 190 45% 38%;
+  --cx-ui-check-counter-bg: 0 0% 100%;
+  --cx-ui-check-counter-text: 240 6% 10%;
+  --cx-ui-check-counter-border: 240 6% 16%;
+
+  --cx-primary-50: 240 6% 10%;
+  --cx-primary-100: 240 6% 10%;
+  --cx-primary-200: 240 6% 10%;
+  --cx-primary-300: 240 6% 10%;
+  --cx-primary-400: 240 6% 10%;
+  --cx-primary-500: 240 6% 10%;
+  --cx-primary-600: 240 6% 10%;
+  --cx-primary-700: 240 6% 10%;
+  --cx-primary-800: 240 6% 10%;
+  --cx-primary-900: 240 6% 10%;
+
+  --cx-secondary-50: 215 32% 30%;
+  --cx-secondary-100: 215 32% 30%;
+  --cx-secondary-200: 215 32% 30%;
+  --cx-secondary-300: 215 32% 30%;
+  --cx-secondary-400: 215 32% 30%;
+  --cx-secondary-500: 215 32% 30%;
+  --cx-secondary-600: 215 32% 30%;
+  --cx-secondary-700: 215 32% 30%;
+  --cx-secondary-800: 215 32% 30%;
+  --cx-secondary-900: 215 32% 30%;
+
+  --cx-accent-50: 190 45% 38%;
+  --cx-accent-100: 190 45% 38%;
+  --cx-accent-200: 190 45% 38%;
+  --cx-accent-300: 190 45% 38%;
+  --cx-accent-400: 190 45% 38%;
+  --cx-accent-500: 190 45% 38%;
+  --cx-accent-600: 190 45% 38%;
+  --cx-accent-700: 190 45% 38%;
+  --cx-accent-800: 190 45% 38%;
+  --cx-accent-900: 190 45% 38%;
+}

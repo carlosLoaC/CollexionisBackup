@@ -1,0 +1,407 @@
+import { buildListMarkerMetrics, getDefaultBrushColors, ListBrushMarker } from '@/components/features/ListBrushMarker';
+import { getStandardListLayoutContract } from '@/components/features/card-standard';
+import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
+import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { Fonts, withAlpha } from '@/constants/globals';
+import { formatItemNumber } from '@/utils/format-item-number';
+import { useThemePalette } from '@/hooks/use-theme-palette';
+import React, { useEffect, useRef } from 'react';
+import {
+    Animated,
+    GestureResponderEvent,
+    Image,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    useWindowDimensions,
+    View,
+} from 'react-native';
+
+const ITEM_LIST_GRAY = {
+  bg: '#6E6E6E',
+  border: '#565656',
+  imageBg: '#888888',
+  imageBorder: '#626262',
+  imageVeil: 'rgba(72, 72, 72, 0.52)',
+  title: '#F2F2F2',
+  secondary: '#E0E0E0',
+  meta: '#C8C8C8',
+  progress: '#EFEFEF',
+};
+
+export type ItemUserStatus = 'NONE' | 'OWNED' | 'MULTIPLE' | 'WISHLISTED';
+
+export interface ItemListProps {
+  id: string;
+  number?: string | number;
+  name?: string;
+  nickname?: string;
+  imageUrl?: string;
+  collectionName?: string;
+  manufacturer?: string;
+  year?: number;
+  condition?: string;
+  rarity?: string;
+  userStatus?: ItemUserStatus;
+  userCopies?: number;
+  isNew?: boolean;
+  newCount?: number;
+  statusLabel?: string;
+  actionLabel?: string;
+  actionDisabled?: boolean;
+  isTransitioning?: boolean;
+  onSelect?: () => void;
+  onAction?: () => void;
+  onLongPress?: (event: GestureResponderEvent) => void;
+  delayLongPress?: number;
+  density?: 'xs' | 'sm' | 'md' | 'lg';
+}
+
+export function ItemList({
+  number,
+  name,
+  nickname,
+  imageUrl,
+  collectionName,
+  manufacturer,
+  year,
+  rarity,
+  userStatus = 'NONE',
+  userCopies = 0,
+  isNew = false,
+  newCount = 0,
+  density = 'md',
+  statusLabel,
+  actionLabel,
+  actionDisabled = false,
+  isTransitioning = false,
+  onAction,
+  onSelect,
+  onLongPress,
+  delayLongPress,
+}: ItemListProps) {
+  const palette = useThemePalette();
+  const { width: screenWidth } = useWindowDimensions();
+  const isOwned = userStatus === 'OWNED' || userStatus === 'MULTIPLE';
+  const densityResolved = density === 'lg' ? 'md' : density || getFeatureDensity(screenWidth);
+  const metrics = getFeatureListMetrics(screenWidth, densityResolved);
+  const standardLayout = getStandardListLayoutContract(metrics);
+  const isXs = metrics.isXs;
+  const isSm = metrics.isSm;
+
+  // Animación de transición
+  const glowAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (isTransitioning && isOwned) {
+      // Pulso sutil en el brillo cuando se obtiene
+      Animated.sequence([
+        Animated.timing(glowAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(glowAnim, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [isTransitioning, isOwned, glowAnim]);
+
+  const scale = metrics.scale;
+  const mediaWidth = metrics.mediaWidth;
+  const rightBlockWidth = metrics.rightBlockNarrow;
+  const titleSize = metrics.titleSize;
+  const titleLineHeight = metrics.titleLineHeight;
+  const titleBlockMinHeight = metrics.titleBlockMinHeight;
+  const tagSize = metrics.tagSize;
+  const metaSize = metrics.metaSize;
+  const counterFontSize = Math.round((isXs ? 10 : 11) * scale);
+  const counterHeight = Math.round((isXs ? 18 : 19) * scale);
+  const counterMinWidth = Math.round((isXs ? 18 : 19) * scale);
+  const counterPaddingX = Math.max(4, Math.round(5 * scale));
+  const normalizedNumber = formatItemNumber(number);
+  const titleText = normalizedNumber ? `${normalizedNumber} - ${name || 'Sin nombre'}` : name || 'Sin nombre';
+  const markerTextValue = String(nickname || '').trim().slice(0, 10);
+  const markerFontSize = Math.round((isXs ? 7 : isSm ? 8 : 9) * scale);
+  const markerMetrics = buildListMarkerMetrics(mediaWidth, markerFontSize);
+  const markerColors = getDefaultBrushColors(palette.card, palette.uiBadgeAccentText);
+  const topMetaLine = collectionName || '—';
+  const bottomMetaLine = formatPublisherYearLine(manufacturer, year) || rarity || '—';
+  const copiesValue = Math.max(0, userCopies);
+  const hasCopies = isOwned && copiesValue > 0;
+  const copiesLabel = copiesValue > 1 ? `×${copiesValue}` : '✓';
+  const isFresh = isOwned && isNew;
+  const freshLabel = newCount > 1 ? `NEW x${newCount}` : 'NEW';
+
+  void statusLabel;
+  void actionLabel;
+  void actionDisabled;
+  void onAction;
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.7}
+      style={[
+        styles.container,
+        {
+          borderColor: isFresh
+            ? withAlpha(palette.collectorAccent, 0.9)
+            : isOwned
+              ? withAlpha(palette.uiListBorder, 0.9)
+              : ITEM_LIST_GRAY.border,
+          backgroundColor: isOwned ? withAlpha(palette.uiListBg, 0.88) : ITEM_LIST_GRAY.bg,
+          opacity: isOwned ? 1 : 0.5,
+          paddingLeft: 0,
+          paddingRight: metrics.containerPadRight,
+          marginHorizontal: metrics.horizontalMargin,
+          shadowColor: palette.collectorShadow,
+        },
+      ]}
+      onPress={onSelect}
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
+    >
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFillObject,
+          {
+            opacity: glowAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.12, 0.24],
+            }),
+          },
+        ]}
+      >
+        <LinearGradient
+          colors={isOwned ? [withAlpha(palette.uiCardGlow, 0.12), 'transparent'] : ['rgba(0,0,0,0.14)', 'transparent']}
+          start={{ x: 0.2, y: 0 }}
+          end={{ x: 0.8, y: 1 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </Animated.View>
+      <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaWidth }]}>
+        <View
+          style={[
+            styles.mediaColumn,
+            {
+              width: mediaWidth,
+              height: mediaWidth,
+              borderWidth: isOwned ? 0 : 1,
+              borderColor: isOwned ? 'transparent' : ITEM_LIST_GRAY.imageBorder,
+            },
+          ]}
+        >
+          {imageUrl ? (
+            <Image source={{ uri: imageUrl }} style={[styles.image, !isOwned && styles.imageMuted]} resizeMode="cover" />
+          ) : (
+            <View style={[styles.imageFallback, { backgroundColor: isOwned ? withAlpha(palette.uiListHover, 0.4) : ITEM_LIST_GRAY.imageBg }]}>
+              <Text style={[styles.imageFallbackText, { color: isOwned ? palette.textSecondary : ITEM_LIST_GRAY.secondary }]}>IMG</Text>
+            </View>
+          )}
+
+          {isOwned ? <View style={[styles.mediaOverlay, { backgroundColor: withAlpha(palette.obsidianBlack, 0.18) }]} /> : null}
+
+          {!isOwned ? (
+            <View style={[styles.missingOverlay, { backgroundColor: ITEM_LIST_GRAY.imageVeil }]} />
+          ) : null}
+
+          {isFresh ? (
+            <View style={[styles.newBadge, { backgroundColor: withAlpha(palette.collectorAccent, 0.92) }]}>
+              <Text style={[styles.newBadgeText, { color: palette.card }]}>{freshLabel}</Text>
+            </View>
+          ) : null}
+
+          {markerTextValue ? (
+            <ListBrushMarker
+              label={markerTextValue}
+              textColor={markerColors.textColor}
+              brushColor={markerColors.brushColor}
+              strokeColor={markerColors.strokeColor}
+              fontSize={markerFontSize}
+              lineHeight={markerMetrics.lineHeight}
+              top={Math.max(6, Math.round(8 * scale))}
+              right={0}
+              width={markerMetrics.brushWidth}
+              height={markerMetrics.height}
+            />
+          ) : null}
+        </View>
+
+        <View
+          style={[
+            styles.infoColumn,
+            {
+              paddingVertical: 0,
+              paddingLeft: metrics.infoPadLeft,
+              paddingRight: metrics.infoPadRight,
+            },
+          ]}
+        >
+          <View style={{ minHeight: titleBlockMinHeight, justifyContent: 'center' }}>
+            <Text
+              style={[
+                styles.name,
+                {
+                  color: isOwned ? palette.collectorTextHeading : ITEM_LIST_GRAY.title,
+                  fontFamily: Fonts.serifSemiBold || Fonts.serif,
+                  fontSize: titleSize,
+                  lineHeight: titleLineHeight,
+                },
+              ]}
+              numberOfLines={2}
+            >
+              {titleText}
+            </Text>
+          </View>
+
+          <Text
+            style={[
+              styles.nickname,
+              {
+                color: isOwned ? palette.collectorAccent : ITEM_LIST_GRAY.secondary,
+                fontSize: tagSize,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {topMetaLine}
+          </Text>
+
+          <Text
+            style={[
+              styles.meta,
+              {
+                color: isOwned ? palette.collectorTextMeta : ITEM_LIST_GRAY.meta,
+                fontSize: metaSize,
+                marginTop: Math.max(2, Math.round(standardLayout.infoGap / 3)),
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {bottomMetaLine}
+          </Text>
+        </View>
+
+        <View style={[styles.statsGrid, { width: rightBlockWidth }]}>
+          {hasCopies ? (
+            <View
+              style={[
+                styles.counterBadge,
+                {
+                  minWidth: counterMinWidth,
+                  height: counterHeight,
+                  paddingHorizontal: counterPaddingX,
+                  backgroundColor: withAlpha(palette.uiBadgeBg, 0.9),
+                  borderColor: palette.uiBadgeBorder,
+                },
+              ]}
+            >
+              <Text style={[styles.counterBadgeText, { color: palette.collectorAccent, fontSize: counterFontSize }]} numberOfLines={1}>
+                {copiesLabel}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    borderRadius: 16,
+    borderWidth: 1,
+    marginVertical: 6,
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    elevation: 5,
+  },
+  contentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  mediaColumn: {
+    alignSelf: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+  mediaOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  imageMuted: {
+    opacity: 0.28,
+  },
+  missingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  newBadge: {
+    position: 'absolute',
+    left: 6,
+    top: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  newBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.45,
+  },
+  imageFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  imageFallbackText: {
+    fontSize: 9,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+  },
+  infoColumn: {
+    flex: 1,
+    gap: 3,
+  },
+  name: {
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+  },
+  nickname: {
+    fontSize: 12,
+    fontWeight: '400',
+  },
+  meta: {
+    fontSize: 11,
+    fontWeight: '400',
+  },
+  statsGrid: {
+    width: 140,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 'auto',
+  },
+  progress: {
+    fontSize: 12,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  counterBadge: {
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  counterBadgeText: {
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+});

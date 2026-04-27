@@ -1,0 +1,214 @@
+import { Injectable, NestMiddleware } from '@nestjs/common';
+import { Ratelimit } from '@upstash/ratelimit';
+import { Redis } from '@upstash/redis';
+import { NextFunction, Request, Response } from 'express';
+
+type RateLimitEntry = {
+  count: number;
+  resetTime: number;
+};
+
+type RateLimitPolicy = {
+  key: string;
+  maxRequests: number;
+  windowMs: number;
+};
+
+@Injectable()
+export class RateLimitMiddleware implements NestMiddleware {
+  private readonly store = new Map<string, RateLimitEntry>();
+  private readonly isTest = typeof process.env.JEST_WORKER_ID !== 'undefined';
+  private readonly isProduction = process.env.NODE_ENV === 'production' && !this.isTest;
+  private readonly limiter?: Ratelimit;
+  private readonly limiterTimeoutMs = Number(process.env.UPSTASH_RATELIMIT_TIMEOUT_MS || 250);
+  private readonly failOpen = String(process.env.UPSTASH_RATELIMIT_FAIL_OPEN || 'true').trim().toLowerCase() !== 'false';
+  private lastLimiterErrorAt = 0;
+  private distributedDisabledUntil = 0;
+  private cleanupTimerId: NodeJS.Timeout | null = null;
+  private readonly cleanupIntervalMs = 60_000;
+  private readonly maxInMemoryEntries = 10_000;
+
+  private readonly defaultPolicy: RateLimitPolicy = {
+    key: 'default',
+    maxRequests: 300,
+    windowMs: 15 * 60 * 1000,
+  };
+
+  constructor() {
+    const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || '').trim();
+    const redisToken = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+
+    if (!redisUrl || !redisToken) {
+      if (this.isProduction) {
+        throw new Error('UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production');
+      }
+      return;
+    }
+
+    try {
+      const redis = new Redis({ url: redisUrl, token: redisToken });
+      this.limiter = new Ratelimit({
+        redis,
+        limiter: Ratelimit.slidingWindow(this.defaultPolicy.maxRequests, `${this.defaultPolicy.windowMs} ms`),
+        analytics: false,
+        prefix: `search:ratelimit:${this.defaultPolicy.key}`,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (this.isProduction) {
+        throw new Error(`Failed to initialize Upstash rate limiting: ${message}`);
+      }
+    }
+
+    // CRITICAL: Start background cleanup timer
+    if (!this.isTest) {
+      this.cleanupTimerId = setInterval(() => {
+        this.cleanupExpiredEntries();
+      }, this.cleanupIntervalMs);
+    }
+  }
+
+  onModuleDestroy() {
+    if (this.cleanupTimerId) {
+      clearInterval(this.cleanupTimerId);
+      this.cleanupTimerId = null;
+    }
+  }
+
+  async use(req: Request, res: Response, next: NextFunction) {
+    const path = req.originalUrl || req.path || '';
+    if (path === '/health' || path === '/metrics' || path.startsWith('/docs')) {
+      return next();
+    }
+
+    const policy = this.defaultPolicy;
+    const identifier = this.getIdentifier(req);
+    const key = `${policy.key}:${identifier}`;
+
+    if (this.limiter && Date.now() >= this.distributedDisabledUntil) {
+      try {
+        const result = await this.limitWithTimeout(this.limiter, key);
+        res.setHeader('X-RateLimit-Mode', 'distributed');
+        res.setHeader('X-RateLimit-Limit', String(result.limit));
+        res.setHeader('X-RateLimit-Remaining', String(Math.max(0, result.remaining)));
+        res.setHeader('X-RateLimit-Reset', String(result.reset));
+
+        if (!result.success) {
+          const retryAfter = Math.max(0, Math.ceil((result.reset - Date.now()) / 1000));
+          res.setHeader('Retry-After', String(retryAfter));
+          res.status(429).json({
+            statusCode: 429,
+            message: `Too many requests. Please try again after ${retryAfter} seconds.`,
+          });
+          return;
+        }
+
+        return next();
+      } catch (err: unknown) {
+        this.distributedDisabledUntil = Date.now() + 60_000;
+        this.logLimiterError(err);
+        if (this.isProduction && !this.failOpen) {
+          res.status(503).json({
+            statusCode: 503,
+            message: 'Rate limiting backend unavailable',
+          });
+          return;
+        }
+        // Fall through to in-memory limiter.
+      }
+    }
+
+    return this.useInMemory(policy, key, res, next);
+  }
+
+  private async limitWithTimeout(limiter: Ratelimit, key: string) {
+    const timeoutMs = Number.isFinite(this.limiterTimeoutMs) && this.limiterTimeoutMs > 0 ? this.limiterTimeoutMs : 250;
+    return await Promise.race([
+      limiter.limit(key),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`Upstash ratelimit timed out after ${timeoutMs}ms`)), timeoutMs);
+      }),
+    ]);
+  }
+
+  private logLimiterError(err: unknown) {
+    const now = Date.now();
+    if (now - this.lastLimiterErrorAt < 30_000) return;
+    this.lastLimiterErrorAt = now;
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[search][RateLimit] Distributed limiter failed (${message}). Falling back to in-memory.`);
+  }
+
+  private useInMemory(policy: RateLimitPolicy, key: string, res: Response, next: NextFunction) {
+    res.setHeader('X-RateLimit-Mode', 'local');
+
+    this.cleanupExpiredEntries();
+    const now = Date.now();
+    const current = this.store.get(key);
+    if (!current || current.resetTime < now) {
+      this.store.set(key, { count: 0, resetTime: now + policy.windowMs });
+    }
+
+    const entry = this.store.get(key)!;
+    entry.count++;
+    this.store.set(key, entry);
+
+    if (entry.count > policy.maxRequests) {
+      const retryAfter = Math.ceil((entry.resetTime - now) / 1000);
+      res.setHeader('Retry-After', retryAfter.toString());
+      res.status(429).json({
+        statusCode: 429,
+        message: `Too many requests. Please try again after ${retryAfter} seconds.`,
+      });
+      return;
+    }
+
+    res.setHeader('X-RateLimit-Limit', policy.maxRequests.toString());
+    res.setHeader('X-RateLimit-Remaining', Math.max(0, policy.maxRequests - entry.count).toString());
+    res.setHeader('X-RateLimit-Reset', entry.resetTime.toString());
+    return next();
+  }
+
+  private getIdentifier(req: Request): string {
+    const actorIdHeader = req.headers['x-actor-id'];
+    const actorId = Array.isArray(actorIdHeader) ? actorIdHeader[0] : actorIdHeader;
+    const normalizedActorId = String(actorId || '').trim();
+    if (normalizedActorId) return normalizedActorId;
+    // SECURITY: Do NOT use x-forwarded-for — leftmost entry is user-controlled,
+    // trivially spoofed to bypass per-IP rate limits.
+    // Express sets req.ip correctly when trust proxy is configured at infra level.
+    return req.ip || req.socket?.remoteAddress || 'unknown';
+  }
+
+  private cleanupExpiredEntries() {
+    const before = this.store.size;
+    const now = Date.now();
+
+    for (const [key, value] of this.store.entries()) {
+      if (value.resetTime < now) {
+        this.store.delete(key);
+      }
+    }
+
+    const removed = before - this.store.size;
+    const remaining = this.store.size;
+
+    // CRITICAL: Use lower threshold to prevent DoS
+    if (remaining > this.maxInMemoryEntries) {
+      const itemsToTouch = Math.ceil(remaining * 0.1);
+      const sortedByTime = Array.from(this.store.entries()).sort((a, b) => a[1].resetTime - b[1].resetTime);
+      for (let i = 0; i < itemsToTouch; i++) {
+        this.store.delete(sortedByTime[i][0]);
+      }
+      const finalSize = this.store.size;
+      console.warn(
+        `[search][RateLimit] Store size exceeded ${this.maxInMemoryEntries}. ` +
+        `Trimmed ${remaining - finalSize} oldest entries. Store: ${finalSize}/${this.maxInMemoryEntries}.`
+      );
+    }
+
+    if (removed > 100) {
+      console.debug(`[search][RateLimit] Cleanup: removed ${removed} expired entries, ${remaining} remain`);
+    }
+  }
+}

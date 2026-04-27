@@ -1,0 +1,49 @@
+
+# Node
+node_modules/
+dist/
+build/
+.out/
+.turbo/
+**/generated/
+
+# Next.js
+.next/
+out/
+
+# Expo
+.expo/
+.expo-shared/
+android/app/build/
+ios/build/
+
+# Logs
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# Lockfiles (pnpm is the workspace package manager)
+**/package-lock.json
+**/yarn.lock
+
+# Env
+.env
+.env.*
+*.env
+
+# Coverage / tests
+coverage/
+.jest/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Supabase local
+.supabase/
+.secrets/
+.render-backups/

@@ -1,0 +1,7 @@
+{
+  "schema": "lib/src/prisma/shared.prisma",
+  "datasource": {
+    "provider": "postgresql",
+    "url": "env:DATABASE_URL"
+  }
+}

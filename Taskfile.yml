@@ -1,0 +1,188 @@
+version: '3'
+
+tasks:
+  lib:build:
+    desc: Build shared lib
+    dir: lib
+    cmds:
+      - pnpm build
+
+  mobile:dev:
+    desc: Run mobile dev server
+    dir: mobile
+    cmds:
+      - pnpm dev
+
+  mobile:build:
+    desc: Build mobile project
+    dir: mobile
+    cmds:
+      - pnpm build
+
+  web:dev:
+    desc: Run web dev server
+    dir: web
+    cmds:
+      - pnpm dev
+
+  web:build:
+    desc: Build web project
+    dir: web
+    cmds:
+      - pnpm build
+
+  auth:dev:
+    desc: Run auth service on 3000
+    dir: services/domains/auth
+    cmds:
+      - pnpm dev
+
+  auth:build:
+    desc: Build auth service
+    dir: services/domains/auth
+    cmds:
+      - pnpm build
+
+  storage:dev:
+    desc: Run storage service on 3001
+    dir: services/domains/storage
+    cmds:
+      - pnpm dev
+
+  storage:build:
+    desc: Build storage service
+    dir: services/domains/storage
+    cmds:
+      - pnpm build
+
+  email:dev:
+    desc: Run email service on 3002
+    dir: services/domains/email
+    cmds:
+      - pnpm dev
+
+  email:build:
+    desc: Build email service
+    dir: services/domains/email
+    cmds:
+      - pnpm build
+
+  profile:dev:
+    desc: Run profile service on 3003
+    dir: services/domains/profile
+    cmds:
+      - pnpm dev
+
+  profile:build:
+    desc: Build profile service
+    dir: services/domains/profile
+    cmds:
+      - pnpm build
+
+  wiki:dev:
+    desc: Run wiki service on 3004
+    dir: services/domains/wiki
+    cmds:
+      - pnpm dev
+
+  wiki:build:
+    desc: Build wiki service
+    dir: services/domains/wiki
+    cmds:
+      - pnpm build
+
+  governance:dev:
+    desc: Run governance service on 3005
+    dir: services/domains/governance
+    cmds:
+      - pnpm dev
+
+  governance:build:
+    desc: Build governance service
+    dir: services/domains/governance
+    cmds:
+      - pnpm build
+
+  search:dev:
+    desc: Run search service on 3006
+    dir: services/domains/search
+    cmds:
+      - pnpm dev
+
+  search:build:
+    desc: Build search service
+    dir: services/domains/search
+    cmds:
+      - pnpm build
+
+  inventory:dev:
+    desc: Run inventory service on 3007
+    dir: services/domains/inventory
+    cmds:
+      - pnpm dev
+
+  inventory:build:
+    desc: Build inventory service
+    dir: services/domains/inventory
+    cmds:
+      - pnpm build
+
+  trading:dev:
+    desc: Run trading service on 3008
+    dir: services/domains/trading
+    cmds:
+      - pnpm dev
+
+  trading:build:
+    desc: Build trading service
+    dir: services/domains/trading
+    cmds:
+      - pnpm build
+
+  social:dev:
+    desc: Run social service on 3009
+    dir: services/domains/social
+    cmds:
+      - pnpm dev
+
+  social:build:
+    desc: Build social service
+    dir: services/domains/social
+    cmds:
+      - pnpm build
+
+  notifications:dev:
+    desc: Run notifications service on 3010
+    dir: services/domains/notifications
+    cmds:
+      - pnpm dev
+
+  notifications:build:
+    desc: Build notifications service
+    dir: services/domains/notifications
+    cmds:
+      - pnpm build
+
+  content:dev:
+    desc: Run content service on 3011
+    dir: services/domains/content
+    cmds:
+      - pnpm dev
+
+  content:build:
+    desc: Build content service
+    dir: services/domains/content
+    cmds:
+      - pnpm build
+
+  automatics:dev:
+    desc: Run automatics service on 3012
+    dir: services/domains/automatics
+    cmds:
+      - pnpm dev
+
+  automatics:build:
+    desc: Build automatics service
+    dir: services/domains/automatics
+    cmds:
+      - pnpm build

@@ -1,0 +1,181 @@
+import { ApiBootstrap } from '@/contexts/ApiBootstrap';
+import { AuthProvider } from '@/contexts/AuthProvider';
+import { I18nProvider } from '@/contexts/I18nProvider';
+import { ThemeProvider } from '@/components/ui/theme-provider';
+import { ThemeSwitcher } from '@/components/ui/theme-switcher';
+import type { Metadata } from 'next';
+import './globals.css';
+import { buildThemeTokensCss } from './theme-tokens';
+
+const siteUrl = 'https://www.collexionis.com';
+const themeTokensCss = buildThemeTokensCss();
+const seoDescription =
+	'Collexionis es una plataforma profesional para coleccionistas y mercados especializados. Centraliza inventario, trazabilidad y reputación verificable para proteger valor real y habilitar transacciones de alto nivel con confianza.';
+
+const structuredData = {
+	'@context': 'https://schema.org',
+	'@graph': [
+		{
+			'@type': 'Organization',
+			'@id': `${siteUrl}/#organization`,
+			name: 'Collexionis',
+			url: siteUrl,
+			logo: {
+				'@type': 'ImageObject',
+				url: `${siteUrl}/favicon-cx.png`,
+				width: 512,
+				height: 512,
+			},
+			description: seoDescription,
+		},
+		{
+			'@type': 'WebSite',
+			'@id': `${siteUrl}/#website`,
+			name: 'Collexionis',
+			alternateName: 'Collexionis.com',
+			url: siteUrl,
+			description: seoDescription,
+			inLanguage: 'es-CO',
+			publisher: {
+				'@id': `${siteUrl}/#organization`,
+			},
+		},
+		{
+			'@type': 'WebPage',
+			'@id': `${siteUrl}/#webpage`,
+			url: siteUrl,
+			name: 'Collexionis',
+			description: seoDescription,
+			isPartOf: {
+				'@id': `${siteUrl}/#website`,
+			},
+			about: {
+				'@id': `${siteUrl}/#organization`,
+			},
+			inLanguage: 'es-CO',
+		},
+	],
+};
+
+export const metadata: Metadata = {
+	metadataBase: new URL(siteUrl),
+	title: {
+		default: 'Collexionis',
+		template: '%s | Collexionis',
+	},
+	description: seoDescription,
+	applicationName: 'Collexionis',
+	referrer: 'origin-when-cross-origin',
+	creator: 'Collexionis',
+	publisher: 'Collexionis',
+	authors: [{ name: 'Collexionis', url: siteUrl }],
+	formatDetection: {
+		email: false,
+		address: false,
+		telephone: false,
+	},
+	appleWebApp: {
+		title: 'Collexionis',
+		capable: true,
+		statusBarStyle: 'default',
+	},
+	alternates: {
+		canonical: siteUrl,
+	},
+	robots: {
+		index: true,
+		follow: true,
+		googleBot: {
+			index: true,
+			follow: true,
+			'max-image-preview': 'large',
+			'max-snippet': -1,
+			'max-video-preview': -1,
+		},
+	},
+	keywords: [
+		'coleccionismo',
+		'coleccionistas',
+		'plataforma para coleccionistas',
+		'gestión de colecciones',
+		'inventario de colecciones',
+		'coleccionables premium',
+		'piezas únicas',
+		'validación de coleccionables',
+		'mercado de coleccionismo',
+		'intercambio',
+		'inventario',
+		'comunidad',
+		'colecciones premium',
+	],
+	category: 'collectibles',
+	openGraph: {
+		title: 'Collexionis',
+		description: seoDescription,
+		url: siteUrl,
+		siteName: 'Collexionis',
+		locale: 'es_CO',
+		type: 'website',
+		images: [
+			{
+				url: `${siteUrl}/favicon.ico`,
+				width: 512,
+				height: 512,
+				alt: 'Collexionis - Plataforma premium para coleccionistas',
+			},
+		],
+	},
+	twitter: {
+		card: 'summary_large_image',
+		title: 'Collexionis',
+		description: seoDescription,
+		images: [`${siteUrl}/favicon.ico`],
+	},
+	icons: {
+		icon: [
+			{ url: '/favicon.ico', sizes: 'any' },
+			{ url: '/favicon-cx-32.png', type: 'image/png', sizes: '32x32' },
+			{ url: '/favicon-cx-16.png', type: 'image/png', sizes: '16x16' },
+		],
+		shortcut: [{ url: '/favicon.ico' }],
+		apple: [{ url: '/favicon-cx-192.png', type: 'image/png', sizes: '192x192' }],
+	},
+	manifest: '/site.webmanifest',
+};
+
+export default function RootLayout({
+	children,
+}: Readonly<{
+	children: React.ReactNode;
+}>) {
+	return (
+		<html lang="es" suppressHydrationWarning>
+			<head>
+				<style id="cx-theme-tokens" dangerouslySetInnerHTML={{ __html: themeTokensCss }} />
+				<meta name="theme-color" content="#3c1b0b" />
+				<meta name="apple-mobile-web-app-title" content="Collexionis" />
+				<meta name="application-name" content="Collexionis" />
+				<script
+					type="application/ld+json"
+					dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+				/>
+			</head>
+			<body className="font-sans">
+				<ThemeProvider
+					attribute="class"
+					defaultTheme="petrolio"
+					enableSystem={false}
+					disableTransitionOnChange
+					themes={['petrolio', 'amatista', 'dark', 'light']}
+					storageKey="collexionis-theme"
+				>
+					<I18nProvider>
+						<AuthProvider>{children}</AuthProvider>
+					</I18nProvider>
+					<ApiBootstrap />
+					<ThemeSwitcher />
+				</ThemeProvider>
+			</body>
+		</html>
+	);
+}

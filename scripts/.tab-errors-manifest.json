@@ -1,0 +1,110 @@
+{
+  "analytics": {
+    "loadFailed": "No se pudo cargar analítica"
+  },
+  "audit": {
+    "loadFailed": "No se pudo cargar auditoría"
+  },
+  "clans": {
+    "loadFailed": "No se pudo cargar clan"
+  },
+  "collections": {
+    "loadFailed": "No se pudieron cargar colecciones"
+  },
+  "communityInsights": {
+    "loadFailed": "No se pudieron cargar insights"
+  },
+  "customers": {
+    "loadFailed": "No se pudieron cargar clientes"
+  },
+  "dashboard": {
+    "loadFailed": "No se pudo cargar dashboard"
+  },
+  "employees": {
+    "loadFailed": "No se pudieron cargar colaboradores"
+  },
+  "health": {
+    "loadFailed": "No se pudo cargar health"
+  },
+  "items": {
+    "loadFailed": "No se pudieron cargar sugerencias",
+    "loadFailed1": "No se pudo ejecutar acción"
+  },
+  "licenses": {
+    "loadFailed": "No se pudieron cargar licencias"
+  },
+  "metrics": {
+    "loadFailed": "No se pudieron cargar métricas"
+  },
+  "myShowcase": {
+    "loadFailed": "No se pudo quitar de vitrina",
+    "loadFailed1": "No se pudo aceptar la oferta"
+  },
+  "notifications": {
+    "loadFailed": "No se pudieron cargar notificaciones"
+  },
+  "offers": {
+    "loadFailed": "No se pudieron cargar ofertas"
+  },
+  "orders": {
+    "loadFailed": "No se pudieron cargar órdenes"
+  },
+  "orgProfile": {
+    "loadFailed": "No se pudo cargar perfil de organizacion"
+  },
+  "orgSettings": {
+    "loadFailed": "No se pudieron cargar las configuraciones de organización",
+    "loadFailed1": "No se pudo guardar la configuración de organización"
+  },
+  "permissions": {
+    "loadFailed": "No se pudieron cargar permisos"
+  },
+  "products": {
+    "loadFailed": "No se pudieron cargar productos"
+  },
+  "profile": {
+    "loadFailed": "No se pudo cargar perfil",
+    "loadFailed1": "No se pudo cargar avatar",
+    "loadFailed2": "No se pudo actualizar perfil"
+  },
+  "promotions": {
+    "loadFailed": "No se pudieron cargar promociones"
+  },
+  "publicShowcase": {
+    "loadFailed": "No se pudo enviar la solicitud.",
+    "loadFailed1": "No se pudo enviar la solicitud."
+  },
+  "releases": {
+    "loadFailed": "No se pudieron cargar lanzamientos"
+  },
+  "reports": {
+    "loadFailed": "No se pudo construir reporte"
+  },
+  "reputation": {
+    "loadFailed": "No se pudo cargar reputación"
+  },
+  "roles": {
+    "loadFailed": "No se pudieron cargar roles"
+  },
+  "trades": {
+    "loadFailed": "No se pudieron cargar intercambios"
+  },
+  "transfers": {
+    "loadFailed": "No se pudieron cargar transferencias"
+  },
+  "users": {
+    "loadFailed": "No se pudieron cargar usuarios"
+  },
+  "validations": {
+    "loadFailed": "No se pudo cargar validaciones"
+  },
+  "variants": {
+    "loadFailed": "No se pudieron cargar variantes"
+  },
+  "votations": {
+    "loadFailed": "No se pudieron cargar votaciones"
+  },
+  "wiki": {
+    "loadFailed": "No se pudo cargar la actividad de Wiki"
+  }
+}

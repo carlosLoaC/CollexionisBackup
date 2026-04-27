@@ -1,0 +1,94 @@
+{
+  "common": {
+    "loading": "Carregando...",
+    "retry": "Tentar novamente",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "close": "Fechar",
+    "continue": "Continuar",
+    "back": "Voltar",
+    "errorTitle": "Algo deu errado",
+    "errorGeneric": "Ocorreu um erro inesperado. Tente novamente.",
+    "unnamed": "Sem nome"
+  },
+  "economy": {
+    "policyTitle": "Política de tokens Collexionis",
+    "policyVersion": "Versão da política",
+    "tokens": {
+      "name": "Token Collexionis",
+      "unitValueUsd": "1 token = $0.001 USD",
+      "balance": "Saldo",
+      "consumed": "Consumidos",
+      "granted": "Obtidos",
+      "scarcity": "Escassez",
+      "visibility": "Visibilidade",
+      "supply": "Oferta"
+    },
+    "plans": {
+      "free": "Plano gratuito",
+      "pro": "Plano Pro",
+      "elite": "Plano Elite",
+      "upgrade": "Atualizar plano",
+      "currentPlan": "Plano atual"
+    },
+    "achievements": {
+      "pionner": "Pioneiro Collexionis",
+      "pionnerDescription": "Reconhecimento aos colecionadores fundadores da plataforma."
+    },
+    "payments": {
+      "sandbox": "Pagamento em modo sandbox (beta)",
+      "status": {
+        "pending": "Pendente",
+        "requiresPayment": "Requer pagamento",
+        "succeeded": "Concluído",
+        "failed": "Falhou",
+        "cancelled": "Cancelado",
+        "refunded": "Reembolsado"
+      }
+    }
+  },
+  "emails": {
+    "common": {
+      "greeting": "Olá",
+      "brandTagline": "DE COLECIONADORES, PARA COLECIONADORES.",
+      "signoff": "A equipe Collexionis",
+      "footerRights": "© {year} Collexionis. Todos os direitos reservados.",
+      "contact": "Dúvidas? Escreva para {email}",
+      "unsubscribe": "Para deixar de receber estas mensagens, responda com ASSUNTO: CANCELAR"
+    },
+    "pionner": {
+      "subject": "Bem-vindo ao Collexionis, pioneiro",
+      "preheader": "Seu lugar como fundador está garantido.",
+      "title": "Bem-vindo, pioneiro",
+      "body1": "Obrigado por acreditar no Collexionis desde o primeiro momento. Sua conta foi marcada como pioneira e você terá acesso prioritário ao beta privado.",
+      "body2": "Enviaremos um email assim que seu convite do Google Play estiver pronto.",
+      "cta": "Conheça o plano",
+      "legal": "Esta mensagem é enviada a usuários que solicitaram acesso antecipado."
+    },
+    "verify": {
+      "subject": "Verifique seu email no Collexionis",
+      "title": "Confirme seu email",
+      "body": "Clique no botão para confirmar seu email e ativar sua conta.",
+      "cta": "Confirmar email",
+      "expires": "Este link expira em {minutes} minutos."
+    },
+    "passwordReset": {
+      "subject": "Redefina sua senha",
+      "title": "Solicitação de nova senha",
+      "body": "Recebemos uma solicitação para redefinir sua senha. Se não foi você, ignore esta mensagem.",
+      "cta": "Redefinir senha",
+      "expires": "Este link expira em {minutes} minutos."
+    }
+  },
+  "legal": {
+    "operator": "Operado por",
+    "lastUpdated": "Última atualização",
+    "version": "Versão",
+    "contactDpo": "Contato do responsável pelos dados",
+    "readMore": "Leia mais",
+    "economy": {
+      "title": "Política econômica e de tokens",
+      "intro": "Esta política descreve como funcionam os tokens, os planos de assinatura e os pagamentos dentro do Collexionis."
+    }
+  }
+}

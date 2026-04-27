@@ -1,0 +1,167 @@
+import {
+    BadRequestException,
+    ConflictException,
+    ForbiddenException, Injectable, NotFoundException
+} from '@nestjs/common';
+import { ClanRole } from '@prisma/client';
+import { PrismaService } from '../prisma.service';
+import { RateLimiterService } from '../rate-limiter.service';
+import { CreateClanDto, UpdateClanDto } from './clans.dto';
+
+export { CreateClanDto, UpdateClanDto };
+
+@Injectable()
+export class ClansService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rateLimiter: RateLimiterService,
+  ) {}
+
+  private slugify(name: string): string {
+    return name
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/[\s_-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  async createClan(ownerActorId: string, dto: CreateClanDto) {
+    const existing = await this.prisma.clanMember.findUnique({ where: { actorId: ownerActorId } });
+    if (existing) throw new ConflictException('You are already a member of a clan');
+
+    const baseSlug = this.slugify(dto.name);
+    if (!baseSlug) throw new BadRequestException('Invalid clan name');
+
+    const slugCount = await this.prisma.clan.count({ where: { slug: { startsWith: baseSlug } } });
+    const slug = slugCount === 0 ? baseSlug : `${baseSlug}-${slugCount}`;
+
+    const clan = await this.prisma.clan.create({
+      data: {
+        ownerActorId,
+        name: dto.name,
+        slug,
+        description: dto.description,
+        imageUrl: dto.imageUrl,
+        bannerUrl: dto.bannerUrl,
+        isPublic: dto.isPublic ?? true,
+      },
+    });
+
+    await this.prisma.clanMember.create({
+      data: { clanId: clan.id, actorId: ownerActorId, role: ClanRole.OWNER },
+    });
+
+    return clan;
+  }
+
+  async joinClan(clanId: string, actorId: string) {
+    await this.rateLimiter.checkClanJoin(actorId);
+    const clan = await this.prisma.clan.findUnique({ where: { id: clanId } });
+    if (!clan) throw new NotFoundException('Clan not found');
+    if (!clan.isPublic) throw new ForbiddenException('This clan is private');
+
+    const alreadyMember = await this.prisma.clanMember.findUnique({ where: { actorId } });
+    if (alreadyMember) throw new ConflictException('You are already a member of a clan');
+
+    const [member] = await this.prisma.$transaction([
+      this.prisma.clanMember.create({ data: { clanId, actorId } }),
+    ]);
+    return member;
+  }
+
+  async leaveClan(clanId: string, actorId: string) {
+    const member = await this.prisma.clanMember.findUnique({ where: { actorId } });
+    if (!member || member.clanId !== clanId) throw new NotFoundException('Not a member of this clan');
+    if (member.role === ClanRole.OWNER) throw new BadRequestException('Owner must disband or transfer before leaving');
+
+    await this.prisma.$transaction([
+      this.prisma.clanMember.delete({ where: { actorId } }),
+    ]);
+    return { success: true };
+  }
+
+  async disbandClan(clanId: string, actorId: string) {
+    const clan = await this.prisma.clan.findUnique({ where: { id: clanId } });
+    if (!clan) throw new NotFoundException('Clan not found');
+    if (clan.ownerActorId !== actorId) throw new ForbiddenException('Only the owner can disband the clan');
+    await this.prisma.clan.delete({ where: { id: clanId } });
+    return { success: true };
+  }
+
+  async updateClan(clanId: string, actorId: string, dto: UpdateClanDto) {
+    const clan = await this.prisma.clan.findUnique({ where: { id: clanId } });
+    if (!clan) throw new NotFoundException('Clan not found');
+    if (clan.ownerActorId !== actorId) throw new ForbiddenException('Only the owner can update the clan');
+    return this.prisma.clan.update({ where: { id: clanId }, data: dto });
+  }
+
+  async getPublicClans(page = 1, limit = 20) {
+    const skip = (page - 1) * limit;
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.clan.findMany({
+        where: { isPublic: true },
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          description: true,
+          imageUrl: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.clan.count({ where: { isPublic: true } }),
+    ]);
+    return { data, total, page, limit };
+  }
+
+  async getClanById(clanId: string, actorId?: string) {
+    const clan = await this.prisma.clan.findUnique({
+      where: { id: clanId },
+      include: { members: { take: 10, orderBy: { joinedAt: 'asc' } } },
+    });
+    if (!clan) throw new NotFoundException('Clan not found');
+    if (!clan.isPublic) {
+      const isMember = actorId
+        ? await this.prisma.clanMember.findFirst({ where: { clanId, actorId } })
+        : null;
+      if (!isMember) throw new ForbiddenException('This clan is private');
+    }
+    return clan;
+  }
+
+  async getClanBySlug(slug: string, actorId?: string) {
+    const clan = await this.prisma.clan.findUnique({
+      where: { slug },
+      include: { members: { take: 10, orderBy: { joinedAt: 'asc' } } },
+    });
+    if (!clan) throw new NotFoundException('Clan not found');
+    if (!clan.isPublic) {
+      const isMember = actorId
+        ? await this.prisma.clanMember.findFirst({ where: { clanId: clan.id, actorId } })
+        : null;
+      if (!isMember) throw new ForbiddenException('This clan is private');
+    }
+    return clan;
+  }
+
+  async getClanMembers(clanId: string, page = 1, limit = 50) {
+    const skip = (page - 1) * limit;
+    return this.prisma.clanMember.findMany({
+      where: { clanId },
+      skip,
+      take: limit,
+      orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
+    });
+  }
+
+  async getMyClans(actorId: string) {
+    const member = await this.prisma.clanMember.findUnique({
+      where: { actorId },
+      include: { clan: true },
+    });
+    return member ?? null;
+  }
+}

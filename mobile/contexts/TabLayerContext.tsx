@@ -1,0 +1,112 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, useWindowDimensions } from 'react-native';
+
+export interface TabLayerMetrics {
+  screenHeight: number;
+  headerHeight: number;
+  contentTopInset: number;
+  explorerHeight: number;
+  menuHeight: number;
+  explorerStartRatio: number;
+  explorerEndRatio: number;
+  /** Live visual height of the menu including expanded extra rows during animation */
+  menuVisualHeight: number;
+  /** Live expansion progress of menu: 0 collapsed, 1 fully expanded */
+  menuExpandProgress: number;
+  /** Stable collapsed visual height actually occupied by the menu row + safe inset */
+  menuCollapsedVisualHeight: number;
+  /** Extra visual height added by expanded rows */
+  menuExtraHeight: number;
+  /** Shared animated progress for fluid cross-layer menu coupling */
+  menuProgressValue: Animated.Value;
+  /** Shared animated live safe-area height for the bottom tab layer */
+  menuVisualHeightValue: Animated.Value;
+  setMenuVisualHeight: (h: number) => void;
+  setMenuExpandProgress: (p: number) => void;
+  setMenuCollapsedVisualHeight: (h: number) => void;
+  setMenuExtraHeight: (h: number) => void;
+}
+
+const HEADER_RATIO = 0.175;
+const MENU_RATIO = 0.15;
+const CONTENT_TOP_OFFSET = 32;
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
+}
+
+const TabLayerContext = createContext<TabLayerMetrics | undefined>(undefined);
+
+export function TabLayerProvider({ children }: { children: React.ReactNode }) {
+  const { height } = useWindowDimensions();
+  const menuProgressValue = useRef(new Animated.Value(0)).current;
+  const menuVisualHeightValue = useRef(new Animated.Value(Math.max(1, height) * MENU_RATIO)).current;
+
+  const metrics = useMemo(() => {
+    const safeHeight = Math.max(1, height);
+    const headerHeight = clamp(safeHeight * HEADER_RATIO, 88, 168);
+    const menuHeight = clamp(safeHeight * MENU_RATIO, 64, 132);
+    const explorerHeight = Math.max(0, safeHeight - headerHeight - menuHeight);
+    const contentTopOffset = clamp(safeHeight * (CONTENT_TOP_OFFSET / 844), 24, 40);
+    const contentTopInset = Math.max(0, headerHeight - contentTopOffset);
+    const explorerStartRatio = headerHeight / safeHeight;
+    const explorerEndRatio = (headerHeight + explorerHeight) / safeHeight;
+
+    return {
+      screenHeight: safeHeight,
+      headerHeight,
+      contentTopInset,
+      explorerHeight,
+      menuHeight,
+      explorerStartRatio,
+      explorerEndRatio,
+    };
+  }, [height]);
+
+  const [menuVisualHeight, setMenuVisualHeight] = useState(metrics.menuHeight);
+  const [menuExpandProgress, setMenuExpandProgress] = useState(0);
+  const [menuCollapsedVisualHeight, setMenuCollapsedVisualHeight] = useState(metrics.menuHeight);
+  const [menuExtraHeight, setMenuExtraHeight] = useState(0);
+
+  // Reset animated and state values when screen dimensions change (rotation, etc.).
+  // menuProgressValue / menuVisualHeightValue are stable refs — in deps for exhaustive-deps compliance only.
+  useEffect(() => {
+    setMenuVisualHeight(metrics.menuHeight);
+    setMenuExpandProgress(0);
+    setMenuCollapsedVisualHeight(metrics.menuHeight);
+    setMenuExtraHeight(0);
+    menuProgressValue.setValue(0);
+    menuVisualHeightValue.setValue(metrics.menuHeight);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metrics.menuHeight]);
+
+  const value = useMemo<TabLayerMetrics>(
+    () => ({
+      ...metrics,
+      menuVisualHeight,
+      menuExpandProgress,
+      menuCollapsedVisualHeight,
+      menuExtraHeight,
+      menuProgressValue,
+      menuVisualHeightValue,
+      setMenuVisualHeight,
+      setMenuExpandProgress,
+      setMenuCollapsedVisualHeight,
+      setMenuExtraHeight,
+    }),
+    // menuProgressValue / menuVisualHeightValue are stable refs;
+    // setters from useState are also stable — safe to omit from deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [metrics, menuCollapsedVisualHeight, menuExpandProgress, menuExtraHeight, menuVisualHeight]
+  );
+
+  return <TabLayerContext.Provider value={value}>{children}</TabLayerContext.Provider>;
+}
+
+export function useTabLayer() {
+  const context = useContext(TabLayerContext);
+  if (!context) {
+    throw new Error('useTabLayer must be used inside TabLayerProvider');
+  }
+  return context;
+}

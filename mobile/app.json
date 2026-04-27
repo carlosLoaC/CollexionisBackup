@@ -1,0 +1,66 @@
+{
+  "expo": {
+    "name": "Collexionis",
+    "slug": "collexionis",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "../Cx.png",
+    "scheme": "collexionis",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "../Cx-removebg.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#0A2233"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIViewControllerBasedStatusBarAppearance": false
+      },
+      "bundleIdentifier": "com.collexionis.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "../Cx-removebg.png",
+        "backgroundColor": "#0A2233"
+      },
+      "splash": {
+        "image": "../Cx-removebg.png",
+        "resizeMode": "cover",
+        "backgroundColor": "#0A2233"
+      },
+      "usesCleartextTraffic": false,
+      "edgeToEdgeEnabled": true,
+      "package": "com.collexionis.app",
+      "versionCode": 2
+    },
+    "web": {
+      "output": "static",
+      "favicon": "../Cx.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      [
+        "expo-splash-screen",
+        {
+          "image": "../Cx-removebg.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#0A2233"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "0fd0c049-f9c2-4002-9054-d86dfd24c174"
+      },
+      "brandBackground": "#0B313C"
+    },
+    "owner": "collexionis"
+  }
+}

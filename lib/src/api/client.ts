@@ -1,0 +1,434 @@
+/**
+ * Cliente HTTP Base para Collexionis
+ * Compartido entre web, mobile y services
+ */
+
+// URLs de los microservicios
+export type ApiUrls = {
+  ads: string;
+  auth: string;
+  billing: string;
+  storage: string;
+  profile: string;
+  wiki: string;
+  governance: string;
+  search: string;
+  inventory: string;
+  trading: string;
+  social: string;
+  notifications: string;
+  content: string;
+  automatics: string;
+};
+
+type RuntimeGlobal = {
+  __DEV__?: boolean;
+  process?: {
+    env?: Record<string, string | undefined>;
+  };
+  navigator?: {
+    product?: string;
+  };
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object';
+}
+
+function getErrorMessage(errorPayload: unknown, fallback: string): string {
+  if (isRecord(errorPayload) && typeof errorPayload.message === 'string' && errorPayload.message.trim().length > 0) {
+    return errorPayload.message;
+  }
+  return fallback;
+}
+
+const runtimeGlobal = globalThis as RuntimeGlobal;
+const env = runtimeGlobal.process?.env ?? {};
+const globalDevFlag = runtimeGlobal.__DEV__;
+const isReactNativeRuntime = runtimeGlobal.navigator?.product === 'ReactNative';
+const isDevRuntime = typeof globalDevFlag === 'boolean' ? globalDevFlag : env.NODE_ENV === 'development';
+const isProductionRuntime = isReactNativeRuntime ? !isDevRuntime : env.NODE_ENV === 'production';
+const isAuthDebugEnabled = env.EXPO_PUBLIC_AUTH_DEBUG === '1';
+const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504]);
+// Idempotent methods that are safe to retry automatically on transient failures.
+const IDEMPOTENT_RETRY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+const LOCAL_DEFAULT_URLS: ApiUrls = {
+  ads: 'http://localhost:3014',
+  auth: 'http://localhost:3000',
+  billing: 'http://localhost:3013',
+  storage: 'http://localhost:3001',
+  profile: 'http://localhost:3003',
+  wiki: 'http://localhost:3004',
+  governance: 'http://localhost:3005',
+  search: 'http://localhost:3006',
+  inventory: 'http://localhost:3007',
+  trading: 'http://localhost:3008',
+  social: 'http://localhost:3009',
+  notifications: 'http://localhost:3010',
+  content: 'http://localhost:3011',
+  automatics: 'http://localhost:3012',
+};
+
+const RENDER_DEFAULT_URLS: ApiUrls = {
+  ads: 'https://collexionis-ads.onrender.com',
+  auth: 'https://collexionis-auth-o3fg.onrender.com',
+  billing: 'https://collexionis-billing.onrender.com',
+  storage: 'https://collexionis-storage-lkdr.onrender.com',
+  profile: 'https://collexionis-profile-dhor.onrender.com',
+  wiki: 'https://collexionis-wiki-ees7.onrender.com',
+  governance: 'https://collexionis-governance-fjwb.onrender.com',
+  search: 'https://collexionis-search-nt79.onrender.com',
+  inventory: 'https://collexionis-inventory-18vp.onrender.com',
+  trading: 'https://collexionis-trading-qosb.onrender.com',
+  social: 'https://collexionis-social-xsc9.onrender.com',
+  notifications: 'https://collexionis-notifications-v55k.onrender.com',
+  content: 'https://collexionis-content.onrender.com',
+  automatics: 'https://collexionis-automatics-jckz.onrender.com',
+};
+
+const DEFAULT_URLS = isProductionRuntime ? RENDER_DEFAULT_URLS : LOCAL_DEFAULT_URLS;
+
+function getDefaultTimeoutMs(): number {
+  // Render free-tier cold-start takes ~60s to boot. We use 90s in production
+  // to give a comfortable buffer. The first slow request will succeed instead
+  // of timing out, avoiding a visible error for the user.
+  const PROD_COLD_START_TIMEOUT_MS = 90_000;
+  const fallback = isProductionRuntime ? PROD_COLD_START_TIMEOUT_MS : isReactNativeRuntime ? 15_000 : 30_000;
+  const raw = Number(env.NEXT_PUBLIC_HTTP_TIMEOUT_MS || env.EXPO_PUBLIC_HTTP_TIMEOUT_MS || fallback);
+  const resolved = Number.isFinite(raw) && raw > 0 ? raw : fallback;
+
+  // In dev we prefer fast-fail over long blocking loaders.
+  if (isDevRuntime) {
+    return Math.min(resolved, 15_000);
+  }
+
+  return resolved;
+}
+
+function getDefaultRetryCount(method: string): number {
+  if (isDevRuntime) {
+    return 0;
+  }
+
+  const raw = Number(env.EXPO_PUBLIC_HTTP_RETRY_COUNT || env.NEXT_PUBLIC_HTTP_RETRY_COUNT);
+  if (Number.isFinite(raw) && raw >= 0) {
+    return Math.floor(raw);
+  }
+
+  // In production, retry idempotent requests to absorb Render free-tier cold-starts.
+  // Mobile gets 2 retries (less reliable networks); web BFF gets 1 (stable environment).
+  if (isProductionRuntime && IDEMPOTENT_RETRY_METHODS.has(method)) {
+    return isReactNativeRuntime ? 2 : 1;
+  }
+
+  return 0;
+}
+
+function getRetryDelayMs(attemptIndex: number): number {
+  const baseDelay = 900;
+  const jitter = Math.floor(Math.random() * 220);
+  return baseDelay * Math.pow(2, attemptIndex) + jitter;
+}
+
+function shouldRetryError(error: HttpError, method: string): boolean {
+  if (!IDEMPOTENT_RETRY_METHODS.has(method)) return false;
+  return RETRYABLE_STATUS_CODES.has(error.statusCode);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export let API_URLS: ApiUrls = {
+  ads: env.NEXT_PUBLIC_ADS_API || env.EXPO_PUBLIC_ADS_API || DEFAULT_URLS.ads,
+  auth: env.NEXT_PUBLIC_AUTH_API || env.EXPO_PUBLIC_AUTH_API || DEFAULT_URLS.auth,
+  billing: env.NEXT_PUBLIC_BILLING_API || env.EXPO_PUBLIC_BILLING_API || DEFAULT_URLS.billing,
+  storage: env.NEXT_PUBLIC_STORAGE_API || env.EXPO_PUBLIC_STORAGE_API || DEFAULT_URLS.storage,
+  profile: env.NEXT_PUBLIC_PROFILE_API || env.EXPO_PUBLIC_PROFILE_API || DEFAULT_URLS.profile,
+  wiki: env.NEXT_PUBLIC_WIKI_API || env.EXPO_PUBLIC_WIKI_API || DEFAULT_URLS.wiki,
+  governance: env.NEXT_PUBLIC_GOVERNANCE_API || env.EXPO_PUBLIC_GOVERNANCE_API || DEFAULT_URLS.governance,
+  search: env.NEXT_PUBLIC_SEARCH_API || env.EXPO_PUBLIC_SEARCH_API || DEFAULT_URLS.search,
+  inventory: env.NEXT_PUBLIC_INVENTORY_API || env.EXPO_PUBLIC_INVENTORY_API || DEFAULT_URLS.inventory,
+  trading: env.NEXT_PUBLIC_TRADING_API || env.EXPO_PUBLIC_TRADING_API || DEFAULT_URLS.trading,
+  social: env.NEXT_PUBLIC_SOCIAL_API || env.EXPO_PUBLIC_SOCIAL_API || DEFAULT_URLS.social,
+  notifications: env.NEXT_PUBLIC_NOTIFICATIONS_API || env.EXPO_PUBLIC_NOTIFICATIONS_API || DEFAULT_URLS.notifications,
+  content: env.NEXT_PUBLIC_CONTENT_API || env.EXPO_PUBLIC_CONTENT_API || DEFAULT_URLS.content,
+  automatics: env.NEXT_PUBLIC_AUTOMATICS_API || env.EXPO_PUBLIC_AUTOMATICS_API || DEFAULT_URLS.automatics,
+};
+
+export function setApiUrls(overrides: Partial<ApiUrls>) {
+  API_URLS = {
+    ...API_URLS,
+    ...overrides,
+  };
+}
+
+function trimTrailingSlash(value: string): string {
+  return value.replace(/\/+$/, '');
+}
+
+function joinUrl(base: string, path: string): string {
+  const b = trimTrailingSlash(base);
+  const p = path.replace(/^\/+/, '');
+  return `${b}/${p}`;
+}
+
+/**
+ * Returns a base URL suitable for calling a service either:
+ * - Directly (mobile/services): API_URLS.<service> = "http://host:port" => "http://host:port/api[/namespace]"
+ * - Through Next.js BFF (web): API_URLS.<service> = "/api/<service>" => "/api/<service>" (no extra /api added)
+ */
+export function getApiBase(service: keyof ApiUrls, namespace?: string): string {
+  const raw = String(API_URLS[service] || '');
+  const normalized = trimTrailingSlash(raw);
+
+  // Relative bases are assumed to already be BFF roots (e.g. /api/inventory)
+  if (normalized.startsWith('/')) {
+    return normalized;
+  }
+
+  // If caller passes a full api base already (ends with /api or /api/<ns>), respect it.
+  const lower = normalized.toLowerCase();
+  if (namespace) {
+    const ns = namespace.toLowerCase();
+    if (lower.endsWith(`/api/${ns}`)) return normalized;
+    if (lower.endsWith('/api')) return joinUrl(normalized, namespace);
+    return joinUrl(normalized, `api/${namespace}`);
+  }
+
+  if (lower.endsWith('/api')) return normalized;
+  return joinUrl(normalized, 'api');
+}
+
+export interface ApiError {
+  message: string;
+  statusCode: number;
+  error?: string;
+}
+
+type AuthTokenProvider = () => string | null | Promise<string | null>;
+type ActorIdProvider = () => string | null | Promise<string | null>;
+
+let authTokenProvider: AuthTokenProvider | null = null;
+let actorIdProvider: ActorIdProvider | null = null;
+
+export function setAuthTokenProvider(provider: AuthTokenProvider) {
+  authTokenProvider = provider;
+}
+
+export function setActorIdProvider(provider: ActorIdProvider) {
+  actorIdProvider = provider;
+}
+
+export class HttpError extends Error {
+  public statusCode: number;
+  public data?: unknown;
+
+  constructor(statusCode: number, message: string, data?: unknown) {
+    super(message);
+    this.name = 'HttpError';
+    this.statusCode = statusCode;
+    this.data = data;
+  }
+}
+
+/**
+ * Cliente HTTP base con manejo de errores estandarizado
+ */
+export const httpClient = {
+  /**
+   * Realizar una petición HTTP
+   */
+  async request<T>(url: string, options?: RequestInit): Promise<T> {
+    const method = String(options?.method || 'GET').toUpperCase();
+    const maxRetries = getDefaultRetryCount(method);
+    let attempt = 0;
+
+    while (attempt <= maxRetries) {
+      try {
+        if (env.NODE_ENV === 'development') {
+          // Log URLs in dev to verify env-derived endpoints on device.
+          console.log(`[httpClient] ${method} ${url}`);
+        }
+
+        const token = authTokenProvider ? await authTokenProvider() : null;
+        const actorId = actorIdProvider ? await actorIdProvider() : null;
+        const baseHeaders = {
+          'Content-Type': 'application/json',
+          ...options?.headers,
+        } as Record<string, string>;
+        if (token && !baseHeaders.Authorization) {
+          baseHeaders.Authorization = `Bearer ${token}`;
+        }
+        if (actorId && !baseHeaders['x-actor-id']) {
+          baseHeaders['x-actor-id'] = actorId;
+        }
+
+        // Debug: Log headers in development
+        if (isDevRuntime && isAuthDebugEnabled) {
+          console.log('[httpClient:headers]', {
+            url,
+            method,
+            hasAuth: !!baseHeaders.Authorization,
+            hasActorId: !!baseHeaders['x-actor-id'],
+            actorId: baseHeaders['x-actor-id'] || 'MISSING',
+          });
+        }
+
+        const timeoutMs = getDefaultTimeoutMs();
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeoutId = controller
+          ? setTimeout(() => {
+              controller.abort();
+            }, timeoutMs)
+          : null;
+
+        const response = await fetch(url, {
+          ...options,
+          cache: 'no-store',
+          credentials: 'include',
+          headers: baseHeaders,
+          signal: controller?.signal ?? options?.signal,
+        }).finally(() => {
+          if (timeoutId) clearTimeout(timeoutId);
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({ message: response.statusText }));
+          const errorMessage = getErrorMessage(errorData, response.statusText);
+          if (isAuthDebugEnabled) {
+            console.log('[httpClient:debug] non-ok response', {
+              url,
+              method,
+              status: response.status,
+              message: errorMessage,
+            });
+          }
+          throw new HttpError(response.status, errorMessage || 'Error en la petición', errorData);
+        }
+
+        if (response.status === 204) {
+          return null as T;
+        }
+
+        const rawBody = await response.text();
+        if (!rawBody) {
+          return null as T;
+        }
+
+        try {
+          return JSON.parse(rawBody) as T;
+        } catch {
+          return rawBody as T;
+        }
+      } catch (error) {
+        const normalizedError =
+          error instanceof HttpError
+            ? error
+            : error instanceof Error && (error.name === 'AbortError' || /aborted/i.test(error.message))
+              ? new HttpError(408, 'Timeout en la petición')
+              : new HttpError(500, error instanceof Error ? error.message : 'Error de red');
+
+        if (isAuthDebugEnabled) {
+          console.log('[httpClient:debug] request error', {
+            url,
+            method,
+            status: normalizedError.statusCode,
+            attempt,
+            message: normalizedError.message,
+          });
+        }
+
+        if (attempt >= maxRetries || !shouldRetryError(normalizedError, method)) {
+          throw normalizedError;
+        }
+
+        const delayMs = getRetryDelayMs(attempt);
+        await sleep(delayMs);
+        attempt += 1;
+      }
+    }
+
+    throw new HttpError(500, 'Error de red');
+  },
+
+  /**
+   * GET request
+   */
+  get<T>(url: string, options?: RequestInit): Promise<T> {
+    return this.request<T>(url, { ...options, method: 'GET' });
+  },
+
+  /**
+   * POST request
+   */
+  post<T>(url: string, data?: unknown, options?: RequestInit): Promise<T> {
+    return this.request<T>(url, {
+      ...options,
+      method: 'POST',
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  },
+
+  /**
+   * PUT request
+   */
+  put<T>(url: string, data?: unknown, options?: RequestInit): Promise<T> {
+    return this.request<T>(url, {
+      ...options,
+      method: 'PUT',
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  },
+
+  /**
+   * PATCH request
+   */
+  patch<T>(url: string, data?: unknown, options?: RequestInit): Promise<T> {
+    return this.request<T>(url, {
+      ...options,
+      method: 'PATCH',
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  },
+
+  /**
+   * DELETE request
+   */
+  delete<T>(url: string, options?: RequestInit): Promise<T> {
+    return this.request<T>(url, { ...options, method: 'DELETE' });
+  },
+};
+
+/**
+ * Triggers a Render free-tier cold start by pinging a service's /health endpoint.
+ * Safe to call fire-and-forget. Requires no auth headers.
+ *
+ * Use this to pre-warm services before the user makes their first real request,
+ * so the cold-start latency (~60s) is absorbed in the background instead of
+ * making the user wait on a visible operation.
+ *
+ * Only effective for absolute URLs (mobile / direct service calls).
+ * BFF relative URLs (web) are skipped — the BFF itself is always warm.
+ */
+export async function warmupService(service: keyof ApiUrls): Promise<boolean> {
+  try {
+    const base = String(API_URLS[service] || '');
+    // Skip BFF relative routes (web); they don't need warming.
+    if (!base || base.startsWith('/')) return false;
+    const url = `${base.replace(/\/+$/, '')}/health`;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 90_000) : null;
+    const res = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
+    }).finally(() => {
+      if (timeoutId) clearTimeout(timeoutId);
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

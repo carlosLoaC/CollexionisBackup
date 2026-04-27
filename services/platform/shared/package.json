@@ -1,0 +1,8 @@
+{
+  "name": "@collexionis/platform-shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Internal backend shared layer for cross-service utilities. Currently a placeholder satisfying the architecture-guard policy; do not add user-facing code here. Use the runtime-safe shared lib (`lib/`) for code that needs to ship to mobile/web.",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

@@ -1,0 +1,57 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    // --- Alias de Rutas (Paths) ---
+    "ignoreDeprecations": "5.0",
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@/lib/*": [
+        "./src/lib/*"
+      ],
+      "@collexionis/lib": [
+        "../lib/dist"
+      ],
+      "@collexionis/lib/api": [
+        "../lib/dist/api"
+      ],
+      "@collexionis/*": [
+        "../lib/dist/*"
+      ],
+      "collexionis-shared": [
+        "../../shared/collexionis-shared"
+      ]
+    },
+    // --- Opciones estándar para Next.js ---
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "noEmit": true,
+    "incremental": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "strictNullChecks": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts"
+, "../lib/src/contracts/api.ts"  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

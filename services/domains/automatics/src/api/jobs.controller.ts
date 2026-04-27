@@ -1,0 +1,129 @@
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { CatalogStatsJob } from '../jobs/catalog-stats.job';
+import { InventoryAlignmentJob } from '../jobs/inventory-alignment.job';
+import { JobExecutionLockService } from '../jobs/job-execution-lock.service';
+import { SocialEventPublisherJob } from '../jobs/social-event-publisher.job';
+import { SocialScoreSummaryJob } from '../jobs/social-score-summary.job';
+import { VoteClosureJob } from '../jobs/vote-closure.job';
+import { ServiceAuthGuard } from '../security/service-auth.guard';
+
+@Controller('automatics/jobs')
+@UseGuards(ServiceAuthGuard)
+export class JobsController {
+  constructor(
+    private readonly voteClosureJob: VoteClosureJob,
+    private readonly inventoryAlignmentJob: InventoryAlignmentJob,
+    private readonly catalogStatsJob: CatalogStatsJob,
+    private readonly socialEventPublisherJob: SocialEventPublisherJob,
+    private readonly socialScoreSummaryJob: SocialScoreSummaryJob,
+    private readonly jobExecutionLockService: JobExecutionLockService,
+  ) {}
+
+  @Post('vote-closure')
+  async runVoteClosure(@Body() body?: {
+    expiryMinutes?: number;
+    expiryDays?: number;
+    systemReviewExpiryMinutes?: number;
+    expertReviewExpiryMinutes?: number;
+  }) {
+    const execution = await this.jobExecutionLockService.runIfAvailable('vote-closure', () =>
+      this.voteClosureJob.run(
+        body?.expiryMinutes,
+        body?.expiryDays,
+        body?.systemReviewExpiryMinutes,
+        body?.expertReviewExpiryMinutes,
+      ),
+    );
+    if (!execution.executed) {
+      return { ok: true, skipped: true, reason: 'vote-closure already running' };
+    }
+    return { ok: true, ...execution.result };
+  }
+
+  @Post('inventory-alignment')
+  async runInventoryAlignment() {
+    const execution = await this.jobExecutionLockService.runIfAvailable('inventory-alignment', () =>
+      this.inventoryAlignmentJob.run(),
+    );
+    if (!execution.executed) {
+      return { ok: true, skipped: true, reason: 'inventory-alignment already running' };
+    }
+    return { ok: true, ...execution.result };
+  }
+
+  @Post('catalog-stats')
+  async runCatalogStats() {
+    const execution = await this.jobExecutionLockService.runIfAvailable('catalog-stats', () =>
+      this.catalogStatsJob.run(),
+    );
+    if (!execution.executed) {
+      return { ok: true, skipped: true, reason: 'catalog-stats already running' };
+    }
+    return { ok: true, ...execution.result };
+  }
+
+  @Post('social-event-publisher')
+  async runSocialEventPublisher(@Body() body?: {
+    dryRun?: boolean;
+    maxEvents?: number;
+  }) {
+    const execution = await this.jobExecutionLockService.runIfAvailable('social-event-publisher', () =>
+      this.socialEventPublisherJob.run({
+        dryRun: body?.dryRun,
+        maxEvents: body?.maxEvents,
+      }),
+    );
+    if (!execution.executed) {
+      return { ok: true, skipped: true, reason: 'social-event-publisher already running' };
+    }
+    return { ok: true, ...execution.result };
+  }
+
+  @Post('daily')
+  async runDaily(@Body() body?: {
+    expiryMinutes?: number;
+    expiryDays?: number;
+    systemReviewExpiryMinutes?: number;
+    expertReviewExpiryMinutes?: number;
+  }) {
+    const voteClosureExecution = await this.jobExecutionLockService.runIfAvailable('vote-closure', () =>
+      this.voteClosureJob.run(
+        body?.expiryMinutes,
+        body?.expiryDays,
+        body?.systemReviewExpiryMinutes,
+        body?.expertReviewExpiryMinutes,
+      ),
+    );
+    const inventoryAlignmentExecution = await this.jobExecutionLockService.runIfAvailable('inventory-alignment', () =>
+      this.inventoryAlignmentJob.run(),
+    );
+    const catalogStatsExecution = await this.jobExecutionLockService.runIfAvailable('catalog-stats', () =>
+      this.catalogStatsJob.run(),
+    );
+    const socialEventPublisherExecution = await this.jobExecutionLockService.runIfAvailable('social-event-publisher', () =>
+      this.socialEventPublisherJob.run(),
+    );
+
+    return {
+      ok: true,
+      voteClosure: voteClosureExecution.executed ? voteClosureExecution.result : { skipped: true },
+      inventoryAlignment: inventoryAlignmentExecution.executed ? inventoryAlignmentExecution.result : { skipped: true },
+      catalogStats: catalogStatsExecution.executed ? catalogStatsExecution.result : { skipped: true },
+      socialEventPublisher: socialEventPublisherExecution.executed ? socialEventPublisherExecution.result : { skipped: true },
+    };
+  }
+
+  @Post('social-score-summary')
+  async runSocialScoreSummary(@Body() body?: { windowMs?: number }) {
+    const execution = await this.jobExecutionLockService.runIfAvailable('social-score-summary', () =>
+      this.socialScoreSummaryJob.run({
+        windowMs: body?.windowMs,
+        force: true,
+      }),
+    );
+    if (!execution.executed) {
+      return { ok: true, skipped: true, reason: 'social-score-summary already running' };
+    }
+    return { ok: true, ...execution.result };
+  }
+}

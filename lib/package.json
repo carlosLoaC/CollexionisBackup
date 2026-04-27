@@ -1,0 +1,123 @@
+{
+  "name": "@collexionis/lib",
+  "version": "1.0.0",
+  "description": "Shared types, enums, DTOs and contracts for Collexionis monorepo",
+  "private": true,
+
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "clean": "rm -rf dist"
+  },
+
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./enums": {
+      "types": "./dist/enums/index.d.ts",
+      "import": "./dist/enums/index.js",
+      "require": "./dist/enums/index.js"
+    },
+    "./dtos": {
+      "types": "./dist/dtos/index.d.ts",
+      "import": "./dist/dtos/index.js",
+      "require": "./dist/dtos/index.js"
+    },
+    "./dtos/auth.dto": {
+      "types": "./dist/dtos/auth.dto.d.ts",
+      "import": "./dist/dtos/auth.dto.js",
+      "require": "./dist/dtos/auth.dto.js"
+    },
+    "./dtos/email.dto": {
+      "types": "./dist/dtos/email.dto.d.ts",
+      "import": "./dist/dtos/email.dto.js",
+      "require": "./dist/dtos/email.dto.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts/index.d.ts",
+      "import": "./dist/contracts/index.js",
+      "require": "./dist/contracts/index.js"
+    },
+    "./swagger": {
+      "types": "./dist/swagger/index.d.ts",
+      "import": "./dist/swagger/index.js",
+      "require": "./dist/swagger/index.js"
+    },
+    "./nestjs": {
+      "types": "./dist/nestjs/index.d.ts",
+      "import": "./dist/nestjs/index.js",
+      "require": "./dist/nestjs/index.js"
+    },
+    "./api": {
+      "types": "./dist/api/index.d.ts",
+      "import": "./dist/api/index.js",
+      "require": "./dist/api/index.js"
+    },
+    "./models": {
+      "types": "./dist/models/index.d.ts",
+      "import": "./dist/models/index.js",
+      "require": "./dist/models/index.js"
+    },
+    "./utils": {
+      "types": "./dist/utils/index.d.ts",
+      "import": "./dist/utils/index.js",
+      "require": "./dist/utils/index.js"
+    },
+    "./i18n": {
+      "types": "./dist/i18n/index.d.ts",
+      "import": "./dist/i18n/index.js",
+      "require": "./dist/i18n/index.js"
+    }
+  },
+  "dependencies": {
+    "@sentry/node": "^10.32.1",
+    "zod": "^3.25.74"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^10.4.21",
+    "@nestjs/swagger": "^7.4.0",
+    "@prisma/client": "^7.3.0",
+    "@prisma/config": "^7.3.0",
+    "@upstash/redis": "^1.35.6",
+    "axios": "^1.13.5",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "express": "^4.21.2",
+    "nestjs-i18n": "^10.7.2",
+    "rxjs": "^7.8.2"
+  },
+  "peerDependenciesMeta": {
+    "@nestjs/common": { "optional": true },
+    "@nestjs/swagger": { "optional": true },
+    "@prisma/client": { "optional": true },
+    "@prisma/config": { "optional": true },
+    "@upstash/redis": { "optional": true },
+    "axios": { "optional": true },
+    "class-transformer": { "optional": true },
+    "class-validator": { "optional": true },
+    "express": { "optional": true },
+    "nestjs-i18n": { "optional": true },
+    "rxjs": { "optional": true }
+  },
+  "devDependencies": {
+    "@nestjs/common": "^10.4.21",
+    "@nestjs/swagger": "^7.4.0",
+    "@prisma/client": "^7.3.0",
+    "@prisma/config": "^7.3.0",
+    "@types/express": "^4.17.21",
+    "@upstash/redis": "^1.35.6",
+    "axios": "^1.13.5",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "express": "^4.21.2",
+    "nestjs-i18n": "^10.7.2",
+    "rxjs": "^7.8.2"
+  }
+}
