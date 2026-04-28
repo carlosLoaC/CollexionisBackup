@@ -502,6 +502,11 @@ export class IndividualSignUpDto {
   @IsBoolean()
   acceptedTerms?: boolean;
 
+  @ApiPropertyOptional({ description: 'Alias legacy de acceptedTerms para compatibilidad de clientes antiguos' })
+  @IsOptional()
+  @IsBoolean()
+  termsAccepted?: boolean;
+
   // ---------- Pioneer / pre-launch lead capture (Coming Soon form) ----------
 
   @ApiPropertyOptional({ description: 'Marca el registro como pionero del closed beta' })
@@ -515,11 +520,23 @@ export class IndividualSignUpDto {
   @Length(1, 80)
   leadSource?: string;
 
+  @ApiPropertyOptional({ description: 'Alias legacy de leadSource' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 80)
+  source?: string;
+
   @ApiPropertyOptional({ description: 'Locale detectado en el cliente al registrar (e.g. es-CO)' })
   @IsOptional()
   @IsString()
   @Length(2, 10)
   leadLocale?: string;
+
+  @ApiPropertyOptional({ description: 'Alias legacy de leadLocale' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 10)
+  locale?: string;
 
   @ApiPropertyOptional({ description: 'Teléfono WhatsApp en formato E.164 (+##########)' })
   @IsOptional()
@@ -531,6 +548,11 @@ export class IndividualSignUpDto {
   @IsOptional()
   @IsBoolean()
   whatsappConsent?: boolean;
+
+  @ApiPropertyOptional({ description: 'Alias legacy de whatsappConsent' })
+  @IsOptional()
+  @IsBoolean()
+  whatsappOptIn?: boolean;
 }
 
 export class OrganizationSignUpDto {

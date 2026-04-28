@@ -5,8 +5,8 @@
   "main": "dist/main.js",
   "types": "src/index.ts",
   "scripts": {
-    "build": "prisma generate --schema ../../../lib/src/prisma/shared.prisma && tsc --project tsconfig.json",
-    "dev": "prisma generate --schema ../../../lib/src/prisma/shared.prisma && bash ../../../scripts/dev.sh",
+    "build": "tsc --project tsconfig.json",
+    "dev": "bash ../../../scripts/dev.sh",
     "prod": "node ../../../scripts/prod-target-if-changed.mjs service auth",
     "start": "node dist/main.js",
     "guard:test-structure": "node ./scripts/guard-test-structure.mjs",

@@ -440,12 +440,12 @@ export class IndividualService {
     }
   }
 
-  private async sendWelcomeEmailToNewUser(email: string, name: string, isGenesis: boolean): Promise<void> {
+  private async sendWelcomeEmailToNewUser(email: string, name: string, isPioneer: boolean): Promise<void> {
     try {
       const emailServiceUrl = this.getEmailServiceUrl();
       const headers = this.buildInternalServiceAuthHeader();
-      const endpoint = isGenesis ? 'welcome-genesis' : 'welcome';
-      const body = isGenesis
+      const endpoint = isPioneer ? 'welcome-pioneer' : 'welcome';
+      const body = isPioneer
         ? { email, name }
         : { email, name, actorType: 'Coleccionista' };
       await this.httpService
@@ -491,11 +491,12 @@ export class IndividualService {
 
   async signUp(dto: IndividualSignUpDto) {
     const normalizedEmail = this.normalizeEmail(dto.email);
+    const normalizedDisplayName = dto.displayName?.trim() || dto.fullName?.trim() || undefined;
     const betaFounder = Boolean((dto as IndividualSignUpDto & { betaFounder?: boolean }).betaFounder);
     const metadata = {
       role: 'INDIVIDUAL',
       username: dto.username,
-      displayName: dto.displayName,
+      displayName: normalizedDisplayName,
       persona: dto.persona,
       betaFounder,
     };
@@ -503,7 +504,7 @@ export class IndividualService {
     this.logger.debug('[signUp] Incoming payload', {
       email: normalizedEmail,
       username: dto.username,
-      displayName: dto.displayName,
+      displayName: normalizedDisplayName,
       persona: dto.persona,
       betaFounder,
     });
@@ -547,21 +548,28 @@ export class IndividualService {
     email: string,
     dto: IndividualSignUpDto & {
       leadSource?: string;
+      source?: string;
       leadLocale?: string;
+      locale?: string;
       whatsappPhone?: string;
       whatsappConsent?: boolean;
+      whatsappOptIn?: boolean;
+      acceptedTerms?: boolean;
+      termsAccepted?: boolean;
     },
   ): Promise<void> {
     const phone = typeof dto.whatsappPhone === 'string' ? dto.whatsappPhone.trim() : undefined;
-    const hasConsent = dto.whatsappConsent === true;
-    const acceptedTerms = dto.acceptedTerms === true;
+    const hasConsent = dto.whatsappConsent === true || dto.whatsappOptIn === true;
+    const acceptedTerms = dto.acceptedTerms === true || dto.termsAccepted === true;
+    const leadSource = dto.leadSource ?? dto.source ?? null;
+    const leadLocale = dto.leadLocale ?? dto.locale ?? null;
     const data = {
       email,
       whatsappPhone: phone && hasConsent ? phone : null,
       whatsappConsent: hasConsent,
       acceptedTerms,
-      source: dto.leadSource ?? null,
-      locale: dto.leadLocale ?? null,
+      source: leadSource,
+      locale: leadLocale,
     };
 
     const pioneerDelegate = (this.prisma as unknown as {

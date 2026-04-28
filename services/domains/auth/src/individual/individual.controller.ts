@@ -75,7 +75,17 @@ export class IndividualController {
 
   @Post('signup')
   @ApiOperation({ summary: 'Registrar usuario individual (collector/seller) en Supabase y crear actor' })
-  async signUp(@Body(ValidationPipe) dto: IndividualSignUpDto) {
+  async signUp(
+    @Body(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: false,
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+      }),
+    )
+    dto: IndividualSignUpDto,
+  ) {
     const response = await this.individualService.signUp(dto);
     return enforceContract(AuthSignUpResponseSchema, response, 'auth.individual.signup.response');
   }

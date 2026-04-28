@@ -11,7 +11,7 @@ const IMAGE_REPO_PREFIX = process.env.RENDER_IMAGE_REPO_PREFIX || 'collexionis';
 
 const SERVICE_IDS = {
   ads: process.env.RENDER_SERVICE_ID_ADS || '',
-  auth: 'srv-d6km2j7kijhs73fm29ug',
+  auth: 'srv-d7m5i0jeo5us73eki6o0',
   automatics: 'srv-d6km2j7kijhs73fm29tg',
   billing: process.env.RENDER_SERVICE_ID_BILLING || '',
   email: 'srv-d6km2j7kijhs73fm29u0',
