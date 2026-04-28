@@ -12,8 +12,11 @@ ARG SERVICE_NAME
 RUN test -n "$SERVICE_NAME"
 
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter "@collexionis/lib" build
-RUN pnpm --filter "@collexionis/${SERVICE_NAME}" build
+RUN if [ -f "/app/lib/dist/index.js" ] && [ -f "/app/services/domains/${SERVICE_NAME}/dist/main.js" ]; then \
+			echo "Using prebuilt local dist artifacts for ${SERVICE_NAME}"; \
+		else \
+			pnpm --filter "@collexionis/lib" build && pnpm --filter "@collexionis/${SERVICE_NAME}" build; \
+		fi
 
 WORKDIR /app/services/domains/${SERVICE_NAME}
 
