@@ -2,13 +2,14 @@ import { LegalPageShell } from '@/components/legal/LegalPageShell';
 import { LEGAL_OPERATOR, LEGAL_VERSIONS } from '@/lib/legal-versions';
 import Link from 'next/link';
 
-export function DmcaContent() {
+export function DmcaContent({ embedded = false }: { embedded?: boolean } = {}) {
   const doc = LEGAL_VERSIONS.DMCA;
   return (
     <LegalPageShell
       eyebrow="Collexionis Intellectual Property"
       title={doc.title.es}
       updatedAt={doc.humanDate.es}
+      embedded={embedded}
     >
       <section>
         <p>
@@ -242,8 +243,8 @@ export function DmcaContent() {
         <h2 className="mb-2 text-xl font-semibold text-foreground">8. Relación con los Términos</h2>
         <p>
           Esta política complementa los{' '}
-          <Link href="/legal/terminos" className="font-medium text-accent underline underline-offset-4">
-            Términos y Condiciones
+          <Link href="/legal/terms" className="font-medium text-accent underline underline-offset-4">
+              Términos y Condiciones
           </Link>{' '}
           y las{' '}
           <Link href="/legal/community" className="font-medium text-accent underline underline-offset-4">

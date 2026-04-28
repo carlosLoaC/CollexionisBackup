@@ -2,20 +2,21 @@ import { LegalPageShell } from '@/components/legal/LegalPageShell';
 import { LEGAL_OPERATOR, LEGAL_VERSIONS } from '@/lib/legal-versions';
 import Link from 'next/link';
 
-export function MarketplaceContent() {
+export function MarketplaceContent({ embedded = false }: { embedded?: boolean } = {}) {
   const doc = LEGAL_VERSIONS.MARKETPLACE;
   return (
     <LegalPageShell
       eyebrow="Collexionis Marketplace"
       title={doc.title.es}
       updatedAt={doc.humanDate.es}
+      embedded={embedded}
     >
       <section>
         <p>
           Estos Términos del Marketplace regulan las publicaciones, intercambios y
           transacciones que los usuarios realizan entre sí a través de Collexionis. Aplican de
           manera adicional a los{' '}
-          <Link href="/legal/terminos" className="font-medium text-accent underline underline-offset-4">
+            <Link href="/legal/terms" className="font-medium text-accent underline underline-offset-4">
             Términos y Condiciones
           </Link>{' '}
           y a las{' '}
@@ -32,8 +33,8 @@ export function MarketplaceContent() {
         <p>
           Collexionis es una <strong>plataforma tecnológica neutral</strong> que facilita el
           encuentro entre coleccionistas. <strong>No es parte</strong> del contrato que se
-          perfecciona entre comprador/receptor y vendedor/cedente, ni actúa como comisionista de
-          bolsa, intermediario financiero, custodio de dinero, consignatario ni garante de los
+          celebra entre comprador y vendedor, ni actúa como bolsa, intermediario financiero,
+          custodio de dinero, consignatario ni garante de los
           ítems ofrecidos. Tampoco certifica autenticidad, estado de conservación, valor de
           mercado ni titularidad de los ítems, salvo que expresamente y por escrito se indique
           lo contrario para un programa específico (por ejemplo, un sello de verificación
@@ -238,7 +239,7 @@ export function MarketplaceContent() {
         <p>
           Collexionis responde únicamente por el correcto funcionamiento técnico de la
           plataforma conforme a estos Términos y a los{' '}
-          <Link href="/legal/terminos" className="font-medium text-accent underline underline-offset-4">
+          <Link href="/legal/terms" className="font-medium text-accent underline underline-offset-4">
             Términos y Condiciones
           </Link>
           . No responde por: (i) la autenticidad, condición, titularidad o valor de los ítems

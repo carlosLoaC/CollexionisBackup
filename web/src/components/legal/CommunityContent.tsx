@@ -2,24 +2,25 @@ import { LegalPageShell } from '@/components/legal/LegalPageShell';
 import { LEGAL_OPERATOR, LEGAL_VERSIONS } from '@/lib/legal-versions';
 import Link from 'next/link';
 
-export function CommunityContent() {
+export function CommunityContent({ embedded = false }: { embedded?: boolean } = {}) {
   const doc = LEGAL_VERSIONS.COMMUNITY;
   return (
     <LegalPageShell
       eyebrow="Collexionis Community"
       title={doc.title.es}
       updatedAt={doc.humanDate.es}
+      embedded={embedded}
     >
       <section>
         <p>
           Collexionis es una comunidad global de coleccionistas. Para que el espacio sea útil y
           seguro, todos los usuarios se comprometen a cumplir estas Normas de Comunidad, además
           de los{' '}
-          <Link href="/legal/terminos" className="font-medium text-accent underline underline-offset-4">
+          <Link href="/legal/terms" className="font-medium text-accent underline underline-offset-4">
             Términos y Condiciones
           </Link>{' '}
           y la{' '}
-          <Link href="/privacy" className="font-medium text-accent underline underline-offset-4">
+          <Link href="/legal/privacy" className="font-medium text-accent underline underline-offset-4">
             Política de Privacidad
           </Link>
           . El incumplimiento puede resultar en advertencias, retiro del contenido, suspensión
@@ -145,7 +146,7 @@ export function CommunityContent() {
           jurisdicciones donde la ley exige una edad superior para el tratamiento de datos sin
           autorización parental, prevalece la norma local. Las cuentas detectadas de personas
           por debajo de la edad mínima serán suspendidas y sus datos eliminados conforme a la{' '}
-          <Link href="/privacy" className="font-medium text-accent underline underline-offset-4">
+          <Link href="/legal/privacy" className="font-medium text-accent underline underline-offset-4">
             Política de Privacidad
           </Link>
           .

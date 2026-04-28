@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function CookiesPage() {
-  return <CookiesContent />;
+  return <CookiesContent embedded />;
 }

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
+import { firstValueFrom } from 'rxjs';
 
 type PioneerGooglePlaySummary = {
   processed: number;
@@ -29,6 +30,8 @@ type PioneerGooglePlaySummary = {
 export class PioneerGooglePlayJob {
   private readonly logger = new Logger(PioneerGooglePlayJob.name);
   private readonly googlePlayActivationUrl: string;
+  private readonly enrollmentWebhookUrl: string;
+  private readonly enrollmentWebhookToken: string;
   private readonly batchSize = 50; // Process max 50 per run to avoid rate limits
 
   constructor(
@@ -40,6 +43,8 @@ export class PioneerGooglePlayJob {
       this.configService.get<string>('PLAY_TESTER_ACTIVATION_URL') ||
       this.configService.get<string>('PLAY_ANDROID_PACKAGE_NAME') ||
       'https://play.google.com/store/apps/details?id=app.collexionis.mobile';
+    this.enrollmentWebhookUrl = this.configService.get<string>('PIONEER_PLAY_ENROLLMENT_WEBHOOK_URL') || '';
+    this.enrollmentWebhookToken = this.configService.get<string>('PIONEER_PLAY_ENROLLMENT_WEBHOOK_TOKEN') || '';
   }
 
   async run(): Promise<PioneerGooglePlaySummary> {
@@ -47,9 +52,21 @@ export class PioneerGooglePlayJob {
 
     const summary: PioneerGooglePlaySummary = { processed: 0, invited: 0, errors: 0 };
 
+    const pioneerDelegate = (this.prisma as unknown as {
+      pioneerLead?: {
+        findMany: (args: unknown) => Promise<Array<{ id: string; email: string | null; convertedProfileId: string | null }>>;
+        update: (args: unknown) => Promise<unknown>;
+      };
+    }).pioneerLead;
+
+    if (!pioneerDelegate) {
+      this.logger.warn('PioneerGooglePlayJob: PioneerLead model not available in Prisma client; skipping');
+      return summary;
+    }
+
     try {
       // Find pioneers who verified but haven't been invited yet
-      const pioneers = await this.prisma.pioneerLead.findMany({
+      const pioneers = await pioneerDelegate.findMany({
         where: {
           convertedAt: { not: null },
           convertedProfileId: { not: null },
@@ -75,7 +92,7 @@ export class PioneerGooglePlayJob {
             summary.invited++;
 
             // Mark as invited
-            await this.prisma.pioneerLead.update({
+            await pioneerDelegate.update({
               where: { id: pioneer.id },
               data: { invitedAt: new Date() },
             });
@@ -103,18 +120,49 @@ export class PioneerGooglePlayJob {
   }
 
   private async invitePioneerToGooglePlay(email: string): Promise<boolean> {
-    // In a real implementation, you would:
-    // 1. Call Google Play Console API to add user as beta tester
-    // 2. OR send email with beta activation link
-    // 3. Track invitation in audit/notification system
+    if (!this.enrollmentWebhookUrl) {
+      this.logger.warn('PioneerGooglePlayJob: enrollment webhook not configured; skipping invite mark', {
+        email,
+      });
+      return false;
+    }
 
-    // For now, return true to indicate success
-    // TODO: Implement actual Google Play beta tester enrollment
-    // This might involve:
-    // - Integrating with Google Play Console API
-    // - OR sending a standardized email with the activation link
-    // - OR calling a webhook to your own enrollment service
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(
+          this.enrollmentWebhookUrl,
+          {
+            email,
+            activationUrl: this.googlePlayActivationUrl,
+            source: 'automatics:pioneer-google-play',
+          },
+          {
+            timeout: 10_000,
+            headers: {
+              'content-type': 'application/json',
+              ...(this.enrollmentWebhookToken
+                ? { authorization: `Bearer ${this.enrollmentWebhookToken}` }
+                : {}),
+            },
+          },
+        ),
+      );
 
-    return true;
+      if (response.status >= 200 && response.status < 300) {
+        return true;
+      }
+
+      this.logger.warn('PioneerGooglePlayJob: enrollment webhook returned non-2xx', {
+        status: response.status,
+        email,
+      });
+      return false;
+    } catch (error) {
+      this.logger.error('PioneerGooglePlayJob: enrollment webhook failed', {
+        email,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
   }
 }

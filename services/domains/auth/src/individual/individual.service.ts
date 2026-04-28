@@ -554,11 +554,12 @@ export class IndividualService {
   ): Promise<void> {
     const phone = typeof dto.whatsappPhone === 'string' ? dto.whatsappPhone.trim() : undefined;
     const hasConsent = dto.whatsappConsent === true;
+    const acceptedTerms = dto.acceptedTerms === true;
     const data = {
       email,
       whatsappPhone: phone && hasConsent ? phone : null,
       whatsappConsent: hasConsent,
-      acceptedTerms: true,
+      acceptedTerms,
       source: dto.leadSource ?? null,
       locale: dto.leadLocale ?? null,
     };
@@ -583,6 +584,32 @@ export class IndividualService {
       where: { email },
       create: data,
       update: updateData,
+    });
+  }
+
+  private async markPioneerLeadConverted(email: string, profileId: string | null | undefined): Promise<void> {
+    if (!profileId) return;
+
+    const pioneerDelegate = (this.prisma as unknown as {
+      pioneerLead?: {
+        updateMany: (args: {
+          where: { email: string };
+          data: { convertedAt: Date; convertedProfileId: string };
+        }) => Promise<{ count: number }>;
+      };
+    }).pioneerLead;
+
+    if (!pioneerDelegate) {
+      this.logger.warn('[verify] PioneerLead model not available in Prisma client; skipping conversion mark');
+      return;
+    }
+
+    await pioneerDelegate.updateMany({
+      where: { email },
+      data: {
+        convertedAt: new Date(),
+        convertedProfileId: profileId,
+      },
     });
   }
 
@@ -945,6 +972,21 @@ export class IndividualService {
 
     // 7. Re-hydrate context to avoid stale references
     const freshContext = await this.getContextForUser(supabaseUser.id);
+
+    // Mark PioneerLead as converted after profile/actor creation so downstream
+    // invitation jobs (WhatsApp / Google Play) can pick it up.
+    try {
+      const profileId =
+        (freshContext.personal && typeof freshContext.personal === 'object'
+          ? (freshContext.personal as { profileId?: string | null }).profileId
+          : null) ??
+        (cascade.actor.profileId ?? null);
+      await this.markPioneerLeadConverted(normalizedEmail, profileId);
+    } catch (err) {
+      this.logger.warn(
+        `[verify] PioneerLead conversion mark failed (non-blocking): ${(err as Error)?.message ?? err}`,
+      );
+    }
 
     return {
       success: true,

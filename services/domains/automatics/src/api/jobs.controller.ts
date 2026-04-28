@@ -2,6 +2,8 @@ import { Body, Controller, Post, UseGuards } from '@nestjs/common';
 import { CatalogStatsJob } from '../jobs/catalog-stats.job';
 import { InventoryAlignmentJob } from '../jobs/inventory-alignment.job';
 import { JobExecutionLockService } from '../jobs/job-execution-lock.service';
+import { PioneerGooglePlayJob } from '../jobs/pioneer-google-play.job';
+import { PioneerWhatsAppJob } from '../jobs/pioneer-whatsapp.job';
 import { SocialEventPublisherJob } from '../jobs/social-event-publisher.job';
 import { SocialScoreSummaryJob } from '../jobs/social-score-summary.job';
 import { VoteClosureJob } from '../jobs/vote-closure.job';
@@ -16,6 +18,8 @@ export class JobsController {
     private readonly catalogStatsJob: CatalogStatsJob,
     private readonly socialEventPublisherJob: SocialEventPublisherJob,
     private readonly socialScoreSummaryJob: SocialScoreSummaryJob,
+    private readonly pioneerGooglePlayJob: PioneerGooglePlayJob,
+    private readonly pioneerWhatsAppJob: PioneerWhatsAppJob,
     private readonly jobExecutionLockService: JobExecutionLockService,
   ) {}
 
@@ -123,6 +127,28 @@ export class JobsController {
     );
     if (!execution.executed) {
       return { ok: true, skipped: true, reason: 'social-score-summary already running' };
+    }
+    return { ok: true, ...execution.result };
+  }
+
+  @Post('pioneer-google-play')
+  async runPioneerGooglePlay() {
+    const execution = await this.jobExecutionLockService.runIfAvailable('pioneer-google-play', () =>
+      this.pioneerGooglePlayJob.run(),
+    );
+    if (!execution.executed) {
+      return { ok: true, skipped: true, reason: 'pioneer-google-play already running' };
+    }
+    return { ok: true, ...execution.result };
+  }
+
+  @Post('pioneer-whatsapp')
+  async runPioneerWhatsApp() {
+    const execution = await this.jobExecutionLockService.runIfAvailable('pioneer-whatsapp', () =>
+      this.pioneerWhatsAppJob.run(),
+    );
+    if (!execution.executed) {
+      return { ok: true, skipped: true, reason: 'pioneer-whatsapp already running' };
     }
     return { ok: true, ...execution.result };
   }

@@ -2,14 +2,14 @@ import { MarketplaceContent } from '@/components/legal/MarketplaceContent';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Términos del Marketplace',
+  title: 'Terminos del Marketplace',
   description:
-    'Reglas de publicación, intercambios y transacciones entre usuarios en el marketplace de Collexionis.',
+    'Reglas de publicaciones, intercambios, disputas y responsabilidades para operaciones entre usuarios en Collexionis.',
   alternates: {
     canonical: 'https://www.collexionis.com/legal/marketplace',
   },
 };
 
 export default function MarketplacePage() {
-  return <MarketplaceContent />;
+  return <MarketplaceContent embedded />;
 }

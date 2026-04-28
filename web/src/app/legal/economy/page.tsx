@@ -2,14 +2,14 @@ import { EconomyContent } from '@/components/legal/EconomyContent';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Política de Economía y Tokens',
+  title: 'Politica de Economia y Tokens',
   description:
-    'Cómo funcionan los planes, los Tokens y la fórmula de costo sensible a la escasez en Collexionis.',
+    'Detalle de planes, tokens, pricing y condiciones economicas de Collexionis durante beta y lanzamiento.',
   alternates: {
     canonical: 'https://www.collexionis.com/legal/economy',
   },
 };
 
 export default function EconomyPage() {
-  return <EconomyContent />;
+  return <EconomyContent embedded />;
 }

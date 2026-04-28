@@ -1,11 +1,12 @@
 import { LegalPageShell } from '@/components/legal/LegalPageShell';
 
-export function TermsContent() {
+export function TermsContent({ embedded = false }: { embedded?: boolean } = {}) {
   return (
     <LegalPageShell
       eyebrow="Collexionis Legal"
       title="Términos y Condiciones"
       updatedAt="1 de abril de 2026"
+      embedded={embedded}
     >
       <section>
         <p>
@@ -20,7 +21,7 @@ export function TermsContent() {
         <h2 className="mb-2 text-xl font-semibold text-foreground">1. Aceptación y vigencia</h2>
         <p>
           El uso de Collexionis implica la aceptación de estos Términos, de la{' '}
-          <a className="font-medium text-accent underline underline-offset-4" href="/privacy">
+          <a className="font-medium text-accent underline underline-offset-4" href="/legal/privacy">
             Política de Privacidad
           </a>
           {' '}vigente y de cualquier política específica publicada para determinadas funciones.
@@ -128,7 +129,7 @@ export function TermsContent() {
         </p>
         <p className="mt-2">
           Puedes eliminar tu cuenta en cualquier momento siguiendo el proceso descrito en{' '}
-          <a className="font-medium text-accent underline underline-offset-4" href="/account-deletion">
+          <a className="font-medium text-accent underline underline-offset-4" href="/legal/account-deletion">
             Solicitud de Eliminación de Cuenta
           </a>
           .

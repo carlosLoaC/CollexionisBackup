@@ -103,6 +103,7 @@ export function PioneerForm({
 }: {
   onRegistered?: (email: string) => void;
 }) {
+  const whatsappGroupUrl = process.env.NEXT_PUBLIC_PIONEER_WHATSAPP_GROUP_URL || '';
   const [form, setForm] = useState<FormState>({
     email: "",
     password: "",
@@ -206,6 +207,7 @@ export function PioneerForm({
           authApi.register({
             email: form.email,
             password: form.password,
+            acceptedTerms: form.acceptedTerms,
             betaFounder: true,
             ...(form.username && { username: form.username }),
             ...(form.displayName && { displayName: form.displayName }),
@@ -241,6 +243,7 @@ export function PioneerForm({
     form.acceptedTerms;
 
   if (success) {
+    const showWhatsAppCta = form.whatsappConsent && Boolean(whatsappGroupUrl);
     return (
       <div className="rounded-xl border border-[hsl(var(--cx-accent))] bg-[hsl(var(--cx-card)/0.6)] px-4 py-5 text-center">
         <Sparkles className="mx-auto mb-2 h-5 w-5 text-accent" />
@@ -250,6 +253,20 @@ export function PioneerForm({
         <p className="mt-1 text-xs text-foreground/75">
           {t("auth.register.pioneerGroup.successDescription")}
         </p>
+        {showWhatsAppCta && (
+          <div className="mt-3 space-y-1.5">
+            <a
+              href={whatsappGroupUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[hsl(var(--cx-accent))] px-3 py-2 text-xs font-semibold text-background transition-opacity hover:opacity-90"
+            >
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('auth.register.pioneerGroup.joinWhatsappNow')}
+            </a>
+            <p className="text-[11px] text-foreground/65">{t('auth.register.pioneerGroup.whatsappHint')}</p>
+          </div>
+        )}
       </div>
     );
   }
@@ -439,7 +456,7 @@ export function PioneerForm({
       >
         {t("auth.register.terms.prefix")}{" "}
         <a
-          href="/legal/terminos"
+          href="/legal/terms"
           target="_blank"
           rel="noopener noreferrer"
           className="text-accent underline underline-offset-2 font-semibold"

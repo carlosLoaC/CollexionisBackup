@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
-  return <TermsContent />;
+  return <TermsContent embedded />;
 }

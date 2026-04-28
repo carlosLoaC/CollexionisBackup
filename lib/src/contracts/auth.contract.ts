@@ -55,7 +55,12 @@ export const AuthSignUpRequestSchema = z
     username: z.string().min(3).max(50).optional(),
     displayName: z.string().min(1).max(120).optional(),
     persona: z.string().optional(),
+    acceptedTerms: z.boolean().optional(),
     betaFounder: z.boolean().optional(),
+    leadSource: z.string().min(1).max(80).optional(),
+    leadLocale: z.string().min(2).max(10).optional(),
+    whatsappPhone: z.string().regex(/^\+[1-9]\d{6,14}$/).optional(),
+    whatsappConsent: z.boolean().optional(),
   })
   .passthrough();
 

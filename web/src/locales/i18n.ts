@@ -254,6 +254,8 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 					submitting: 'Registrando…',
 					successTitle: 'Cuenta pionera creada',
 					successDescription: 'Revisa tu correo y verifica la cuenta desde la app para completar tu acceso.',
+					joinWhatsappNow: 'Entrar al grupo de WhatsApp',
+					whatsappHint: 'Si ya aceptaste, puedes unirte ahora mismo con este enlace.',
 				},
 				terms: {
 					prefix: 'Acepto los',
@@ -573,6 +575,8 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 					submitting: 'Registering…',
 					successTitle: 'Pioneer account created',
 					successDescription: 'Check your email and verify the account from the app to complete your access.',
+					joinWhatsappNow: 'Join WhatsApp group now',
+					whatsappHint: 'If you already consented, you can join immediately with this link.',
 				},
 				terms: {
 					prefix: 'I accept the',
@@ -892,6 +896,8 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 					submitting: 'Registrando…',
 					successTitle: 'Conta pioneira criada',
 					successDescription: 'Confira seu e-mail e verifique a conta no app para concluir o acesso.',
+					joinWhatsappNow: 'Entrar no grupo do WhatsApp',
+					whatsappHint: 'Se você já consentiu, pode entrar agora mesmo por este link.',
 				},
 				terms: {
 					prefix: 'Aceito os',

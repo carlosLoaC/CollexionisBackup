@@ -2,20 +2,21 @@ import { LegalPageShell } from '@/components/legal/LegalPageShell';
 import { LEGAL_OPERATOR, LEGAL_VERSIONS } from '@/lib/legal-versions';
 import Link from 'next/link';
 
-export function EconomyContent() {
+export function EconomyContent({ embedded = false }: { embedded?: boolean } = {}) {
   const doc = LEGAL_VERSIONS.ECONOMY;
   return (
     <LegalPageShell
       eyebrow="Collexionis Economy"
       title={doc.title.es}
       updatedAt={doc.humanDate.es}
+      embedded={embedded}
     >
       <section>
         <p>
           Este documento explica cómo funcionan los planes de suscripción, los Tokens
           y los cobros relacionados con los servicios de asesor y agente dentro de
           Collexionis. Aplica de manera adicional a los{' '}
-          <Link href="/legal/terminos" className="font-medium text-accent underline underline-offset-4">
+          <Link href="/legal/terms" className="font-medium text-accent underline underline-offset-4">
             Términos y Condiciones
           </Link>{' '}
           y a los{' '}

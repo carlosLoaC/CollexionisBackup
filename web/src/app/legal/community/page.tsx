@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function CommunityPage() {
-  return <CommunityContent />;
+  return <CommunityContent embedded />;
 }

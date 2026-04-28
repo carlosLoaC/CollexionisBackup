@@ -497,6 +497,11 @@ export class IndividualSignUpDto {
   @IsString()
   persona?: string;
 
+  @ApiPropertyOptional({ description: 'Confirmación explícita de aceptación de términos en UI' })
+  @IsOptional()
+  @IsBoolean()
+  acceptedTerms?: boolean;
+
   // ---------- Pioneer / pre-launch lead capture (Coming Soon form) ----------
 
   @ApiPropertyOptional({ description: 'Marca el registro como pionero del closed beta' })

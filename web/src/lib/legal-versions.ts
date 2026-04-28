@@ -74,7 +74,7 @@ export const LEGAL_VERSIONS: Readonly<Record<LegalDocumentId, LegalDocumentVersi
       en: 'April 22, 2026',
       pt: '22 de abril de 2026',
     },
-    url: `${LEGAL_BASE_URL}/privacy`,
+    url: `${LEGAL_BASE_URL}/legal/privacy`,
     title: {
       es: 'Política de Privacidad',
       en: 'Privacy Policy',
@@ -172,7 +172,7 @@ export const LEGAL_VERSIONS: Readonly<Record<LegalDocumentId, LegalDocumentVersi
       en: 'April 22, 2026',
       pt: '22 de abril de 2026',
     },
-    url: `${LEGAL_BASE_URL}/account-deletion`,
+    url: `${LEGAL_BASE_URL}/legal/account-deletion`,
     title: {
       es: 'Solicitud de Eliminación de Cuenta',
       en: 'Account Deletion Request',

@@ -1,12 +1,13 @@
 import { LegalPageShell } from '@/components/legal/LegalPageShell';
 import Link from 'next/link';
 
-export function PrivacyPolicyContent() {
+export function PrivacyPolicyContent({ embedded = false }: { embedded?: boolean } = {}) {
   return (
     <LegalPageShell
       eyebrow="Collexionis Privacy Policy"
       title="Política de Privacidad"
       updatedAt="1 de abril de 2026"
+      embedded={embedded}
     >
       <section>
         <p>
@@ -162,7 +163,7 @@ export function PrivacyPolicyContent() {
           cuenta, eliminamos o anonimizamos los datos aplicables en un plazo máximo de{' '}
           <strong>30 días hábiles</strong>, salvo los que deban conservarse por razón legal,
           de seguridad o de prevención de fraude. Consulta el proceso completo en{' '}
-          <Link className="font-medium text-accent underline underline-offset-4" href="/account-deletion">
+          <Link className="font-medium text-accent underline underline-offset-4" href="/legal/account-deletion">
             Solicitud de Eliminación de Cuenta
           </Link>
           .

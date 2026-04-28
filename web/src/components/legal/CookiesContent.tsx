@@ -2,20 +2,21 @@ import { LegalPageShell } from '@/components/legal/LegalPageShell';
 import { LEGAL_OPERATOR, LEGAL_VERSIONS } from '@/lib/legal-versions';
 import Link from 'next/link';
 
-export function CookiesContent() {
+export function CookiesContent({ embedded = false }: { embedded?: boolean } = {}) {
   const doc = LEGAL_VERSIONS.COOKIES;
   return (
     <LegalPageShell
       eyebrow="Collexionis Cookies"
       title={doc.title.es}
       updatedAt={doc.humanDate.es}
+      embedded={embedded}
     >
       <section>
         <p>
           Esta Política de Cookies describe cómo Collexionis utiliza cookies y tecnologías
           similares (almacenamiento local, identificadores de dispositivo, SDKs de analítica)
           cuando navegas por la web o interactúas con la aplicación. Forma parte integral de la{' '}
-          <Link href="/privacy" className="font-medium text-accent underline underline-offset-4">
+          <Link href="/legal/privacy" className="font-medium text-accent underline underline-offset-4">
             Política de Privacidad
           </Link>
           . Cumple con la <strong>Directiva 2002/58/CE (ePrivacy)</strong> y el{' '}
@@ -86,7 +87,7 @@ export function CookiesContent() {
           proveedores están sujetos a contratos de tratamiento de datos (DPA) y, cuando haya
           transferencia internacional, a cláusulas contractuales tipo (SCCs) de la Comisión
           Europea. El detalle y la lista actualizada de subencargados se describe en la{' '}
-          <Link href="/privacy" className="font-medium text-accent underline underline-offset-4">
+          <Link href="/legal/privacy" className="font-medium text-accent underline underline-offset-4">
             Política de Privacidad
           </Link>
           .
@@ -145,7 +146,7 @@ export function CookiesContent() {
         <p>
           No dirigimos cookies de marketing ni publicidad dirigida a menores de edad.
           Aplicamos la edad mínima de 16 años descrita en los{' '}
-          <Link href="/legal/terminos" className="font-medium text-accent underline underline-offset-4">
+          <Link href="/legal/terms" className="font-medium text-accent underline underline-offset-4">
             Términos y Condiciones
           </Link>
           .

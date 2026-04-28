@@ -79,6 +79,7 @@ export function RegisterForm({
       await authApi.register({
         email: form.email,
         password: form.password,
+        acceptedTerms: form.acceptedTerms,
         ...(form.username && { username: form.username }),
         ...(form.displayName && { displayName: form.displayName }),
       });

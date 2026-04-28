@@ -453,10 +453,13 @@ function PanelAcceso({ t }: { t: (k: string) => string }) {
                 <a href="mailto:support@collexionis.com" className="transition-colors duration-200 hover:text-foreground/88">
                   support@collexionis.com
                 </a>
-                <Link href="/privacy" className="transition-colors duration-200 hover:text-foreground/88">
+                <Link href="/legal/terms" className="transition-colors duration-200 hover:text-foreground/88">
+                  Legal
+                </Link>
+                <Link href="/legal/privacy" className="transition-colors duration-200 hover:text-foreground/88">
                   {t('landing.footer.privacy')}
                 </Link>
-                <Link href="/legal/terminos" className="transition-colors duration-200 hover:text-foreground/88">
+                <Link href="/legal/terms" className="transition-colors duration-200 hover:text-foreground/88">
                   {t('landing.footer.terms')}
                 </Link>
               </div>

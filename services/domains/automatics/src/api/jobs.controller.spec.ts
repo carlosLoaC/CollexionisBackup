@@ -7,6 +7,8 @@ describe('JobsController', () => {
     const catalogStatsJob = { run: jest.fn() };
     const socialEventPublisherJob = { run: jest.fn() };
     const socialScoreSummaryJob = { run: jest.fn() };
+    const pioneerGooglePlayJob = { run: jest.fn() };
+    const pioneerWhatsAppJob = { run: jest.fn() };
     const jobExecutionLockService = { runIfAvailable: jest.fn() };
 
     const controller = new JobsController(
@@ -15,6 +17,8 @@ describe('JobsController', () => {
       catalogStatsJob as any,
       socialEventPublisherJob as any,
       socialScoreSummaryJob as any,
+      pioneerGooglePlayJob as any,
+      pioneerWhatsAppJob as any,
       jobExecutionLockService as any,
     );
 
@@ -25,6 +29,8 @@ describe('JobsController', () => {
       catalogStatsJob,
       socialEventPublisherJob,
       socialScoreSummaryJob,
+      pioneerGooglePlayJob,
+      pioneerWhatsAppJob,
       jobExecutionLockService,
     };
   };

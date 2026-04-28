@@ -1,12 +1,13 @@
 import { LegalPageShell } from '@/components/legal/LegalPageShell';
 import Link from 'next/link';
 
-export function AccountDeletionContent() {
+export function AccountDeletionContent({ embedded = false }: { embedded?: boolean } = {}) {
   return (
     <LegalPageShell
       eyebrow="Collexionis Account Deletion"
       title="Solicitud de Eliminación de Cuenta"
       updatedAt="1 de abril de 2026"
+      embedded={embedded}
     >
       <section>
         <p>
@@ -102,7 +103,7 @@ export function AccountDeletionContent() {
           ARCO bajo la Ley 1581/2012). También tienes derecho a la portabilidad y restricción del
           tratamiento bajo el RGPD. Para ejercer cualquiera de estos derechos, escríbenos al
           correo indicado indicando el tipo de solicitud. Para más información, consulta nuestra{' '}
-          <Link className="font-medium text-accent underline underline-offset-4" href="/privacy">
+          <Link className="font-medium text-accent underline underline-offset-4" href="/legal/privacy">
             Política de Privacidad
           </Link>
           .
