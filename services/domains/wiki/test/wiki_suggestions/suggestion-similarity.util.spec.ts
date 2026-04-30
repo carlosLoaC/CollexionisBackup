@@ -1,4 +1,4 @@
-import { SuggestionStatus } from '@prisma/client';
+import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 import {
   evaluateSuggestionSimilarity,
   rankDocumentsByQuerySimilarity,

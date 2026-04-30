@@ -1,4 +1,4 @@
-# DECISION MATRIX: GENESIS PIONEERS TOKEN ECONOMY
+# DECISION MATRIX: PIONEER PIONEERS TOKEN ECONOMY
 
 ## EL DILEMA
 
@@ -13,19 +13,19 @@ Pregunta: ¿Reducimos generous pero insostenible? ¿O implementamos revenue shar
 ### 📊 MATH:
 
 ```
-Genesis Pioneer Premium:
+Pionero Pioneer Premium:
   - 150 tokens/mes vitalicio (vs 500)
   - Badge permanente + Wiki editor role + Governance voice
   - Costo imputado: $72/año (vs $240/año)
   
-Scale Economics (1,000 Genesis users):
+Scale Economics (1,000 Pionero users):
   - Annual cost to company: $72,000
   - User satisfaction: "Still generous" (150 > PLUS 100)
   - Incentive preserved: "Want 500? Subscribe to PRO"
   - Sustainability: ✅ GREEN
 
 Behavior Design:
-  - Genesis user with 150 tokens/mes = 75 advisor queries/mes = 900/yr
+  - Pionero user with 150 tokens/mes = 75 advisor queries/mes = 900/yr
   - ~33% of PRO users' tokens (who get 500)
   - Exclusive value: Wiki editor + governance voice (not tokens)
 ```
@@ -54,22 +54,22 @@ Behavior Design:
 ### 📊 MATH:
 
 ```
-Genesis Pioneer Premium:
+Pionero Pioneer Premium:
   - 500 tokens/mes vitalicio (mantener)
   - 30% revenue share de transaction fees
   - Badge permanente + Wiki editor role + Governance voice
   - Costo imputado: -$240/año PERO offset by fees
   
-Scale Economics (1,000 Genesis users):
+Scale Economics (1,000 Pionero users):
   - Annual cost (tokens): $240,000
   - Trading volume at scale: $200M/year (conservative)
   - 2% transaction fees = $4M/year
-  - 30% to Genesis pioneers = $1.2M/year
+  - 30% to Pionero pioneers = $1.2M/year
   - Net cost: $240K - $1.2M = BREAKING EVEN
   - Plus: Aligns incentives (pioneers benefit from marketplace growth)
 
 Behavior Design:
-  - Genesis user with 500 tokens = all features unlimited
+  - Pionero user with 500 tokens = all features unlimited
   - Revenue share = "You prosper when marketplace prospers"
   - Retention: VERY HIGH (skin in the game)
   - LTV: Much higher (10-15% of users might = 30%+ of $4M fees)
@@ -97,18 +97,18 @@ Behavior Design:
 
 ---
 
-## HYBRID OPTION C: TIERED GENESIS
+## HYBRID OPTION C: TIERED PIONEER
 
 ```
-Genesis Pioneer Tier 1 (first 100 pioneers):
+Pionero Pioneer Tier 1 (first 100 pioneers):
   - 500 tokens/mes + 30% revenue share
   - "Founding Circle" positioning
   
-Genesis Pioneer Tier 2 (101-500 pioneers, closes Phase 2):
+Pionero Pioneer Tier 2 (101-500 pioneers, closes Phase 2):
   - 250 tokens/mes + 20% revenue share
-  - "Genesis Member" positioning
+  - "Pionero Member" positioning
   
-Genesis Pioneer Tier 3 (501+, closed at scale):
+Pionero Pioneer Tier 3 (501+, closed at scale):
   - 150 tokens/mes + 10% revenue share OR just community status
   - "Pioneer" positioning
 ```
@@ -124,7 +124,7 @@ Genesis Pioneer Tier 3 (501+, closed at scale):
 
 **Rationale**:
 1. **Right now**: You need bootstrap capital + predictable economics for runway
-2. **Closed beta**: Genesis is 100-200 users max, sentiment risk is lower
+2. **Closed beta**: Pionero is 100-200 users max, sentiment risk is lower
 3. **SEO + master plan**: 150 tokens is STILL exclusive (1.5x PLUS), doesn't signal "less than premium"
 4. **Revenue model**: Marketplace fees will drive LTV, not token giveaway
 5. **Flexibility**: Easy pivot to Option B in Phase 4 when marketplace is validated
@@ -140,8 +140,8 @@ Genesis Pioneer Tier 3 (501+, closed at scale):
 
 ### If you choose Option A:
 ```
-[ ] 1. Update WelcomeGenesis.hbs: "500" → "150"
-[ ] 2. Rename: WelcomeGenesis.hbs → PioneerGenesisBenefit.hbs
+[ ] 1. Update WelcomePioneer.hbs: "500" → "150"
+[ ] 2. Rename: WelcomePioneer.hbs → PioneerPioneroBenefit.hbs
 [ ] 3. Add to email: "Como pionero: Wiki editor + Governance voice + Badge"
 [ ] 4. Create notification if user receives earlier email (grandfather clause?)
 [ ] 5. Test in 3 email clients
@@ -158,7 +158,7 @@ Genesis Pioneer Tier 3 (501+, closed at scale):
 
 ### If unsure (Hybrid):
 ```
-[ ] 1. Close Phase 2 first (validate Genesis cohort size)
+[ ] 1. Close Phase 2 first (validate Pionero cohort size)
 [ ] 2. THEN decide based on actual user feedback
 [ ] 3. For NOW: Use Option A + note in roadmap "Phase 4: revenue share"
 ```

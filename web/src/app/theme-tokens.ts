@@ -2,7 +2,7 @@ import { Themes, UiSemanticThemes, type ThemeName } from '@collexionis/lib';
 
 type ThemeClass = ThemeName;
 
-const ORDERED_THEMES: ThemeClass[] = ['petrolio', 'amatista', 'dark', 'light'];
+const ORDERED_THEMES: ThemeClass[] = ['petrolio', 'amatista', 'dark'];
 
 function line(name: string, value: string): string {
   return `  --cx-${name}: ${value};`;

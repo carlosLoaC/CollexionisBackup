@@ -8,5 +8,5 @@ export enum EmailType {
   TRANSACTION_COMPLETED = 'transaction-completed',
   VERIFICATION = 'verification',
   WELCOME = 'welcome',
-  WELCOME_GENESIS = 'welcome-genesis',
+  WELCOME_PIONEER = 'welcome-pioneer',
 }

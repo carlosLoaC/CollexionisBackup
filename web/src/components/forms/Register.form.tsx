@@ -1,6 +1,8 @@
 "use client";
 
 import { authApi, HttpError } from "@collexionis/lib";
+import { isAlreadyExistsError } from "@collexionis/lib/utils";
+import { useColdStart } from "@/contexts/ColdStartContext";
 import {
     Eye,
     EyeOff,
@@ -41,6 +43,7 @@ export function RegisterForm({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const { track } = useColdStart();
 
   useEffect(() => {
     try {
@@ -76,16 +79,26 @@ export function RegisterForm({
 
     setLoading(true);
     try {
-      await authApi.register({
-        email: form.email,
-        password: form.password,
-        acceptedTerms: form.acceptedTerms,
-        ...(form.username && { username: form.username }),
-        ...(form.displayName && { displayName: form.displayName }),
-      });
+      await track(
+        () =>
+          authApi.register({
+            email: form.email,
+            password: form.password,
+            acceptedTerms: form.acceptedTerms,
+            ...(form.username && { username: form.username }),
+            ...(form.displayName && { displayName: form.displayName }),
+          }),
+        'register',
+      );
 
       onRegistered?.(form.email);
     } catch (err: any) {
+      // First attempt may have succeeded server-side but BFF/network timed out.
+      // Retries that hit "already exists" are real successes — forward to verify.
+      if (isAlreadyExistsError(err)) {
+        onRegistered?.(form.email);
+        return;
+      }
       if (err instanceof HttpError) {
         setError(String(err.message || "Error al registrar"));
       } else {

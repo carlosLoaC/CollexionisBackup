@@ -5,7 +5,10 @@
  */
 
 export interface FetchWithTimeoutOptions extends RequestInit {
-  /** Timeout in milliseconds. Default: 5000ms (5 seconds) */
+  /**
+   * Timeout in milliseconds. Default: 90_000ms (90s) — Render free-tier cold-start safe (~60s wake + buffer).
+   * Override only for external APIs that must fail fast (Expo Push, Supabase, etc.).
+   */
   timeoutMs?: number;
   /** Service name for logging (e.g. 'trading-api', 'expo-push'). Default: 'unknown' */
   serviceName?: string;
@@ -29,7 +32,7 @@ export async function fetchWithTimeout(
   url: string,
   options: FetchWithTimeoutOptions = {},
 ): Promise<Response> {
-  const timeoutMs = options.timeoutMs ?? 5000;
+  const timeoutMs = options.timeoutMs ?? 90_000;
   const serviceName = options.serviceName ?? 'unknown';
 
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {

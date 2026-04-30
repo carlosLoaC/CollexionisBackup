@@ -5,7 +5,7 @@
   "main": "dist/main.js",
   "types": "src/index.ts",
   "scripts": {
-    "build": "prisma generate --schema ../../../lib/src/prisma/shared.prisma && tsc --project tsconfig.json",
+    "build": "pnpm --filter @collexionis/lib build && tsc --project tsconfig.json",
     "dev": "bash ../../../scripts/dev.sh",
     "prod": "node ../../../scripts/prod-target-if-changed.mjs service wiki",
     "start": "node dist/main.js",

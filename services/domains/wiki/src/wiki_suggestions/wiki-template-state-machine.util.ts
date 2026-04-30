@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { SuggestionStatus } from '@prisma/client';
+import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 
 export type WikiSuggestionTransitionReason =
   | 'SIMILARITY_AUTO_APPROVE'

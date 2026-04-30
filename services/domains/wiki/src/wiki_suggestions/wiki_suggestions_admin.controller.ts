@@ -12,7 +12,7 @@ import {
     Req,
     UnauthorizedException,
 } from '@nestjs/common';
-import { SuggestionStatus } from '@prisma/client';
+import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 import { Request } from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import {

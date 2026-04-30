@@ -24,16 +24,16 @@
 			"channel": "production",
 			"env": {
 				"APP_VARIANT": "production",
-				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-jkm5.onrender.com",
-				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-diej.onrender.com",
-				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-b6no.onrender.com",
-				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-7mqi.onrender.com",
-				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-1tgl.onrender.com",
-				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-bdt7.onrender.com",
-				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-bwo2.onrender.com",
-				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-onl2.onrender.com",
-				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-tvg1.onrender.com",
-				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-hapk.onrender.com"
+				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-o3fg.onrender.com",
+				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-lkdr.onrender.com",
+				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-dhor.onrender.com",
+				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-ees7.onrender.com",
+				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-fjwb.onrender.com",
+				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-nt79.onrender.com",
+				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-18vp.onrender.com",
+				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-qosb.onrender.com",
+				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-xsc9.onrender.com",
+				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-v55k.onrender.com"
 			}
 		},
 		"production-apk": {
@@ -46,16 +46,16 @@
 			"env": {
 				"APP_VARIANT": "production",
 				"EXPO_PUBLIC_DISABLE_OTA": "1",
-				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-jkm5.onrender.com",
-				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-diej.onrender.com",
-				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-b6no.onrender.com",
-				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-7mqi.onrender.com",
-				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-1tgl.onrender.com",
-				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-bdt7.onrender.com",
-				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-bwo2.onrender.com",
-				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-onl2.onrender.com",
-				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-tvg1.onrender.com",
-				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-hapk.onrender.com"
+				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-o3fg.onrender.com",
+				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-lkdr.onrender.com",
+				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-dhor.onrender.com",
+				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-ees7.onrender.com",
+				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-fjwb.onrender.com",
+				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-nt79.onrender.com",
+				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-18vp.onrender.com",
+				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-qosb.onrender.com",
+				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-xsc9.onrender.com",
+				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-v55k.onrender.com"
 			}
 		},
 		"production-clean": {
@@ -63,16 +63,16 @@
 			"channel": "production-clean",
 			"env": {
 				"APP_VARIANT": "production",
-				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-jkm5.onrender.com",
-				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-diej.onrender.com",
-				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-b6no.onrender.com",
-				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-7mqi.onrender.com",
-				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-1tgl.onrender.com",
-				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-bdt7.onrender.com",
-				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-bwo2.onrender.com",
-				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-onl2.onrender.com",
-				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-tvg1.onrender.com",
-				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-hapk.onrender.com"
+				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-o3fg.onrender.com",
+				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-lkdr.onrender.com",
+				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-dhor.onrender.com",
+				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-ees7.onrender.com",
+				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-fjwb.onrender.com",
+				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-nt79.onrender.com",
+				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-18vp.onrender.com",
+				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-qosb.onrender.com",
+				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-xsc9.onrender.com",
+				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-v55k.onrender.com"
 			}
 		},
 		"production-clean-apk": {
@@ -85,16 +85,16 @@
 			"env": {
 				"APP_VARIANT": "production",
 				"EXPO_PUBLIC_DISABLE_OTA": "1",
-				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-jkm5.onrender.com",
-				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-diej.onrender.com",
-				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-b6no.onrender.com",
-				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-7mqi.onrender.com",
-				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-1tgl.onrender.com",
-				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-bdt7.onrender.com",
-				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-bwo2.onrender.com",
-				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-onl2.onrender.com",
-				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-tvg1.onrender.com",
-				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-hapk.onrender.com"
+				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-o3fg.onrender.com",
+				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-lkdr.onrender.com",
+				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-dhor.onrender.com",
+				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-ees7.onrender.com",
+				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-fjwb.onrender.com",
+				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-nt79.onrender.com",
+				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-18vp.onrender.com",
+				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-qosb.onrender.com",
+				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-xsc9.onrender.com",
+				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-v55k.onrender.com"
 			}
 		},
 		"production-apk-ota": {
@@ -106,16 +106,16 @@
 			},
 			"env": {
 				"APP_VARIANT": "production",
-				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-jkm5.onrender.com",
-				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-diej.onrender.com",
-				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-b6no.onrender.com",
-				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-7mqi.onrender.com",
-				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-1tgl.onrender.com",
-				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-bdt7.onrender.com",
-				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-bwo2.onrender.com",
-				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-onl2.onrender.com",
-				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-tvg1.onrender.com",
-				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-hapk.onrender.com"
+				"EXPO_PUBLIC_AUTH_API": "https://collexionis-auth-o3fg.onrender.com",
+				"EXPO_PUBLIC_STORAGE_API": "https://collexionis-storage-lkdr.onrender.com",
+				"EXPO_PUBLIC_PROFILE_API": "https://collexionis-profile-dhor.onrender.com",
+				"EXPO_PUBLIC_WIKI_API": "https://collexionis-wiki-ees7.onrender.com",
+				"EXPO_PUBLIC_GOVERNANCE_API": "https://collexionis-governance-fjwb.onrender.com",
+				"EXPO_PUBLIC_SEARCH_API": "https://collexionis-search-nt79.onrender.com",
+				"EXPO_PUBLIC_INVENTORY_API": "https://collexionis-inventory-18vp.onrender.com",
+				"EXPO_PUBLIC_TRADING_API": "https://collexionis-trading-qosb.onrender.com",
+				"EXPO_PUBLIC_SOCIAL_API": "https://collexionis-social-xsc9.onrender.com",
+				"EXPO_PUBLIC_NOTIFICATIONS_API": "https://collexionis-notifications-v55k.onrender.com"
 			}
 		}
 	},

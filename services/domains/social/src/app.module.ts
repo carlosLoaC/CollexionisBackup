@@ -1,4 +1,4 @@
-import { ExtractUserIdMiddleware } from '@collexionis/lib/nestjs';
+import { ExtractUserIdMiddleware, ResilientHttpModule } from '@collexionis/lib/nestjs';
 import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ChatModule } from './chat/chat.module';
@@ -24,6 +24,7 @@ const isProduction = process.env.NODE_ENV === 'production';
       ...(isProduction ? {} : { envFilePath: ['.env.dev'] }),
       expandVariables: true,
     }),
+    ResilientHttpModule.forRoot(),
     ChatModule,
     ClansModule,
     FriendsModule,

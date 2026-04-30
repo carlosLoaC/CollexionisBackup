@@ -55,8 +55,7 @@
 /* Default (root) → tokens.css already defines :root */
 .petrolio,
 .amatista,
-.dark,
-.light {
+.dark {
   /* theme scope only, tokens already defined */
 }
 

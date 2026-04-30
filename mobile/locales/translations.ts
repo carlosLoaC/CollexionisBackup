@@ -5,33 +5,14 @@ interface TranslationTree {
 }
 
 export const FALLBACK_LOCALE: SupportedLocale = 'es';
-export const SUPPORTED_LOCALES: SupportedLocale[] = [
-	'es',
-	'en',
-	'pt',
-	'fr',
-	'de',
-	'it',
-	'nl',
-	'ru',
-	'uk',
-	'tr',
-	'ar',
-	'hi',
-	'zh',
-	'ja',
-	'ko',
-	'id',
-	'ms',
-	'th',
-	'vi',
-	'pl',
-	'cs',
-	'sv',
-	'no',
-	'da',
-	'fi',
-];
+
+/**
+ * App chrome locales — UI labels, buttons, errors.
+ * Only languages we actively maintain for beta.
+ * User-generated content (chat, posts, stories) is translated
+ * on-demand via the backend translation service.
+ */
+export const SUPPORTED_LOCALES: SupportedLocale[] = ['es', 'en', 'pt'];
 
 export const translations: Record<SupportedLocale, TranslationTree> = {
 	es: {
@@ -202,7 +183,6 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			heroLine4: 'que te falta.',
 			heroDesc1: 'Inventario verificable, matching inteligente y reputación compartida.',
 			heroDesc2: 'Piezas reales, historial verificable y comunidad con reputación.',
-			statusSubtitle: 'Aquí completar tu colección es posible.',
 			footer: '© Collexionis 2026 · Plataforma en desarrollo',
 			validation: {
 				requiredLogin: 'Completa email y contraseña.',
@@ -615,7 +595,6 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			heroLine4: 'you are missing.',
 			heroDesc1: 'Verifiable inventory, smart matching and shared reputation.',
 			heroDesc2: 'Real pieces, verifiable history and a reputation-based community.',
-			statusSubtitle: 'Completing your collection is possible here.',
 			footer: '© Collexionis 2026 · Platform in development',
 			validation: {
 				requiredLogin: 'Complete email and password.',
@@ -1028,7 +1007,6 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			heroLine4: 'que falta.',
 			heroDesc1: 'Inventário verificável, matching inteligente e reputação compartilhada.',
 			heroDesc2: 'Peças reais, histórico verificável e comunidade com reputação.',
-			statusSubtitle: 'Aqui completar sua coleção é possível.',
 			footer: '© Collexionis 2026 · Plataforma em desenvolvimento',
 			validation: {
 				requiredLogin: 'Preencha email e senha.',

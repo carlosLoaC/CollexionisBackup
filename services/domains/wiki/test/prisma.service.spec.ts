@@ -15,7 +15,7 @@ jest.mock('@prisma/adapter-pg', () => ({
   },
 }));
 
-jest.mock('@prisma/client', () => ({
+jest.mock('@collexionis/lib/prisma-client', () => ({
   PrismaClient: class PrismaClient {
     constructor(_: any) {}
     $connect = connectMock;

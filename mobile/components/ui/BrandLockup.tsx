@@ -7,6 +7,7 @@ import { MOTION } from '../../common/motion';
 import { withAlpha } from '../../constants/globals';
 import { useI18n } from '../../contexts/I18nContext';
 import { useThemePalette } from '../../hooks/use-theme-palette';
+import { LinearGradient } from './AppLinearGradient';
 import CollexionisMark from './CollexionisMark';
 
 const WORDMARK_ASSET = require('../../assets/images/wordmark-tight.png');
@@ -65,6 +66,28 @@ export default function BrandLockup({
   const taglineOpacity = useRef(new Animated.Value(staggered ? 0 : 1)).current;
   const taglineTranslateX = useRef(new Animated.Value(staggered ? -24 : 0)).current;
   const taglineWipe = useRef(new Animated.Value(staggered ? 0 : 1)).current;
+
+  // Shimmer — a single left-to-right sweep on the wordmark, runs once
+  // after landing in the home variant. `shimmerX` is normalized: -1 =
+  // fully left (invisible), +2 = fully right (invisible). Only used
+  // when variant is 'home' and staggered is false.
+  const shimmerX = useRef(new Animated.Value(-1)).current;
+
+  // Shimmer entrance for home variant.
+  useEffect(() => {
+    if (staggered || variant !== 'home') return;
+
+    const timer = setTimeout(() => {
+      Animated.timing(shimmerX, {
+        toValue: 2,
+        duration: MOTION.SHIMMER_MS,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    }, MOTION.SHIMMER_DELAY_MS);
+
+    return () => clearTimeout(timer);
+  }, [shimmerX, staggered, variant]);
 
   // Staggered entrance.
   useEffect(() => {
@@ -166,13 +189,113 @@ export default function BrandLockup({
     },
   ];
 
+  // ─── HOME: horizontal lockup geometry ─────────────────────────────────────
+  // Mark height = same as the mark the splash morphed to (markSize). The
+  // wordmark image is fixed-aspect (646×50 ≈ 12.92:1) and is sized so its
+  // cap-height visually matches the mark. We use markSize * 0.34 as the
+  // wordmark height — that is roughly its visual cap-height ratio vs the
+  // mark's visible cap. A small gap separates them.
+  const WORDMARK_ASPECT = 646 / 50;
+  const HOME_MARK_SIZE = effectiveMarkSize;
+  const HOME_WORDMARK_H = Math.max(16, Math.round(HOME_MARK_SIZE * 0.34));
+  const HOME_WORDMARK_W = Math.round(HOME_WORDMARK_H * WORDMARK_ASPECT);
+  const HOME_GAP = Math.max(8, Math.round(HOME_MARK_SIZE * 0.12));
+  const homeTaglineGap = Math.max(8, Math.round(HOME_MARK_SIZE * 0.18));
+  const homeTaglineSize = Math.max(8, Math.min(10, Math.round(HOME_MARK_SIZE * 0.09)));
+  const homeTaglineSpacing = Math.max(1.5, Math.min(2.5, HOME_MARK_SIZE * 0.025));
+
+  if (variant === 'home') {
+    return (
+      <View style={styles.wrap}>
+        {/* Horizontal lockup: [mark] [gap] [wordmark] — centered via alignItems:'center' on wrap */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {/* Mark with ambient halo */}
+          <View style={{ width: HOME_MARK_SIZE, height: HOME_MARK_SIZE, alignItems: 'center', justifyContent: 'center' }}>
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                width: HOME_MARK_SIZE * BRAND_HALO.sizeMultiplier,
+                height: HOME_MARK_SIZE * BRAND_HALO.sizeMultiplier,
+                opacity: BRAND_HALO.homeOpacity,
+              }}
+            >
+              <Svg width="100%" height="100%">
+                <Defs>
+                  <RadialGradient id="cx-home-halo" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+                    <Stop offset="0%" stopColor={palette.accent} stopOpacity={BRAND_HALO.centerAlpha} />
+                    <Stop offset="55%" stopColor={palette.accent} stopOpacity={BRAND_HALO.centerAlpha * 0.3} />
+                    <Stop offset="100%" stopColor={palette.accent} stopOpacity={0} />
+                  </RadialGradient>
+                </Defs>
+                <Rect x="0" y="0" width="100%" height="100%" fill="url(#cx-home-halo)" />
+              </Svg>
+            </View>
+            <CollexionisMark size={HOME_MARK_SIZE} />
+          </View>
+
+          <View style={{ width: HOME_GAP }} />
+
+          {/* Wordmark image — sized to visually match mark cap-height */}
+          <View style={{ width: HOME_WORDMARK_W, height: HOME_WORDMARK_H, overflow: 'hidden' }}>
+            <Image source={WORDMARK_ASSET} resizeMode="contain" style={styles.wordmarkImage} />
+            {/* Shimmer sweep — once after landing */}
+            {!staggered && (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFillObject,
+                  {
+                    transform: [
+                      {
+                        translateX: shimmerX.interpolate({
+                          inputRange: [-1, 2],
+                          outputRange: [-HOME_WORDMARK_W, HOME_WORDMARK_W * 2],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <LinearGradient
+                  colors={['transparent', withAlpha(palette.ivoryWhite, 0.36), withAlpha(palette.ivoryWhite, 0.52), withAlpha(palette.ivoryWhite, 0.36), 'transparent']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ width: Math.round(HOME_WORDMARK_W * 0.5), height: '100%' }}
+                />
+              </Animated.View>
+            )}
+          </View>
+        </View>
+
+        {/* Tagline centered below the row */}
+        <View style={{ marginTop: homeTaglineGap, alignItems: 'center' }}>
+          <Text
+            style={[
+              styles.tagline,
+              {
+                fontSize: homeTaglineSize,
+                letterSpacing: homeTaglineSpacing,
+                lineHeight: Math.round(homeTaglineSize * 1.6),
+                color: withAlpha(palette.accent, 0.92),
+              },
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.72}
+            allowFontScaling={false}
+          >
+            {t('main.heroPrefix').toUpperCase()}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  // ─── LAUNCH: stacked layout (original, powers splash animation) ───────────
   return (
     <View style={styles.wrap}>
-      {/* 1) Logo with ambient halo.
-          Halo is a subtle radial gradient painted behind the mark to
-          seat it on the surface. Size scales with `markSize` so the
-          splash (big) and home (small) stay proportional. Intensity
-          is reduced in 'home' variant to avoid competing with content. */}
+      {/* 1) Logo with ambient halo. */}
       <Animated.View
         style={{
           opacity: markOpacity,
@@ -187,7 +310,7 @@ export default function BrandLockup({
             position: 'absolute',
             width: effectiveMarkSize * BRAND_HALO.sizeMultiplier,
             height: effectiveMarkSize * BRAND_HALO.sizeMultiplier,
-            opacity: variant === 'launch' ? BRAND_HALO.launchOpacity : BRAND_HALO.homeOpacity,
+            opacity: BRAND_HALO.launchOpacity,
           }}
         >
           <Svg width="100%" height="100%">
@@ -232,10 +355,7 @@ export default function BrandLockup({
         </View>
       </Animated.View>
 
-      {/* 3) Tagline — former verify/register/recover eyebrow style:
-          uppercase, wide letter-spacing, accent-tinted, no italic.
-          Width is capped and font auto-shrinks so it never overflows
-          at splash scale. */}
+      {/* 3) Tagline */}
       <Animated.View
         style={{
           marginTop: taglineGap,

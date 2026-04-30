@@ -31,7 +31,7 @@ export class RateLimitMiddleware implements NestMiddleware, OnModuleDestroy {
       policy: { key: 'email-auth-flow', maxRequests: 30, windowMs: 15 * 60 * 1000 },
     },
     {
-      matcher: /\/api\/email\/(welcome|welcome-genesis|invitation|transaction-completed)$/i,
+      matcher: /\/api\/email\/(welcome|welcome-pioneer|invitation|transaction-completed)$/i,
       policy: { key: 'email-core-send', maxRequests: 60, windowMs: 15 * 60 * 1000 },
     },
   ];

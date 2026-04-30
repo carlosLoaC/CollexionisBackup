@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { OrganizationType } from '@prisma/client';
+import { OrganizationType } from '@collexionis/lib/prisma-client';
 import { PrismaService } from './prisma.service';
 
 type SearchResultType =

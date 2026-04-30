@@ -17,7 +17,7 @@ import {
     TransactionCompletedEmailDto,
     VerificationEmailDto,
     WelcomeEmailDto,
-    WelcomeGenesisEmailDto,
+    WelcomePioneerEmailDto,
 } from '@collexionis/lib/dtos/email.dto';
 import {
     BadRequestException,
@@ -98,19 +98,19 @@ export class EmailController {
   }
 
   /**
-   * POST /email/welcome-genesis
-   * Enviar email especial de bienvenida para Coleccionistas Génesis
+   * POST /email/welcome-pioneer
+   * Enviar email especial de bienvenida para Coleccionistas Pioneros
    */
-  @Post('welcome-genesis')
+  @Post('welcome-pioneer')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Send Genesis welcome email',
-    description: 'Send special welcome email to first-wave Genesis Collectors'
+    summary: 'Send pioneer welcome email',
+    description: 'Send special welcome email to first-wave pioneer collectors'
   })
-  @ApiBody({ type: WelcomeGenesisEmailDto })
-  @ApiResponse({ status: 200, description: 'Genesis welcome email sent successfully' })
-  async sendWelcomeGenesis(@Body() body: WelcomeGenesisEmailDto): Promise<EmailResponse> {
-    return this.emailService.sendWelcomeGenesisEmail(body.email, body.name);
+  @ApiBody({ type: WelcomePioneerEmailDto })
+  @ApiResponse({ status: 200, description: 'Pioneer welcome email sent successfully' })
+  async sendWelcomePioneer(@Body() body: WelcomePioneerEmailDto): Promise<EmailResponse> {
+    return this.emailService.sendWelcomePioneerEmail(body.email, body.name);
   }
 
   /**

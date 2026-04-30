@@ -2,9 +2,10 @@ import {
     NotificationType,
 } from '@collexionis/lib/enums';
 import { dispatchSystemNotification } from '@collexionis/lib/nestjs';
+import { fireAndForget } from '@collexionis/lib/utils';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { OfferStatus, OfferType, TradingOffer } from '@prisma/client';
-import { Prisma } from '@prisma/client';
+import type { OfferStatus, OfferType, TradingOffer } from '@collexionis/lib/prisma-client';
+import { Prisma } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 import { TransactionsService } from '../transactions/transactions.service';
 
@@ -422,23 +423,28 @@ export class OffersService {
     const recipientIds = Array.from(new Set((input.recipientIds || []).filter(Boolean)));
     if (!recipientIds.length) return;
 
-    await dispatchSystemNotification(
-      {
-        recipientIds,
-        type: input.type,
-        title: input.title,
-        body: input.body,
-        actionUrl: input.actionUrl,
-        sendPush: true,
-        pushData: input.pushData,
-      },
-      {
-        notificationsBaseUrl: NOTIFICATIONS_INTERNAL_URL,
-        systemApiKey: SYSTEM_API_KEY,
-        logger: {
-          warn: (message: string) => this.logger.warn(`[trading:offers:notifications] ${message}`),
-        },
-      },
+    fireAndForget(
+      () =>
+        dispatchSystemNotification(
+          {
+            recipientIds,
+            type: input.type,
+            title: input.title,
+            body: input.body,
+            actionUrl: input.actionUrl,
+            sendPush: true,
+            pushData: input.pushData,
+          },
+          {
+            notificationsBaseUrl: NOTIFICATIONS_INTERNAL_URL,
+            systemApiKey: SYSTEM_API_KEY,
+            logger: {
+              warn: (message: string) => this.logger.warn(`[trading:offers:notifications] ${message}`),
+            },
+          },
+        ),
+      this.logger,
+      'trading.offers.notify',
     );
   }
 

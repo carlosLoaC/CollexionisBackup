@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { MetadataType, SuggestionStatus } from '@prisma/client';
+import { MetadataType, SuggestionStatus } from '@collexionis/lib/prisma-client';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
 import { PrismaService } from '../prisma.service';
 import { evaluateSuggestionSimilarity, rankDocumentsByQuerySimilarity } from '../wiki_suggestions/suggestion-similarity.util';

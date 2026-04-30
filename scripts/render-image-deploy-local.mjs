@@ -8,6 +8,7 @@ const fetchFn = globalThis.fetch;
 const API_BASE = 'https://api.render.com/v1';
 const SERVICE_PREFIX = process.env.RENDER_SERVICE_PREFIX || 'collexionis-';
 const IMAGE_REPO_PREFIX = process.env.RENDER_IMAGE_REPO_PREFIX || 'collexionis';
+const OWNER_ID = process.env.RENDER_OWNER_ID || 'tea-d6kj9lma2pns7390dcpg';
 
 const SERVICE_IDS = {
   ads: process.env.RENDER_SERVICE_ID_ADS || '',
@@ -37,7 +38,11 @@ const readArg = (name) => {
 const rawServices = readArg('--services');
 const registry = (readArg('--registry') || process.env.RENDER_IMAGE_REGISTRY || '').trim().replace(/\/+$/, '');
 const tag = (readArg('--tag') || process.env.RENDER_IMAGE_TAG || '').trim();
-const registryCredentialId = (readArg('--registry-credential-id') || process.env.RENDER_REGISTRY_CREDENTIAL_ID || '').trim();
+const registryCredentialId = (
+  readArg('--registry-credential-id') ||
+  process.env.RENDER_REGISTRY_CREDENTIAL_ID ||
+  'rgc-d7m5laok1i2s738v8u30'
+).trim();
 const dryRun = hasFlag('--dry-run');
 const noPush = hasFlag('--no-push');
 const noDeploy = hasFlag('--no-deploy');
@@ -188,25 +193,30 @@ async function updateImageAndDeploy(service, imageRef) {
   }
 
   if (!dryRun) {
-    const patchBodies = registryCredentialId
-      ? [
-          {
-            imagePath: imageRef,
-            registryCredential: { id: registryCredentialId },
-          },
-          {
-            imagePath: imageRef,
-            registryCredentialId,
-          },
-          {
-            imagePath: imageRef,
-          },
-        ]
-      : [
-          {
-            imagePath: imageRef,
-          },
-        ];
+    const patchBodies = [
+      {
+        image: {
+          ownerId: OWNER_ID,
+          imagePath: imageRef,
+          ...(registryCredentialId ? { registryCredentialId } : {}),
+        },
+      },
+      ...(registryCredentialId
+        ? [
+            {
+              imagePath: imageRef,
+              registryCredential: { id: registryCredentialId },
+            },
+            {
+              imagePath: imageRef,
+              registryCredentialId,
+            },
+          ]
+        : []),
+      {
+        imagePath: imageRef,
+      },
+    ];
 
     let patched = false;
     let lastError = null;
@@ -242,6 +252,14 @@ async function updateImageAndDeploy(service, imageRef) {
     });
     deployId = String(payload?.id || '').trim();
     if (!deployId) throw new Error(`${service}: deploy id missing`);
+
+    const effectiveRef = String(payload?.image?.ref || '').trim();
+    if (effectiveRef && effectiveRef !== imageRef) {
+      throw new Error(
+        `${service}: deploy started with unexpected image ref (${effectiveRef}) instead of requested (${imageRef}). ` +
+          'Check registryCredentialId/ownerId payload before retrying.',
+      );
+    }
   }
 
   logger.log(`  deploy triggered: ${service} deploy=${deployId}`);

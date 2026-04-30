@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { SuggestionStatus } from '@prisma/client';
+import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 import { calculateRarityFromSignals, calculateValueSummary } from '../algorithms/rarity-valuation.util';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
 import { PrismaService } from '../prisma.service';
@@ -213,6 +213,8 @@ export class ItemVersionService {
               'Content-Type': 'application/json',
               ...(actorId ? { 'X-Actor-Id': actorId } : {}),
             },
+            // Render cold-start safe (~60s wake) for inter-service call.
+            signal: AbortSignal.timeout(90_000),
             body: JSON.stringify({
               entityType: 'ITEM_VERSION',
               tableName: 'ItemVersion',
@@ -251,6 +253,8 @@ export class ItemVersionService {
             'Content-Type': 'application/json',
             ...(actorId ? { 'X-Actor-Id': actorId } : {}),
           },
+          // Render cold-start safe (~60s wake) for inter-service call.
+          signal: AbortSignal.timeout(90_000),
           body: JSON.stringify({
             entityType: 'ITEM_VERSION',
             tableName: 'ItemVersion',

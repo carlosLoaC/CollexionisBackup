@@ -1,4 +1,4 @@
-jest.mock('@prisma/client', () => {
+jest.mock('@collexionis/lib/prisma-client', () => {
   class PrismaClient {
     $connect = jest.fn();
     $disconnect = jest.fn();

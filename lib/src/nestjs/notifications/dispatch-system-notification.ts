@@ -31,10 +31,11 @@ export type DispatchSystemNotificationResult = {
   error?: string;
 };
 
-const DEFAULT_TIMEOUT_MS = 4000;
+// Render free-tier cold-start safe (~60s wake + buffer). Override only for fail-fast paths.
+const DEFAULT_TIMEOUT_MS = 90_000;
 const DEFAULT_MAX_ATTEMPTS = 3;
-const DEFAULT_INITIAL_BACKOFF_MS = 250;
-const DEFAULT_MAX_BACKOFF_MS = 2000;
+const DEFAULT_INITIAL_BACKOFF_MS = 1_000;
+const DEFAULT_MAX_BACKOFF_MS = 8_000;
 
 function sanitizeBaseUrl(url: string): string {
   return url.replace(/\/+$/, '');

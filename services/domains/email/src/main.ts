@@ -168,6 +168,7 @@ async function bootstrap() {
       allowedHeaders: [
         'content-type',
         'authorization',
+        'idempotency-key',
         'x-actor-id',
         'x-auth-user-id',
         'x-system-key',

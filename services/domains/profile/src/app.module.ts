@@ -1,4 +1,4 @@
-import { ExtractUserIdMiddleware } from '@collexionis/lib/nestjs';
+import { ExtractUserIdMiddleware, ResilientHttpModule } from '@collexionis/lib/nestjs';
 import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AchievementModule } from './achievement/achievement.module';
@@ -16,6 +16,7 @@ import { ReputationModule } from './reputation/reputation.module';
       envFilePath: ['.env', '.env.dev'],
       expandVariables: true,
     }),
+    ResilientHttpModule.forRoot(),
     IndividualModule,
     OrganizationModule,
     AchievementModule,

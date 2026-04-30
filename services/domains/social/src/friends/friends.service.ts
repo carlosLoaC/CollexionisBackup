@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { FriendshipStatus } from '@prisma/client';
+import { FriendshipStatus } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 import { RateLimiterService } from '../rate-limiter.service';
 

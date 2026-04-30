@@ -1,7 +1,11 @@
 import { UnauthorizedException } from '@nestjs/common';
-import { Rol } from '@prisma/client';
+import { Rol } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../src/prisma.service';
 import { WikiSuggestionsAdminService } from '../src/wiki_suggestions/wiki_suggestions_admin.service';
+
+async function waitForBackgroundDispatch(ms = 25): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 describe('WikiSuggestionsAdminService moderation authorization', () => {
   const originalDeniedThreshold = process.env.WIKI_ADMIN_DENIED_THRESHOLD;
@@ -26,7 +30,10 @@ describe('WikiSuggestionsAdminService moderation authorization', () => {
     } as Response);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    // Drain fire-and-forget tasks from previous assertions to avoid cross-test bleed.
+    await waitForBackgroundDispatch(300);
+
     if (originalDeniedThreshold === undefined) {
       delete process.env.WIKI_ADMIN_DENIED_THRESHOLD;
     } else {
@@ -206,6 +213,7 @@ describe('WikiSuggestionsAdminService moderation authorization', () => {
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
+    await waitForBackgroundDispatch(400);
 
     expect(global.fetch as jest.Mock).toHaveBeenCalledWith(
       expect.any(String),
@@ -254,6 +262,7 @@ describe('WikiSuggestionsAdminService moderation authorization', () => {
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
+    await waitForBackgroundDispatch(500);
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
@@ -298,6 +307,7 @@ describe('WikiSuggestionsAdminService moderation authorization', () => {
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
+    await waitForBackgroundDispatch();
 
     const secondArg = fetchMock.mock.calls[0]?.[1] as { body?: string } | undefined;
     const payload = JSON.parse(String(secondArg?.body || '{}')) as { recipientIds?: string[] };
@@ -341,6 +351,7 @@ describe('WikiSuggestionsAdminService moderation authorization', () => {
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
+    await waitForBackgroundDispatch();
 
     const firstAlertDispatches = fetchMock.mock.calls.length;
     expect(firstAlertDispatches).toBe(1);
@@ -350,6 +361,7 @@ describe('WikiSuggestionsAdminService moderation authorization', () => {
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
     await expect(service.approveSuggestion('item', 'suggestion-1', 'actor-1')).rejects.toThrow(UnauthorizedException);
+    await waitForBackgroundDispatch();
 
     // Verify no new dispatch within cooldown window
     expect(fetchMock).toHaveBeenCalledTimes(firstAlertDispatches);

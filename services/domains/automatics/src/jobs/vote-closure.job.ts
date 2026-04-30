@@ -24,6 +24,8 @@ export class VoteClosureJob {
         'Content-Type': 'application/json',
         'X-Service-Key': INTERNAL_SERVICE_KEY,
       },
+      // Render cold-start safe (~60s wake + buffer) for inter-service call.
+      signal: AbortSignal.timeout(90_000),
       body: JSON.stringify(body),
     });
   }

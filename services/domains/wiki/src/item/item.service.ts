@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { SuggestionStatus } from '@prisma/client';
+import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
 import { PrismaService } from '../prisma.service';
 import { attachCatalogImages, buildCatalogImagesPayload, hasCatalogImageMutation } from '../wiki-image.util';
@@ -177,6 +177,8 @@ export class ItemService {
               'Content-Type': 'application/json',
               ...(actorId ? { 'X-Actor-Id': actorId } : {}),
             },
+            // Render cold-start safe (~60s wake) for inter-service call.
+            signal: AbortSignal.timeout(90_000),
             body: JSON.stringify({
               entityType: 'ITEM',
               tableName: 'Item',
@@ -215,6 +217,8 @@ export class ItemService {
             'Content-Type': 'application/json',
             ...(actorId ? { 'X-Actor-Id': actorId } : {}),
           },
+          // Render cold-start safe (~60s wake) for inter-service call.
+          signal: AbortSignal.timeout(90_000),
           body: JSON.stringify({
             entityType: 'ITEM',
             tableName: 'Item',

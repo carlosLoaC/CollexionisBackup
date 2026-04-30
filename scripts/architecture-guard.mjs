@@ -23,6 +23,91 @@ const ALLOWED_INTERNAL_DISPATCH_URL_PATHS = new Set([
   'lib/src/nestjs/notifications/dispatch-system-notification.ts',
 ]);
 
+const INTERNAL_URL_TOKEN = /(URL|API_URL|SERVICE_URL)/;
+const EXTERNAL_URL_TOKENS = ['EXPO_', 'SUPABASE', 'PWNEDPASSWORDS'];
+const MIN_INTERNAL_TIMEOUT_MS = 90_000;
+
+function parseMsLiteral(value) {
+  if (!value) return null;
+  const normalized = String(value).replaceAll('_', '').trim();
+  const parsed = Number.parseInt(normalized, 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function isExternalTargetToken(token) {
+  return EXTERNAL_URL_TOKENS.some((marker) => token.includes(marker));
+}
+
+function collectInternalFetchViolations(relPath, content) {
+  const violations = [];
+  const regex = /fetch\s*\(\s*`[^`]*\$\{([^}]*)\}[^`]*`\s*,/g;
+  let match;
+
+  while ((match = regex.exec(content)) !== null) {
+    const callStart = match.index;
+    const call = content.slice(callStart, Math.min(content.length, callStart + 2200));
+    const targetToken = String(match[1] || '');
+
+    if (!INTERNAL_URL_TOKEN.test(targetToken) || isExternalTargetToken(targetToken)) {
+      continue;
+    }
+
+    if (!/signal\s*:|timeoutMs\s*:/.test(call)) {
+      violations.push('internal fetch() call missing timeout/signal guard');
+      continue;
+    }
+
+    const abortMatch = call.match(/AbortSignal\.timeout\(([^)]+)\)/);
+    if (abortMatch) {
+      const ms = parseMsLiteral(abortMatch[1]);
+      if (ms !== null && ms < MIN_INTERNAL_TIMEOUT_MS) {
+        violations.push(`internal fetch() AbortSignal timeout too low (${ms}ms < ${MIN_INTERNAL_TIMEOUT_MS}ms)`);
+      }
+    }
+
+    const timeoutMsMatch = call.match(/timeoutMs\s*:\s*([^,}\n]+)/);
+    if (timeoutMsMatch) {
+      const ms = parseMsLiteral(timeoutMsMatch[1]);
+      if (ms !== null && ms < MIN_INTERNAL_TIMEOUT_MS) {
+        violations.push(`internal fetch() timeoutMs too low (${ms}ms < ${MIN_INTERNAL_TIMEOUT_MS}ms)`);
+      }
+    }
+  }
+
+  return violations.map((violation) => ({ file: relPath, violation }));
+}
+
+function collectInternalHttpServiceViolations(relPath, content) {
+  const violations = [];
+  const regex = /httpService\.(get|post|put|patch|delete)\s*\(/g;
+  let match;
+
+  while ((match = regex.exec(content)) !== null) {
+    const callStart = match.index;
+    const call = content.slice(callStart, Math.min(content.length, callStart + 2200));
+    if (!/\$\{[^}]*?(URL|API_URL|SERVICE_URL)[^}]*?\}/.test(call)) {
+      continue;
+    }
+
+    if (/\$\{[^}]*?(EXPO_|SUPABASE|PWNEDPASSWORDS)[^}]*?\}/.test(call)) {
+      continue;
+    }
+
+    const timeoutMatch = call.match(/timeout\s*:\s*([^,}\n]+)/);
+    if (!timeoutMatch) {
+      violations.push('internal httpService call missing timeout');
+      continue;
+    }
+
+    const ms = parseMsLiteral(timeoutMatch[1]);
+    if (ms !== null && ms < MIN_INTERNAL_TIMEOUT_MS) {
+      violations.push(`internal httpService timeout too low (${ms}ms < ${MIN_INTERNAL_TIMEOUT_MS}ms)`);
+    }
+  }
+
+  return violations.map((violation) => ({ file: relPath, violation }));
+}
+
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     if (entry === 'node_modules' || entry === 'dist' || entry === '.turbo' || entry === '.next') {
@@ -88,6 +173,14 @@ function checkFile(relPath, content) {
 
   if (content.includes('/api/notifications/internal/dispatch') && !ALLOWED_INTERNAL_DISPATCH_URL_PATHS.has(relPath)) {
     violations.push('direct internal notification dispatch URL usage outside shared dispatcher');
+  }
+
+  for (const item of collectInternalFetchViolations(relPath, content)) {
+    violations.push(item.violation);
+  }
+
+  for (const item of collectInternalHttpServiceViolations(relPath, content)) {
+    violations.push(item.violation);
   }
 
   return violations;

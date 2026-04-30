@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
 import type { WebLocale } from '@/locales/i18n';
 import { cn } from '@/utils/utils';
-import { Languages, SlidersHorizontal } from 'lucide-react';
+import { Check, Gem, Languages, Moon, Scroll, SlidersHorizontal } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -31,6 +31,17 @@ export default function SettingsPage() {
     ],
     [t]
   );
+
+  const themeOptions = useMemo(
+    () => [
+      { key: 'petrolio', label: t('settings.themeOption.petrolio'), icon: Gem },
+      { key: 'amatista', label: t('settings.themeOption.amatista'), icon: Scroll },
+      { key: 'dark', label: t('settings.themeOption.dark'), icon: Moon },
+    ],
+    [t]
+  );
+
+  const activeTheme = theme === 'amatista' || theme === 'dark' ? theme : 'petrolio';
 
   const refresh = useCallback(async () => {
     try {
@@ -98,19 +109,32 @@ export default function SettingsPage() {
                   <div className="text-[11px] text-muted-foreground">{t('settings.themeDescription')}</div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <Button variant={theme === 'petrolio' ? 'default' : 'outline'} size="sm" onClick={() => setTheme('petrolio')}>
-                    {t('settings.themeOption.petrolio')}
-                  </Button>
-                  <Button variant={theme === 'amatista' ? 'default' : 'outline'} size="sm" onClick={() => setTheme('amatista')}>
-                    {t('settings.themeOption.amatista')}
-                  </Button>
-                  <Button variant={theme === 'dark' ? 'default' : 'outline'} size="sm" onClick={() => setTheme('dark')}>
-                    {t('settings.themeOption.dark')}
-                  </Button>
-                  <Button variant={theme === 'light' ? 'default' : 'outline'} size="sm" onClick={() => setTheme('light')}>
-                    {t('settings.themeOption.light')}
-                  </Button>
+                <div className="rounded-2xl border border-border/40 bg-card/85 p-1.5 shadow-[0_12px_30px_hsla(var(--cx-background),0.16)] backdrop-blur-md supports-[backdrop-filter]:bg-card/78">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {themeOptions.map((option) => {
+                      const Icon = option.icon;
+                      const isActive = option.key === activeTheme;
+
+                      return (
+                        <Button
+                          key={option.key}
+                          variant={isActive ? 'default' : 'ghost'}
+                          size="sm"
+                          onClick={() => setTheme(option.key)}
+                          className={cn(
+                            'relative gap-2 rounded-xl border px-3',
+                            isActive
+                              ? 'border-accent/60 bg-accent text-accent-foreground shadow-sm hover:bg-accent'
+                              : 'border-transparent bg-transparent text-foreground/80 hover:border-border/60 hover:bg-background/45'
+                          )}
+                        >
+                          <Icon className="h-4 w-4" />
+                          <span>{option.label}</span>
+                          {isActive ? <Check className="h-3.5 w-3.5" /> : null}
+                        </Button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

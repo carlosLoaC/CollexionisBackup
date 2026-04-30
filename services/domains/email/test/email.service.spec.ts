@@ -80,7 +80,7 @@ describe('EmailService', () => {
     const service = createService();
 
     expect(service.listTemplates()).toContain(EmailType.VERIFICATION);
-    expect(service.getTemplate(EmailType.WELCOME_GENESIS)).toBeDefined();
+    expect(service.getTemplate(EmailType.WELCOME_PIONEER)).toBeDefined();
 
     const health = await service.health();
     expect(health.status).toBe('ok');
@@ -153,7 +153,7 @@ describe('EmailService', () => {
     setBrevoApiInstance(service, { sendTransacEmail: sendMock });
 
     await service.sendWelcomeEmail('welcome@example.com', 'Ana', 'collector');
-    await service.sendWelcomeGenesisEmail('genesis@example.com', 'Luis');
+    await service.sendWelcomePioneerEmail('pioneer@example.com', 'Luis');
     await service.sendInvitationEmail('invite@example.com', 'Admin', 'Org', 'member', 'token-1');
     await service.sendPasswordResetEmail('reset@example.com', '123456', 'https://app/reset', 'Ana');
     await service.sendTransactionCompletedEmail('tx@example.com', 'tx-1', 'completed');

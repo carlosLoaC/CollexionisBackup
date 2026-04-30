@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ActorStatus, OrganizationType, Prisma, Theme } from '@prisma/client';
+import { ActorStatus, OrganizationType, Prisma, Theme } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 
 /**

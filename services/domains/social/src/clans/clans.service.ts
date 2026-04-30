@@ -3,7 +3,7 @@ import {
     ConflictException,
     ForbiddenException, Injectable, NotFoundException
 } from '@nestjs/common';
-import { ClanRole } from '@prisma/client';
+import { ClanRole } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 import { RateLimiterService } from '../rate-limiter.service';
 import { CreateClanDto, UpdateClanDto } from './clans.dto';

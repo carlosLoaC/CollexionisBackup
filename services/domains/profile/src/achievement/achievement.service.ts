@@ -1,6 +1,6 @@
 import { CreateAchievementDto, UnlockAchievementDto } from '@collexionis/lib/dtos';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Rarity } from '@prisma/client';
+import { Rarity } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 
 @Injectable()

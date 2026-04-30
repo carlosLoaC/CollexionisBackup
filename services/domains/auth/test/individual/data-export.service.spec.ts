@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DataExportService } from '../../src/individual/data-export.service';
 
 jest.mock('@collexionis/lib/utils', () => ({
+  ...jest.requireActual('@collexionis/lib/utils'),
   emitAuthEvent: jest.fn().mockResolvedValue(undefined),
 }));
 

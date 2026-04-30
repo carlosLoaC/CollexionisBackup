@@ -1,4 +1,4 @@
-import { ExtractUserIdMiddleware } from '@collexionis/lib/nestjs';
+import { ExtractUserIdMiddleware, ResilientHttpModule } from '@collexionis/lib/nestjs';
 import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { GovernanceSuggestionController } from './governance.controller';
@@ -13,6 +13,7 @@ import { PushSenderService } from './push-sender.service';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ResilientHttpModule.forRoot(),
   ],
   providers: [PrismaService, GovernanceSuggestionService, PushSenderService],
   controllers: [HealthController, MetricsController, GovernanceSuggestionController],

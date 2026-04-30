@@ -9,7 +9,7 @@ import type {
   EconomyPaymentIntent,
   EconomyPaymentStatus,
   Prisma,
-} from '@prisma/client';
+} from '@collexionis/lib/prisma-client';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../prisma.service';
 

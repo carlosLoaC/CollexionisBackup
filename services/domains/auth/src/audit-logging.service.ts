@@ -5,7 +5,7 @@
  */
 
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@collexionis/lib/prisma-client';
 import { PrismaService } from './prisma.service';
 import { sanitizeAuditLogEntry, AuditLogEntry } from '@collexionis/lib/utils';
 

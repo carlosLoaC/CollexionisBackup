@@ -226,8 +226,8 @@ export class EmailService {
     return url || null;
   }
 
-  private getGenesisMonthlyTokens(): number {
-    const raw = Number(this.config.get('GENESIS_MONTHLY_SCANNER_TOKENS'));
+  private getPioneerMonthlyTokens(): number {
+    const raw = Number(this.config.get('PIONEER_MONTHLY_SCANNER_TOKENS'));
     if (!Number.isFinite(raw) || raw <= 0) return 500;
     return Math.floor(raw);
   }
@@ -317,7 +317,7 @@ export class EmailService {
       [EmailType.TRANSACTION_COMPLETED]: 'TransactionCompleted.hbs',
       [EmailType.ACTOR_UPGRADE]: 'ActorUpgrade.hbs',
       [EmailType.WELCOME]: 'Welcome.hbs',
-      [EmailType.WELCOME_GENESIS]: 'WelcomeGenesis.hbs',
+      [EmailType.WELCOME_PIONEER]: 'WelcomePioneer.hbs',
       [EmailType.CONGRATULATIONS]: 'Congratulations.hbs',
       [EmailType.TEAM_WELCOME]: 'TeamWelcome.hbs',
     };
@@ -603,14 +603,14 @@ export class EmailService {
     });
   }
 
-  async sendWelcomeGenesisEmail(email: string, name: string): Promise<EmailResponse> {
+  async sendWelcomePioneerEmail(email: string, name: string): Promise<EmailResponse> {
     const dashboardUrl = `${this.getAppUrl()}/dashboard`;
     const playStoreUrl = this.getPlayStoreUrl();
     const playActivationUrl = this.getPlayActivationUrl();
     return this.sendTemplateEmail({
       to: email,
-      template: EmailType.WELCOME_GENESIS,
-      subject: `¡Bienvenido, Coleccionista Génesis!`,
+      template: EmailType.WELCOME_PIONEER,
+      subject: `¡Bienvenido, Coleccionista Pionero!`,
       variables: {
         email,
         name,
@@ -621,7 +621,7 @@ export class EmailService {
         playActivationUrl,
         hasPlayStoreUrl: Boolean(playStoreUrl),
         hasPlayActivationUrl: Boolean(playActivationUrl),
-        genesisMonthlyTokens: this.getGenesisMonthlyTokens(),
+        pioneerMonthlyTokens: this.getPioneerMonthlyTokens(),
       },
     });
   }

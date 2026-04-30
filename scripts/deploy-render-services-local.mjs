@@ -16,20 +16,21 @@ if (!token) {
 }
 
 const SERVICE_IDS = {
-  ads: process.env.RENDER_SERVICE_ID_ADS || '',
+  ads: process.env.RENDER_SERVICE_ID_ADS || 'srv-d7m5hvaqqhas73f69h0g',
   auth: process.env.RENDER_SERVICE_ID_AUTH || 'srv-d7m5i0jeo5us73eki6o0',
-  automatics: 'srv-d6km2j7kijhs73fm29tg',
-  billing: process.env.RENDER_SERVICE_ID_BILLING || '',
-  email: 'srv-d6km2j7kijhs73fm29u0',
-  governance: 'srv-d6km2j7kijhs73fm29sg',
-  inventory: 'srv-d6km2j7kijhs73fm29s0',
-  notifications: 'srv-d6km2j7kijhs73fm2a1g',
-  profile: 'srv-d6km2j7kijhs73fm2a10',
-  search: 'srv-d6km2j7kijhs73fm29v0',
-  social: 'srv-d6km2j7kijhs73fm29rg',
-  storage: 'srv-d6km2j7kijhs73fm29vg',
-  trading: 'srv-d6km2j7kijhs73fm29t0',
-  wiki: 'srv-d6km2j7kijhs73fm2a00',
+  automatics: process.env.RENDER_SERVICE_ID_AUTOMATICS || 'srv-d7m5i1cvikkc73fp6rfg',
+  billing: process.env.RENDER_SERVICE_ID_BILLING || 'srv-d7m5i23eo5us73eki7b0',
+  content: process.env.RENDER_SERVICE_ID_CONTENT || 'srv-d7m5i2qpmmbs73bq5gkg',
+  email: process.env.RENDER_SERVICE_ID_EMAIL || 'srv-d7m5i3jrjlhs739rrc7g',
+  governance: process.env.RENDER_SERVICE_ID_GOVERNANCE || 'srv-d7m5i4gk1i2s738v7cug',
+  inventory: process.env.RENDER_SERVICE_ID_INVENTORY || 'srv-d7m5i5apmmbs73bq5iqg',
+  notifications: process.env.RENDER_SERVICE_ID_NOTIFICATIONS || 'srv-d7m5i6beo5us73eki91g',
+  profile: process.env.RENDER_SERVICE_ID_PROFILE || 'srv-d7m5i777f7vs73f17230',
+  search: process.env.RENDER_SERVICE_ID_SEARCH || 'srv-d7m5i8brjlhs739rrejg',
+  social: process.env.RENDER_SERVICE_ID_SOCIAL || 'srv-d7m5i90sfn5c73dc189g',
+  storage: process.env.RENDER_SERVICE_ID_STORAGE || 'srv-d7m5iaf7f7vs73f1742g',
+  trading: process.env.RENDER_SERVICE_ID_TRADING || 'srv-d7m5ib0g4nts73afslvg',
+  wiki: process.env.RENDER_SERVICE_ID_WIKI || 'srv-d7m5ic3eo5us73ekibkg',
 };
 
 const SUCCESS_STATUSES = new Set(['live']);

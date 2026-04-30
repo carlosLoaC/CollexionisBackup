@@ -25,7 +25,7 @@
 🔴 = Critical path for monetization
 ```
 
-### GENESIS PIONEERS (Vitalicio)
+### PIONEER PIONEERS (Vitalicio)
 ```
 ┌─────────────────────────────┬─────────────┐
 │ Beneficio                   │ Valor       │
@@ -46,7 +46,7 @@ COSTO ANUAL POR PIONEER: ~$240 (sin revenue)
 | # | Brecha | Severidad | Impacto | Fix |
 |---|--------|-----------|---------|-----|
 | 1 | Precios USD indefinidos | 🔴 CRÍTICA | No revenue calculable | Definir USD/plan en config |
-| 2 | Genesis sin monetización | 🟡 ALTA | Unsustainable -$240/yr per user | Agregar marketplace fees |
+| 2 | Pionero sin monetización | 🟡 ALTA | Unsustainable -$240/yr per user | Agregar marketplace fees |
 | 3 | Solo 2 token operations | 🟡 ALTA | Incomplete economic model | Completar 7 operaciones |
 | 4 | CAC/LTV desconocidos | 🟡 MEDIA | No ROI visibility | Instrument analytics dentro de 30d |
 | 5 | Free plan no retiene | 🟡 MEDIA | ¿Churn a 0? o P2P marketplace | Medir D1/D7 retention |
@@ -61,7 +61,7 @@ COSTO ANUAL POR PIONEER: ~$240 (sin revenue)
 - 7,000 FREE × 0     = 0
 - 2,000 PLUS × 100   = 200K
 - 900 PRO × 500      = 450K
-- 100 Genesis × 500  = 50K
+- 100 Pionero × 500  = 50K
 - **TOTAL = 700K tokens/mes**
 
 **Demand (Tokens consumidos/mes):**
@@ -85,7 +85,7 @@ COSTO ANUAL POR PIONEER: ~$240 (sin revenue)
 PLUS subs:    200 × $7.99 × 12 = $19,176/yr
 PRO subs:     80 × $19.99 × 12 = $19,190/yr
 Token debit:  ~2K/mes × ¿$/token? = ???
-Genesis:      20 × $0 × 12       = $0/yr
+Pionero:      20 × $0 × 12       = $0/yr
 ────────────────────────────────────────────
 TOTAL (SIN FEE MONETIZACIÓN) ≈ $38K/yr
 ```
@@ -131,7 +131,7 @@ if (subscriptionPlan !== 'PRO') {
 - [ ] **USD Pricing:** Definir PLUS y PRO en `/services/domains/billing/`
 - [ ] **amountMonthlyUSD:** Conectar field en PlanInfo config
 - [ ] **Token Operations:** Completar 7 tipos de operación (hoy solo 2)
-- [ ] **Genesis Revenue:** Diseñar fee mechanism para Pioneers
+- [ ] **Pionero Revenue:** Diseñar fee mechanism para Pioneers
 - [ ] **Stripe Integration:** Verificar checkout con USD definido
 - [ ] **Analytics Hooks:** Agregar token tracking en Supabase
 - [ ] **Pricing Page:** Crear /pricing con planes y USD visible
@@ -148,9 +148,9 @@ if (subscriptionPlan !== 'PRO') {
 | `/lib/dist/api/billing.api.d.ts` | Types: SubscriptionPlan, PlanInfo |
 | `/services/domains/billing/dist/subscription/` | Plan config (100, 500 tokens) |
 | `/services/domains/billing/dist/tokens/` | Token costs (2, 5) y gating logic |
-| `/services/email/src/templates/WelcomeGenesis.hbs` | Genesis benefits description |
+| `/services/email/src/templates/WelcomePioneer.hbs` | Pionero benefits description |
 | `/mobile/app/(tabs)/Wishlist.tsx` | Advisor/Agent UX with gating |
-| `/lib/src/enums/` | EmailType.WELCOME_GENESIS |
+| `/lib/src/enums/` | EmailType.WELCOME_PIONEER |
 
 ---
 

@@ -2,6 +2,7 @@ import {
     NotificationType,
 } from '@collexionis/lib/enums';
 import { dispatchSystemNotification } from '@collexionis/lib/nestjs';
+import { fireAndForget } from '@collexionis/lib/utils';
 import {
     BadRequestException,
   ConflictException,
@@ -10,7 +11,7 @@ import {
     Logger,
     NotFoundException,
 } from '@nestjs/common';
-import { Prisma, type TradingOffer } from '@prisma/client';
+import { Prisma, type TradingOffer } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 
 const NOTIFICATIONS_INTERNAL_URL = process.env.NOTIFICATIONS_API_URL || 'http://localhost:3010';
@@ -65,23 +66,28 @@ export class TransactionsService {
     const recipientIds = Array.from(new Set((input.recipientIds || []).filter(Boolean)));
     if (!recipientIds.length) return;
 
-    await dispatchSystemNotification(
-      {
-        recipientIds,
-        type: input.type,
-        title: input.title,
-        body: input.body,
-        actionUrl: input.actionUrl,
-        sendPush: true,
-        pushData: input.pushData,
-      },
-      {
-        notificationsBaseUrl: NOTIFICATIONS_INTERNAL_URL,
-        systemApiKey: SYSTEM_API_KEY,
-        logger: {
-          warn: (message: string) => this.logger.warn(`[trading:transactions:notifications] ${message}`),
-        },
-      },
+    fireAndForget(
+      () =>
+        dispatchSystemNotification(
+          {
+            recipientIds,
+            type: input.type,
+            title: input.title,
+            body: input.body,
+            actionUrl: input.actionUrl,
+            sendPush: true,
+            pushData: input.pushData,
+          },
+          {
+            notificationsBaseUrl: NOTIFICATIONS_INTERNAL_URL,
+            systemApiKey: SYSTEM_API_KEY,
+            logger: {
+              warn: (message: string) => this.logger.warn(`[trading:transactions:notifications] ${message}`),
+            },
+          },
+        ),
+      this.logger,
+      'trading.transactions.notify',
     );
   }
 

@@ -7,6 +7,7 @@ import {
     setApiUrls,
     setAuthTokenProvider,
 } from '@collexionis/lib';
+import { isAlreadyExistsError } from '@collexionis/lib/utils';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ROLE_PERMISSIONS } from '@/constants/rolePermissions';
 import Constants from 'expo-constants';
@@ -571,6 +572,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			});
 			return { success: true };
 		} catch (error: any) {
+			// Anti-cold-start: if a previous retry already created the account,
+			// the server now answers "already exists" — treat it as success.
+			if (isAlreadyExistsError(error)) {
+				return { success: true };
+			}
 			return { success: false, error: error.message || 'Error de conexión' };
 		}
 	};

@@ -9,7 +9,8 @@ import {
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ActorMembershipRole, ActorMembershipStatus, OrganizationType } from '@prisma/client';
+import { ActorMembershipRole, ActorMembershipStatus, OrganizationType } from '@collexionis/lib/prisma-client';
+import { fireAndForget, withColdStartRetry } from '@collexionis/lib/utils';
 import { Redis } from '@upstash/redis';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { ActorOrchestrationService } from '../actor/actor-orchestration.service';
@@ -166,22 +167,45 @@ export class OrganizationService {
   }
 
   private async sendVerificationCodeEmail(email: string, code: string): Promise<void> {
+    const emailServiceUrl = this.configService.get<string>('EMAIL_SERVICE_URL') || 'http://localhost:3002';
+    const internalToken = (this.configService.get<string>('SYSTEM_API_KEY') || '').trim();
+    if (!internalToken) {
+      this.logger.error('[org-verify] SYSTEM_API_KEY is not configured');
+      return;
+    }
+    const headers = { authorization: `Bearer ${internalToken}` };
+
+    // Wake-ping (best effort): hit /health to wake the Render free-tier dyno
+    // before burning timeout budget on the actual POST.
     try {
-      const emailServiceUrl = this.configService.get<string>('EMAIL_SERVICE_URL') || 'http://localhost:3002';
-      const internalToken = (this.configService.get<string>('SYSTEM_API_KEY') || '').trim();
-      if (!internalToken) {
-        throw new UnauthorizedException('SYSTEM_API_KEY is not configured');
-      }
-      await this.httpService.post(
-        `${emailServiceUrl}/api/email/send-verification-code`,
-        { email, code },
+      await this.httpService.get(`${emailServiceUrl}/health`, { timeout: 30_000 }).toPromise();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`[org-email-wake] /health ping failed: ${message} — proceeding with retried POST`);
+    }
+
+    try {
+      await withColdStartRetry(
+        async () => {
+          await this.httpService
+            .post(
+              `${emailServiceUrl}/api/email/send-verification-code`,
+              { email, code },
+              { timeout: 60_000, headers },
+            )
+            .toPromise();
+        },
         {
-          timeout: 5000,
-          headers: { authorization: `Bearer ${internalToken}` },
-        }
-      ).toPromise();
-    } catch {
-      this.logger.error('[org-verify] Error sending verification code email');
+          attempts: 3,
+          baseDelayMs: 2_000,
+          maxDelayMs: 8_000,
+          logger: this.logger,
+          label: 'org-email.sendVerificationCode',
+        },
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[org-verify] sendVerificationCode failed after retries: ${message}`);
     }
   }
 
@@ -324,7 +348,13 @@ export class OrganizationService {
     const normalizedEmail = this.normalizeEmail(email);
     const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
     await this.storeVerificationCode(normalizedEmail, verificationCode);
-    await this.sendVerificationCodeEmail(normalizedEmail, verificationCode);
+    // Fire-and-forget: email service may be cold-starting; the code is
+    // already in Redis so the verification flow works as soon as it arrives.
+    fireAndForget(
+      () => this.sendVerificationCodeEmail(normalizedEmail, verificationCode),
+      this.logger,
+      'org.sendVerification',
+    );
     return { success: true, message: 'Verification code sent via internal email service' };
   }
 

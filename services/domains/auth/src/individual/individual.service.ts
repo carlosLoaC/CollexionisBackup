@@ -13,7 +13,7 @@ import { ActorOrchestrationService } from '../actor/actor-orchestration.service'
 import { PrismaService } from '../prisma.service';
 import { SupabaseService } from '../supabase.service';
 import { AuditLoggingService } from '../audit-logging.service';
-import { emitAuthEvent } from '@collexionis/lib/utils';
+import { emitAuthEvent, fireAndForget, withColdStartRetry } from '@collexionis/lib/utils';
 import { ConsentService } from './consent.service';
 import { DataExportService } from './data-export.service';
 import { DeletionService } from './deletion.service';
@@ -420,62 +420,102 @@ export class IndividualService {
   }
 
   /**
+   * Best-effort wake ping to /health on the email service. Render free-tier
+   * containers may be hibernating; hitting /health (cheap endpoint) wakes
+   * the dyno BEFORE we burn the full budget on the POST. Failures are
+   * intentionally swallowed — the retry on the actual POST will handle
+   * persistent unavailability.
+   */
+  private async wakeEmailService(): Promise<void> {
+    try {
+      const url = `${this.getEmailServiceUrl()}/health`;
+      await this.httpService.get(url, { timeout: 30_000 }).toPromise();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`[email-wake] /health ping failed: ${message} — proceeding with retried POST anyway`);
+    }
+  }
+
+  /**
+   * Cold-start tolerant POST to email-service.
+   *
+   * Strategy ("tolerate, not prevent"):
+   *   1. Wake the dyno with /health (fast endpoint).
+   *   2. POST the payload with `withColdStartRetry` (3 attempts, exponential
+   *      backoff). Per-attempt timeout 60s — total worst case ~3min, more
+   *      than enough for a Render free-tier wake (~30-90s).
+   *   3. Log a detailed error if all attempts fail. Caller decides whether
+   *      to throw or swallow (this method always throws on terminal failure).
+   */
+  private async postToEmailService(
+    endpointPath: string,
+    body: Record<string, unknown>,
+    label: string,
+  ): Promise<void> {
+    await this.wakeEmailService();
+    const url = `${this.getEmailServiceUrl()}${endpointPath}`;
+    const headers = this.buildInternalServiceAuthHeader();
+
+    await withColdStartRetry(
+      async () => {
+        await this.httpService.post(url, body, { timeout: 60_000, headers }).toPromise();
+      },
+      {
+        attempts: 3,
+        baseDelayMs: 2_000,
+        maxDelayMs: 8_000,
+        logger: this.logger,
+        label: `email.${label}`,
+      },
+    );
+  }
+
+  /**
    * Enviar código por email
    * Llama al Email Service para enviar el código
    */
   private async sendVerificationCodeEmail(email: string, code: string): Promise<void> {
     try {
-      const emailServiceUrl = `${this.getEmailServiceUrl()}/api/email/send-verification-code`;
-      await this.httpService.post(
-        emailServiceUrl,
+      await this.postToEmailService(
+        '/api/email/send-verification-code',
         { email, code },
-        {
-          timeout: 90_000, // Render cold-start safe (~60s wake)
-          headers: this.buildInternalServiceAuthHeader(),
-        }
-      ).toPromise();
-    } catch {
-      this.logger.error('Error sending verification code email');
-      // Log pero no fallar - el código está generado y almacenado
+        'sendVerificationCode',
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[email] sendVerificationCode failed after retries: ${message}`);
+      // Non-blocking: code is already persisted in Redis. User can resend.
     }
   }
 
   private async sendWelcomeEmailToNewUser(email: string, name: string, isPioneer: boolean): Promise<void> {
     try {
-      const emailServiceUrl = this.getEmailServiceUrl();
-      const headers = this.buildInternalServiceAuthHeader();
       const endpoint = isPioneer ? 'welcome-pioneer' : 'welcome';
-      const body = isPioneer
+      const body: Record<string, unknown> = isPioneer
         ? { email, name }
         : { email, name, actorType: 'Coleccionista' };
-      await this.httpService
-        .post(`${emailServiceUrl}/api/email/${endpoint}`, body, { timeout: 90_000, headers })
-        .toPromise();
-    } catch {
-      this.logger.error('[verify] Error sending welcome email — non-blocking');
+      await this.postToEmailService(`/api/email/${endpoint}`, body, `sendWelcome.${endpoint}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[email] sendWelcome failed after retries: ${message}`);
     }
   }
 
   private async sendPasswordResetCodeEmail(email: string, code: string): Promise<void> {
     try {
-      const emailServiceUrl = `${this.getEmailServiceUrl()}/api/email/password-reset`;
-      await this.httpService
-        .post(
-          emailServiceUrl,
-          {
-            email,
-            name: email.split('@')[0] || 'Collector',
-            code,
-            expiresIn: '10 minutos',
-          },
-          {
-            timeout: 90_000, // Render cold-start safe (~60s wake)
-            headers: this.buildInternalServiceAuthHeader(),
-          },
-        )
-        .toPromise();
-    } catch {
-      this.logger.error('Error sending password reset code email');
+      await this.postToEmailService(
+        '/api/email/password-reset',
+        {
+          email,
+          name: email.split('@')[0] || 'Collector',
+          code,
+          expiresIn: '10 minutos',
+        },
+        'sendPasswordReset',
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[email] sendPasswordReset failed after retries: ${message}`);
     }
   }
 
@@ -514,21 +554,27 @@ export class IndividualService {
     // These happen ONLY after email verification (cascada atómica).
     const { user } = await this.supabase.createUser(normalizedEmail, dto.password, metadata, false);
 
-    // [AUTH ONLY] Generate & send verification code
+    // [AUTH ONLY] Generate & store verification code (blocking — must be in Redis before returning).
     const verificationCode = this.generateVerificationCode();
     await this.storeVerificationCode(normalizedEmail, verificationCode);
-    await this.sendVerificationCodeEmail(normalizedEmail, verificationCode);
+
+    // Fire-and-forget: email service may be on Render free tier and take up to 60s to cold-start.
+    // We must NOT block the signup response on it — the code is already persisted in Redis.
+    // If the email fails, the user can request a resend from the verification screen.
+    fireAndForget(
+      () => this.sendVerificationCodeEmail(normalizedEmail, verificationCode),
+      this.logger,
+      'signUp.sendVerificationCodeEmail',
+    );
 
     // [PIONEER CRM] Persist marketing data for beta founders. Non-blocking:
     // a CRM write failure must not break the signup flow.
     if (betaFounder) {
-      try {
-        await this.upsertPioneerLead(normalizedEmail, dto);
-      } catch (err) {
-        this.logger.warn(
-          `[signUp] PioneerLead upsert failed (non-blocking): ${(err as Error)?.message ?? err}`,
-        );
-      }
+      fireAndForget(
+        () => this.upsertPioneerLead(normalizedEmail, dto),
+        this.logger,
+        'signUp.upsertPioneerLead',
+      );
     }
 
     return {
@@ -962,9 +1008,15 @@ export class IndividualService {
       metadataUsername,
     );
 
-    // 5. Enviar email de bienvenida (Génesis o estándar)
+    // 5. Enviar email de bienvenida (Génesis o estándar) — fire-and-forget,
+    // el flujo de verificación ya está completo y la sesión se otorga aunque
+    // el email service esté dormido.
     const displayName = metadataDisplayName || normalizedEmail.split('@')[0] || 'Coleccionista';
-    await this.sendWelcomeEmailToNewUser(normalizedEmail, displayName, isBetaFounder);
+    fireAndForget(
+      () => this.sendWelcomeEmailToNewUser(normalizedEmail, displayName, isBetaFounder),
+      this.logger,
+      'verifyEmailWithCode.sendWelcomeEmail',
+    );
 
     // 6. Auto-login: obtener nueva sesión
     const signInResult = await this.supabase.signInAsAdmin(supabaseUser.id);
@@ -1055,7 +1107,13 @@ export class IndividualService {
 
     const resetCode = this.generateVerificationCode();
     await this.storePasswordResetCode(normalizedEmail, resetCode);
-    await this.sendPasswordResetCodeEmail(normalizedEmail, resetCode);
+    // Fire-and-forget: code is persisted in Redis; we don't block the response
+    // on the email service which may be cold-starting.
+    fireAndForget(
+      () => this.sendPasswordResetCodeEmail(normalizedEmail, resetCode),
+      this.logger,
+      'requestPasswordReset.sendPasswordResetCodeEmail',
+    );
 
     return genericResponse;
   }

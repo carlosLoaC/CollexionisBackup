@@ -37,23 +37,23 @@
 
 ---
 
-## 👑 TABLA 3: Beneficios Genesis Pioneers (Beneficiarios Permanentes)
+## 👑 TABLA 3: Beneficios Pionero Pioneers (Beneficiarios Permanentes)
 
 | Beneficio | Cantidad | Duración | Descripción | Fuente |
 |-----------|----------|----------|-------------|--------|
-| **Tokens Scanner Mensual** | 500 | **VITALICIO** | Tokens de escaneo automático para búsqueda sin límite de tiempo | `GENESIS_MONTHLY_SCANNER_TOKENS=500` (.env.dev) |
-| **Badge**  | 1x | Permanente | Insignia "Génesis" visible en perfil público | WelcomeGenesis.hbs |
-| **Expert Voice** | Sí | Vitalicio | Consultados primero en nuevas categorías/decisiones de evolución | WelcomeGenesis.hbs |
-| **Early Access** | Sí | Vitalicio | Acceso anticipado a todas las funciones nuevas | WelcomeGenesis.hbs |
-| **Editor Role** | Sí | Vitalicio | Rol honorífico en wiki y sistema de contribuciones de catálogo | WelcomeGenesis.hbs |
+| **Tokens Scanner Mensual** | 500 | **VITALICIO** | Tokens de escaneo automático para búsqueda sin límite de tiempo | `PIONEER_MONTHLY_SCANNER_TOKENS=500` (.env.dev) |
+| **Badge**  | 1x | Permanente | Insignia "Génesis" visible en perfil público | WelcomePioneer.hbs |
+| **Expert Voice** | Sí | Vitalicio | Consultados primero en nuevas categorías/decisiones de evolución | WelcomePioneer.hbs |
+| **Early Access** | Sí | Vitalicio | Acceso anticipado a todas las funciones nuevas | WelcomePioneer.hbs |
+| **Editor Role** | Sí | Vitalicio | Rol honorífico en wiki y sistema de contribuciones de catálogo | WelcomePioneer.hbs |
 
 **Justificación de 500 tokens/mes:**
 - Proporciona equivalencia con PRO plan (500 tokens/mes)
 - Reconoce valor de "pioneros" en la comunidad
 - Genera lealtad de largo plazo sin costo recurrente post-lanzamiento
-- Posiciona Genesis como tier superior a PRO para usuarios de origen
+- Posiciona Pionero como tier superior a PRO para usuarios de origen
 
-**Fuente:** `/services/email/src/templates/WelcomeGenesis.hbs` (líneas 55-85)
+**Fuente:** `/services/email/src/templates/WelcomePioneer.hbs` (líneas 55-85)
 
 ---
 
@@ -88,7 +88,7 @@
    - Token debit para feature usage (Advisor, Agent)
    - Potencial comisión en transacciones (P2P trading)
 
-3. **Genesis Pioneers bien diferenciados:**
+3. **Pionero Pioneers bien diferenciados:**
    - Promesa permanente de 500 tokens/mes
    - Beneficios añadidos (badge, voz, early access)
    - Crea community tier y FOMO (fear of missing out)
@@ -101,7 +101,7 @@
 | **LTV desconocido** | 🟡 ALTA | ¿Cuántos meses retiene PLUS? ¿Upsell a PRO rate? |
 | **CAC no medido** | 🟡 ALTA | No hay datos de costo de adquisición por canal |
 | **Token burn rate incompleto** | 🟡 MEDIA | Solo 2 operaciones definidas (Advisor, Agent). ¿Otros debits? |
-| **Genesis unsustainability** | 🟡 MEDIA | 500 tok/mes vitalicio sin límite de usuarios. ¿Capping? |
+| **Pionero unsustainability** | 🟡 MEDIA | 500 tok/mes vitalicio sin límite de usuarios. ¿Capping? |
 | **Free tier incentive** | 🟡 MEDIA | FREE plan con 0 tokens. ¿Qué retiene usuarios? Solo marketplace P2P |
 
 ---
@@ -140,20 +140,20 @@ const PLAN_CONFIG = {
 
 ---
 
-### 2️⃣ Genesis Pioneer Math
+### 2️⃣ Pionero Pioneer Math
 
 **Inversión anual por Pioneer:**
 - 500 tokens/mes × 12 meses = **6,000 tokens/año**
 - Si equivaler a PRO (500 toks = $19.99/mes):
   - Costo imputado = $19.99 × 12 = **$239.88/año per pioneer**
 
-**Problema:** Si atraes 1,000 Genesis pioneers:
+**Problema:** Si atraes 1,000 Pionero pioneers:
 - Costo total = $239,880/año
 - Revenue = $0 (no pagante, vitalicio)
 - **ROI: -100% sin monetización secundaria**
 
 **Solución requerida:**
-Genesis pioneers deben generar revenue por otro canal:
+Pionero pioneers deben generar revenue por otro canal:
 - Premium marketplace fees (% en transacciones)
 - White-label/Pro services
 - Data/insights access
@@ -167,7 +167,7 @@ Genesis pioneers deben generar revenue por otro canal:
 - FREE: 0 tokens
 - PLUS: 100 tokens
 - PRO: 500 tokens
-- Genesis: 500 tokens (vitalicio)
+- Pionero: 500 tokens (vitalicio)
 
 **Demanda (Monthly per user):**
 - Advisor query: -2 tokens (active Wishlist user)
@@ -180,7 +180,7 @@ Distribution:
   - 700 FREE (0 supply)
   - 200 PLUS (100 toks = 20K supply)
   - 80 PRO (500 toks = 40K supply)
-  - 20 Genesis (500 toks = 10K supply)
+  - 20 Pionero (500 toks = 10K supply)
   
 Total supply = 70K tokens/month
 
@@ -217,7 +217,7 @@ Búsqueda revela:
 | Token costs | 60% ⚠️ | Media | Solo 2 ops; falta Smart Tracker, fees |
 | Token supply | 100% ✅ | Alta | 0/100/500 bien distribuído |
 | Pricing USD | 0% 🔴 | Crítica | **Must define antes de launch** |
-| Genesis math | 50% ⚠️ | Riesgo | Vitalicio sin revenue secundaria = unsustainable |
+| Pionero math | 50% ⚠️ | Riesgo | Vitalicio sin revenue secundaria = unsustainable |
 | CAC/LTV | 0% 🔴 | Desconocido | No hay datos de cohorte/retention |
 
 ### Veredicto Final
@@ -227,7 +227,7 @@ Búsqueda revela:
 ✅ **Lo que funciona:**
 - Plan tiers lógicos y diferenciados
 - Token mechanics robustas (gating, charges, balance)
-- Genesis Pioneers genera comunidad/exclusividad
+- Pionero Pioneers genera comunidad/exclusividad
 
 🔴 **Crítico antes de lanzamiento:**
 - Fijar precios USD por plan (PLUS y PRO)
@@ -251,8 +251,8 @@ Búsqueda revela:
 | `/lib/src/api/billing.api.ts` | SOURCE: API client methods | N/A (no .ts found) |
 | `/services/domains/billing/dist/subscription/` | Plan config (monthlyTokenGrant, amountMonthlyUSD) | 20-40 |
 | `/services/domains/billing/dist/tokens/` | Token costs (DEBIT_ADVISOR_QUERY: 2, DEBIT_AGENT_ACTIVATION: 5) | 17-67 |
-| `/services/email/src/templates/WelcomeGenesis.hbs` | Genesis 500 tokens/mes vitalicio, beneficios | 55-85 |
-| `/services/domains/email/.env.dev` | `GENESIS_MONTHLY_SCANNER_TOKENS=500` | line 30 |
+| `/services/email/src/templates/WelcomePioneer.hbs` | Pionero 500 tokens/mes vitalicio, beneficios | 55-85 |
+| `/services/domains/email/.env.dev` | `PIONEER_MONTHLY_SCANNER_TOKENS=500` | line 30 |
 | `/mobile/app/(tabs)/Wishlist.tsx` | Advisor query + Agent activation UX | 87-150 |
 
 ---

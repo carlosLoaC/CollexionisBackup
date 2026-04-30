@@ -1,3 +1,4 @@
+import { ResilientHttpModule } from '@collexionis/lib/nestjs';
 /**
  * EMAIL MODULE
  * Módulo NestJS exportable para usar en cualquier servicio
@@ -29,6 +30,7 @@ const isProduction = process.env.NODE_ENV === 'production';
       ...(isProduction ? {} : { envFilePath: ['.env.dev'] }),
       expandVariables: true,
     }),
+    ResilientHttpModule.forRoot(),
   ],
   providers: [
     EmailService,

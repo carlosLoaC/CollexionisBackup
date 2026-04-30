@@ -1,6 +1,7 @@
 "use client";
 
 import { authApi, HttpError } from "@collexionis/lib";
+import { isAlreadyExistsError } from "@collexionis/lib/utils";
 import { useColdStart } from "@/contexts/ColdStartContext";
 import { useI18n } from "@/contexts/I18nProvider";
 import {
@@ -224,6 +225,14 @@ export function PioneerForm({
       setSuccess(true);
       onRegistered?.(form.email);
     } catch (err: any) {
+      // If the first attempt timed out but the server actually created the user,
+      // a retry will return "already registered". Treat this as success — the
+      // user just needs to check their email for the verification code.
+      if (isAlreadyExistsError(err)) {
+        setSuccess(true);
+        onRegistered?.(form.email);
+        return;
+      }
       setError(
         normalizeRegisterError(
           err,

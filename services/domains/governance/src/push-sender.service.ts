@@ -58,6 +58,8 @@ export class PushSenderService {
             Accept: 'application/json',
           },
           body: JSON.stringify(batch),
+          // External API (Expo) — does not hibernate; 10s is safe.
+          signal: AbortSignal.timeout(10_000),
         });
         if (!res.ok) {
           this.logger.warn(`Expo push API returned ${res.status} for batch of ${batch.length}`);

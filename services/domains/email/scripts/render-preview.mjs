@@ -28,7 +28,7 @@ const PREVIEW_DATA = {
     name: 'Juan Pérez',
     appUrl: 'https://app.collexionis.com',
   },
-  'WelcomeGenesis.hbs': {
+  'WelcomePioneer.hbs': {
     name: 'Juan Pérez',
     appUrl: 'https://app.collexionis.com',
   },

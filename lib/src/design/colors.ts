@@ -136,47 +136,12 @@ export const DarkPalette: ThemePalette = {
 }
 
 /* ------------------------------------------------------------------ */
-/* INDUSTRY LIGHT — Neutral Standard                                   */
-/* Radix / shadcn compatible                                           */
-/* ------------------------------------------------------------------ */
-export const LightPalette: ThemePalette = {
-  name: 'light',
-  tokens: {
-    background: '0 0% 100%',
-    foreground: '240 10% 4%',
-
-    card: '0 0% 100%',
-    cardForeground: '240 10% 4%',
-
-    border: '240 6% 90%',
-    input: '240 6% 90%',
-    ring: '240 5% 64%',
-
-    primary: '240 6% 10%',
-    primaryForeground: '0 0% 98%',
-
-    secondary: '215 32% 30%',
-    secondaryForeground: '0 0% 98%',
-
-    accent: '190 45% 38%',
-    accentForeground: '0 0% 98%',
-
-    muted: '240 5% 96%',
-    mutedForeground: '240 4% 46%',
-
-    destructive: '0 62% 48%',
-    destructiveForeground: '0 0% 98%',
-  },
-}
-
-/* ------------------------------------------------------------------ */
 /* EXPORT MAP                                                          */
 /* ------------------------------------------------------------------ */
 export const Themes = {
   petrolio: PetrolioPalette,
   amatista: AmatistaPalette,
   dark: DarkPalette,
-  light: LightPalette,
 } as const
 
 export type ThemeName = keyof typeof Themes

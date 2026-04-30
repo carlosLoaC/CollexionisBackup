@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { FriendshipStatus } from '@prisma/client';
+import { FriendshipStatus } from '@collexionis/lib/prisma-client';
 import { FriendsService } from '../src/friends/friends.service';
 
 describe('FriendsService', () => {

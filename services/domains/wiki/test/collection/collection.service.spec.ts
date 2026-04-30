@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { ContainerType, NumberingType } from '@prisma/client';
+import { ContainerType, NumberingType } from '@collexionis/lib/prisma-client';
 
 jest.mock('../../src/algorithms/system-settings.util', () => ({
   getSimilarityThresholds: jest.fn().mockResolvedValue({ block: 0.9, review: 0.7 }),

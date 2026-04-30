@@ -35,6 +35,7 @@
     "guard:reliability": "node scripts/reliability-guard.mjs",
     "guard:security": "node scripts/security-guard.mjs",
     "guard:render": "node scripts/render-guard.mjs",
+    "guard:brand-png": "node scripts/verify-brand-png-signatures.mjs",
     "storage:bootstrap:local": "node scripts/storage-bootstrap-local.mjs",
     "governance:seed:settings": "node scripts/governance-seed-system-settings.mjs",
     "governance:bootstrap:agenda-del-mar": "node scripts/bootstrap-test-publisher-agenda-del-mar.mjs",

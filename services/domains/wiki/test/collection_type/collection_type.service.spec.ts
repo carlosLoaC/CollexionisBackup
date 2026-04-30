@@ -1,4 +1,4 @@
-import { MetadataType, SuggestionStatus } from '@prisma/client';
+import { MetadataType, SuggestionStatus } from '@collexionis/lib/prisma-client';
 
 jest.mock('../../src/algorithms/system-settings.util', () => ({
   getSimilarityThresholds: jest.fn(),

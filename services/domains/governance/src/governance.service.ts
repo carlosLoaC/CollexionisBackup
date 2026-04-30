@@ -2047,6 +2047,8 @@ export class GovernanceSuggestionService {
           headers: {
             'x-system-key': SYSTEM_API_KEY,
           },
+          // Render cold-start safe (~60s wake) for inter-service call.
+          signal: AbortSignal.timeout(90_000),
         },
       );
 
@@ -2142,7 +2144,9 @@ export class GovernanceSuggestionService {
     const recipients = Array.from(new Set((input.recipientIds || []).filter(Boolean)));
     if (!recipients.length) return;
 
-    await dispatchSystemNotification(
+    // Fire-and-forget: notifications are non-blocking informational side-effects.
+    // Render free-tier cold starts (~60s) must not block governance write flows.
+    void dispatchSystemNotification(
       {
         recipientIds: recipients,
         type: input.type,
@@ -2158,6 +2162,8 @@ export class GovernanceSuggestionService {
           warn: (message: string) => this.logger.warn(`[governance:notifications] ${message}`),
         },
       },
+    ).catch((err) =>
+      this.logger.warn(`[governance:notifications] dispatch failed: ${err instanceof Error ? err.message : String(err)}`),
     );
   }
 
@@ -3166,6 +3172,8 @@ export class GovernanceSuggestionService {
             method: 'PATCH',
             headers,
             body: JSON.stringify(payload),
+            // Render cold-start safe (~60s wake) for inter-service call.
+            signal: AbortSignal.timeout(90_000),
           });
 
           if (response.ok) return;

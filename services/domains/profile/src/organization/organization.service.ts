@@ -9,7 +9,7 @@ import {
     UpdateOrganizationSettingsDto,
 } from '@collexionis/lib/dtos';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { OrganizationStatus, OrganizationType } from '@prisma/client';
+import { OrganizationStatus, OrganizationType } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 
 @Injectable()

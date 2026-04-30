@@ -1,27 +1,73 @@
-import { BrandMark } from '@/components/shell/BrandMark';
-import { cn } from '@/utils/utils';
+'use client';
 
-type Size = 'sm' | 'md';
+import { CollexionisMark } from '@/components/ui/CollexionisMark';
 
-const SIZE_MAP: Record<Size, { badge: string; brandSize: 'sm' | 'md' }> = {
-  sm: { badge: 'h-12 px-3', brandSize: 'sm' },
-  md: { badge: 'h-16 px-4', brandSize: 'md' },
+type Size = 'sm' | 'md' | 'lg';
+
+const SIZE_PX: Record<Size, number> = {
+  sm: 96,
+  md: 160,
+  lg: 224,
 };
 
+/**
+ * BrandedLoader — solo el logo Collexionis con un destello que recorre
+ * la silueta en sentido de las manecillas del reloj de forma continua.
+ *
+ * - Sin badge ni recuadro: el logo es protagonista absoluto.
+ * - El destello se enmascara con la silueta del logo (mask-image) para
+ *   que parezca que el reflejo barre la pieza metálica.
+ */
 export function BrandedLoader({ size = 'md' }: { size?: Size }) {
-  const sizing = SIZE_MAP[size];
+  const px = SIZE_PX[size];
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div
-        className={cn(
-          'flex items-center justify-center rounded-full',
-          'bg-card/60',
-          sizing.badge,
-        )}
-      >
-        <BrandMark size={sizing.brandSize} clickable={false} />
-      </div>
+    <div
+      className="relative inline-flex items-center justify-center"
+      style={{ width: px, height: px }}
+      role="status"
+      aria-label="Cargando"
+    >
+      <CollexionisMark size={px} shadow="on" />
+      <span
+        aria-hidden
+        className="cx-loader-shine pointer-events-none absolute inset-0"
+        style={{
+          WebkitMaskImage: 'url(/brand/logo-cx.png)',
+          maskImage: 'url(/brand/logo-cx.png)',
+          WebkitMaskSize: 'contain',
+          maskSize: 'contain',
+          WebkitMaskRepeat: 'no-repeat',
+          maskRepeat: 'no-repeat',
+          WebkitMaskPosition: 'center',
+          maskPosition: 'center',
+        }}
+      />
+      <style>{`
+        @keyframes cx-loader-rotate {
+          from { transform: rotate(0deg); }
+          to   { transform: rotate(360deg); }
+        }
+        .cx-loader-shine {
+          background: conic-gradient(
+            from 0deg,
+            rgba(255, 255, 255, 0) 0deg,
+            rgba(255, 255, 255, 0.95) 35deg,
+            rgba(255, 255, 255, 0.35) 70deg,
+            rgba(255, 255, 255, 0) 110deg,
+            rgba(255, 255, 255, 0) 360deg
+          );
+          mix-blend-mode: screen;
+          animation: cx-loader-rotate 1.8s linear infinite;
+          will-change: transform;
+          transform-origin: center;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .cx-loader-shine {
+            animation-duration: 4s;
+          }
+        }
+      `}</style>
     </div>
   );
 }

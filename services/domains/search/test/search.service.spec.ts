@@ -1,4 +1,4 @@
-import { OrganizationType } from '@prisma/client';
+import { OrganizationType } from '@collexionis/lib/prisma-client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../src/prisma.service';
 import { SearchService } from '../src/search.service';

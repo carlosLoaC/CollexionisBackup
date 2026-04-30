@@ -143,7 +143,6 @@ export default function PreferencesScreen() {
       { key: 'petrolio' as const, label: t('settings.themeOption.petrolio') },
       { key: 'amatista' as const, label: t('settings.themeOption.amatista') },
       { key: 'dark' as const, label: t('settings.themeOption.dark') },
-      { key: 'light' as const, label: t('settings.themeOption.light') },
     ],
     [t]
   );

@@ -19,7 +19,7 @@ import {
 import { ActorMembershipRole, ActorMembershipStatus, OrganizationType } from '../enums/actor.enums';
 // Allow Prisma $Enums types for enum fields
 // @ts-ignore
-import type { $Enums as PrismaEnums } from '@prisma/client';
+import type { $Enums as PrismaEnums } from '@collexionis/lib/prisma-client';
 
 export class CreateOrganizationAuthDto {
   @ApiProperty({ description: 'Legal name of the organization' })

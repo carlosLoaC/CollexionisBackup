@@ -109,6 +109,36 @@ function isAuthSessionReadPath(method: string, pathSegments: string[]): boolean 
   return p.endsWith('/context') || p.endsWith('/me');
 }
 
+const SIGNUP_COMPAT_STRIP_FIELDS = new Set([
+  'acceptedTerms',
+  'betaFounder',
+  'leadSource',
+  'leadLocale',
+  'whatsappPhone',
+  'whatsappConsent',
+]);
+
+function isAuthSignupPath(method: string, pathSegments: string[]): boolean {
+  if (method !== 'POST') return false;
+  const p = `/${pathSegments.join('/')}`.toLowerCase();
+  return p.endsWith('/signup');
+}
+
+function extractUnknownValidationProperties(payload: any): string[] {
+  const messages = Array.isArray(payload?.message)
+    ? payload.message
+    : typeof payload?.message === 'string'
+      ? [payload.message]
+      : [];
+  const properties: string[] = [];
+  for (const msg of messages) {
+    if (typeof msg !== 'string') continue;
+    const match = msg.match(/property\s+([a-zA-Z0-9_]+)\s+should\s+not\s+exist/i);
+    if (match?.[1]) properties.push(match[1]);
+  }
+  return properties;
+}
+
 type ProxyOptions = {
   getBaseUrl: () => string;
   unavailableError: string;
@@ -117,11 +147,16 @@ type ProxyOptions = {
   apiPathPrefix?: string;
   // If true, sets/clears HttpOnly cookie based on auth endpoints and redacts tokens.
   authCookieMode?: boolean;
+  // Optional per-proxy timeout override (ms).
+  upstreamTimeoutMs?: number;
 };
 
-function getUpstreamTimeoutMs(): number {
-  const raw = Number(process.env.BFF_UPSTREAM_TIMEOUT_MS || 30000);
-  return Number.isFinite(raw) && raw > 0 ? raw : 30000;
+function getUpstreamTimeoutMs(override?: number): number {
+  // Default 58s: Vercel free maxDuration is 60s; we keep a 2s buffer to flush
+  // the timeout response before the platform kills the function.
+  // This must be ≥ Render free-tier cold-start (~60s) where possible.
+  const raw = Number((override ?? process.env.BFF_UPSTREAM_TIMEOUT_MS) || 58_000);
+  return Number.isFinite(raw) && raw > 0 ? raw : 58_000;
 }
 
 function getSystemKeyForProxy(apiPathPrefix?: string): string | undefined {
@@ -274,27 +309,71 @@ export function createProxyHandler(options: ProxyOptions) {
       redirect: 'manual',
     };
 
-    let upstreamResponse: Response;
-    try {
+    const fetchUpstream = async (requestInit: RequestInit): Promise<Response> => {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timeoutMs = getUpstreamTimeoutMs();
+      const timeoutMs = getUpstreamTimeoutMs(options.upstreamTimeoutMs);
       const timeoutId = controller
         ? setTimeout(() => {
             controller.abort();
           }, timeoutMs)
         : null;
 
-      upstreamResponse = await fetch(upstreamUrl, {
-        ...init,
+      return fetch(upstreamUrl, {
+        ...requestInit,
         signal: controller?.signal,
       }).finally(() => {
         if (timeoutId) clearTimeout(timeoutId);
       });
+    };
+
+    let upstreamResponse: Response;
+    try {
+      upstreamResponse = await fetchUpstream(init);
     } catch (err) {
       if (err instanceof Error && (err.name === 'AbortError' || /aborted/i.test(err.message))) {
         return NextResponse.json({ error: `${options.unavailableError} (timeout)` }, { status: 504 });
       }
       return NextResponse.json({ error: options.unavailableError }, { status: 502 });
+    }
+
+    const canRetrySignupCompatibility =
+      options.authCookieMode
+      && isAuthSignupPath(req.method, path)
+      && req.headers.get('content-type')?.includes('application/json')
+      && bodyBuffer;
+
+    if (canRetrySignupCompatibility && upstreamResponse.status === 400 && bodyBuffer) {
+      try {
+        const retryPayload = JSON.parse(Buffer.from(bodyBuffer).toString('utf8')) as Record<string, unknown>;
+        const strippedFields = new Set<string>();
+
+        for (let attempt = 0; attempt < 3 && upstreamResponse.status === 400; attempt += 1) {
+          const responsePayload = await upstreamResponse.clone().json().catch(() => null);
+          const unknownProperties = extractUnknownValidationProperties(responsePayload);
+          const propertiesToStrip = unknownProperties.filter((prop) => SIGNUP_COMPAT_STRIP_FIELDS.has(prop));
+
+          if (propertiesToStrip.length === 0) break;
+
+          for (const field of propertiesToStrip) {
+            delete retryPayload[field];
+            strippedFields.add(field);
+          }
+
+          upstreamResponse = await fetchUpstream({
+            ...init,
+            body: Buffer.from(JSON.stringify(retryPayload)),
+          });
+        }
+
+        if (shouldLog && strippedFields.size > 0) {
+          console.warn('[bff][auth] signup compatibility retry applied', {
+            strippedFields: Array.from(strippedFields),
+            finalStatus: upstreamResponse.status,
+          });
+        }
+      } catch {
+        // Keep original upstream response when payload rewrite fails.
+      }
     }
 
     if (upstreamResponse.type === 'error') {

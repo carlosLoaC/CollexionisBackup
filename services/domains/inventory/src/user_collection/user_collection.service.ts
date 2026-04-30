@@ -379,7 +379,7 @@ export class UserCollectionService {
             price: updated.CurrentEstimatedValue ? Number(updated.CurrentEstimatedValue) : updated.PricePaid ? Number(updated.PricePaid) : undefined,
             currency: updated.Currency || 'USD',
           }),
-          timeoutMs: 5000,
+          timeoutMs: 90_000, // Render cold-start safe (~60s wake + buffer)
           serviceName: 'trading-api',
         },
       );

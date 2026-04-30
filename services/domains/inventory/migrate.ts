@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@collexionis/lib/prisma-client';
 
 const OLD_USER_ID = '2bfeb409-d6ec-45fd-bbde-52e260352f0b';
 const NEW_USER_ID = '18354ddd-6073-4f41-a633-619e6dd007fc';

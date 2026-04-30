@@ -4,7 +4,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@collexionis/lib/prisma-client';
 import { of, throwError } from 'rxjs';
 import { IndividualService } from '../../src/individual/individual.service';
 

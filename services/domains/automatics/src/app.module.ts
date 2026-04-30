@@ -1,6 +1,6 @@
 import { Logger, MiddlewareConsumer, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { IdempotencyMiddleware } from '@collexionis/lib/nestjs';
+import { IdempotencyMiddleware, ResilientHttpModule } from '@collexionis/lib/nestjs';
 import { AdministrationController } from './administration/administration.controller';
 import { AdministrationService } from './administration/administration.service';
 import { JobsController } from './api/jobs.controller';
@@ -32,6 +32,7 @@ const DEFAULT_STARTUP_DELAY_MS = 60_000;
       ...(isProduction ? {} : { envFilePath: ['.env.dev'] }),
       expandVariables: true,
     }),
+    ResilientHttpModule.forRoot(),
   ],
   controllers: [
     HealthController,

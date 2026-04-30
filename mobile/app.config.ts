@@ -72,9 +72,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 	userInterfaceStyle: 'automatic',
 	newArchEnabled: true,
 	splash: {
-		image: '../Cx-removebg.png',
-		resizeMode: 'contain',
-		backgroundColor: BRAND_BACKGROUND,
+		backgroundColor: '#000000',
 	},
 	updates: {
 		...(EAS_PROJECT_ID ? { url: `https://u.expo.dev/${EAS_PROJECT_ID}` } : {}),
@@ -97,9 +95,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 			backgroundColor: BRAND_BACKGROUND,
 		},
 		splash: {
-			image: '../Cx-removebg.png',
-			resizeMode: 'contain',
-			backgroundColor: BRAND_BACKGROUND,
+			backgroundColor: '#000000',
 		},
 		edgeToEdgeEnabled: true,
 		package: isProduction ? 'com.collexionis.app' : 'com.collexionis.app.dev',
@@ -146,9 +142,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 		[
 			'expo-splash-screen',
 			{
-				image: '../Cx-removebg.png',
-				resizeMode: 'contain',
-				backgroundColor: BRAND_BACKGROUND,
+				backgroundColor: '#000000',
 			},
 		],
 	],

@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { dispatchSystemNotification } from '@collexionis/lib/nestjs';
 import { NotificationType } from '@collexionis/lib/enums';
-import { ActorMembershipRole, ActorMembershipStatus, Rol, SuggestionStatus } from '@prisma/client';
+import { fireAndForget } from '@collexionis/lib/utils';
+import { ActorMembershipRole, ActorMembershipStatus, Rol, SuggestionStatus } from '@collexionis/lib/prisma-client';
 import { writeWikiAudit } from '../audit/wiki-audit.util';
 import { PrismaService } from '../prisma.service';
 import { evaluateSuggestionSimilarity, SimilarityMatch } from './suggestion-similarity.util';
@@ -51,6 +52,8 @@ type SuggestionListItem = {
 
 @Injectable()
 export class WikiSuggestionsAdminService {
+  private readonly logger = new Logger(WikiSuggestionsAdminService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   private readonly deniedAccessThreshold = Math.max(
@@ -79,7 +82,7 @@ export class WikiSuggestionsAdminService {
     .map((value) => value.trim())
     .filter(Boolean);
   private readonly alertDispatchTimeoutMs = Math.max(
-    Number.parseInt(String(process.env.WIKI_ADMIN_ALERT_TIMEOUT_MS || '2500'), 10) || 2500,
+    Number.parseInt(String(process.env.WIKI_ADMIN_ALERT_TIMEOUT_MS || '90000'), 10) || 90_000,
     300,
   );
   private readonly alertDispatchMaxRetries = Math.max(
@@ -87,7 +90,7 @@ export class WikiSuggestionsAdminService {
     0,
   );
   private readonly alertDispatchRetryBaseMs = Math.max(
-    Number.parseInt(String(process.env.WIKI_ADMIN_ALERT_RETRY_BASE_MS || '120'), 10) || 120,
+    Number.parseInt(String(process.env.WIKI_ADMIN_ALERT_RETRY_BASE_MS || '1000'), 10) || 1000,
     20,
   );
   private readonly alertCooldownMs = Math.max(
@@ -188,14 +191,19 @@ export class WikiSuggestionsAdminService {
         },
       });
 
-      await this.dispatchSecurityAlert({
-        actorId: input.actorId,
-        sourceIp: input.sourceIp,
-        endpoint: input.endpoint,
-        latestReason: input.reason,
-        deniedCount: next.count,
-        correlationId: input.correlationId,
-      });
+      fireAndForget(
+        () =>
+          this.dispatchSecurityAlert({
+            actorId: input.actorId,
+            sourceIp: input.sourceIp,
+            endpoint: input.endpoint,
+            latestReason: input.reason,
+            deniedCount: next.count,
+            correlationId: input.correlationId,
+          }),
+        this.logger,
+        'wiki.admin.dispatchSecurityAlert',
+      );
 
       // Reset count after alert to require new burst reaching threshold again
       next.count = 0;

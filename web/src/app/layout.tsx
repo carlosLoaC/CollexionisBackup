@@ -167,7 +167,7 @@ export default function RootLayout({
 					defaultTheme="petrolio"
 					enableSystem={false}
 					disableTransitionOnChange
-					themes={['petrolio', 'amatista', 'dark', 'light']}
+					themes={['petrolio', 'amatista', 'dark']}
 					storageKey="collexionis-theme"
 				>
 					<I18nProvider>

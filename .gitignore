@@ -22,6 +22,7 @@ ios/build/
 npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*
+wget-log*
 
 # Lockfiles (pnpm is the workspace package manager)
 **/package-lock.json
@@ -35,6 +36,7 @@ yarn-debug.log*
 # Coverage / tests
 coverage/
 .jest/
+*.tsbuildinfo
 
 # IDE
 .vscode/

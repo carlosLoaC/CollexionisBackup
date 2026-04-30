@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { SuggestionStatus } from '@prisma/client';
+import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 
 const logger = new Logger('SuggestionSimilarity');
 export type SimilarityMatch = {

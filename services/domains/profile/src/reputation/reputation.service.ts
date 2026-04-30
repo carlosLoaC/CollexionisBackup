@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma, Reputation } from '@prisma/client';
+import type { Prisma, Reputation } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 
 export interface UpdateReputationDto {

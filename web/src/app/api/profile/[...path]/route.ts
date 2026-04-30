@@ -3,7 +3,7 @@ import { createProxyHandler } from '@/utils/createProxy';
 
 export const runtime = 'nodejs';
 // Cold-start tolerant: Render free-tier upstreams can take 30–90s on first hit.
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const proxy = createProxyHandler({
   getBaseUrl: getProfileServiceUrl,

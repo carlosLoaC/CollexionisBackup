@@ -1,31 +1,26 @@
-import { LinearGradient } from '@/components/ui/AppLinearGradient';
-import MaskedView from '@react-native-masked-view/masked-view';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  Image,
   Linking,
   ScrollView,
-  StyleProp,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
-  type TextStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import LoginForm from '../components/forms/Login.form';
 import RecoverForm from '../components/forms/Recover.form';
 import RegisterForm, { type RegisterData } from '../components/forms/Register.form';
 import VerifyForm from '../components/forms/Verify.form';
+import BrandLockup from '../components/ui/BrandLockup';
+import { computeBrandAnchor } from '../common/brand-anchor';
 import { withAlpha } from '../constants/globals';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../contexts/I18nContext';
 import { useBiometrics } from '../hooks/use-biometrics';
 import { useThemePalette } from '../hooks/use-theme-palette';
-
-type ThemePalette = ReturnType<typeof useThemePalette>;
 
 const VERIFY_RESEND_COOLDOWN_MS = 60_000;
 const TERMS_URL = 'https://www.collexionis.com/privacy#acuerdo-de-uso-y-convivencia';
@@ -50,12 +45,22 @@ export default function MainScreen() {
   const { width, height } = useWindowDimensions();
 
   // Si llega un usuario aquí, debería haberse redireccionado en RootIndex
-  // Este useEffect es solo para debug
+  // Este useEffect maneja la salida con animación tras login exitoso.
+  const exitFade = useRef(new Animated.Value(1)).current;
+  const exitTranslateY = useRef(new Animated.Value(0)).current;
+  const hasTriggeredExitRef = useRef(false);
+
   useEffect(() => {
-    if (user && actorId) {
+    if (!user || !actorId || hasTriggeredExitRef.current) return;
+    hasTriggeredExitRef.current = true;
+
+    Animated.parallel([
+      Animated.timing(exitFade, { toValue: 0, duration: 380, useNativeDriver: true }),
+      Animated.timing(exitTranslateY, { toValue: -28, duration: 380, useNativeDriver: true }),
+    ]).start(() => {
       router.replace('/(tabs)/Home' as any);
-    }
-  }, [actorId, user, router]);
+    });
+  }, [actorId, user, exitFade, exitTranslateY, router]);
 
   /* ─────────────── STATE ─────────────── */
   const [email, setEmail] = useState('');
@@ -86,7 +91,6 @@ export default function MainScreen() {
 
   const [verifEmail, setVerifEmail] = useState('');
   const [verifCode, setVerifCode] = useState('');
-  const [verifStep, setVerifStep] = useState<'request' | 'code'>('request');
   const [verifResendLoading, setVerifResendLoading] = useState(false);
   const [verifResendSuccess, setVerifResendSuccess] = useState(false);
   const [verifSubmitLoading, setVerifSubmitLoading] = useState(false);
@@ -98,6 +102,11 @@ export default function MainScreen() {
   const palette = useThemePalette();
   const biometrics = useBiometrics();
   const [biometricLoading, setBiometricLoading] = useState(false);
+
+  const anchor = useMemo(
+    () => computeBrandAnchor({ width, height, topInset: insets.top, bottomInset: insets.bottom }),
+    [width, height, insets.top, insets.bottom],
+  );
 
   useEffect(() => {
     if (verifLastSentAt === null) return;
@@ -240,7 +249,6 @@ export default function MainScreen() {
     if (result.success) {
       setTimeout(() => {
         setMode('verify');
-        setVerifStep('code');
         setVerifEmail(reg.email);
         setVerifLastSentAt(Date.now());
         setVerifCode('');
@@ -268,7 +276,6 @@ export default function MainScreen() {
     setVerifResendLoading(false);
 
     if (result.success) {
-      setVerifStep('code');
       setVerifCode('');
       setVerifResendSuccess(true);
       setVerifLastSentAt(Date.now());
@@ -345,12 +352,13 @@ export default function MainScreen() {
   };
 
   const handleVerifyPrimaryAction = async () => {
-    if (verifStep === 'request') {
-      await handleVerifyRequestCode();
+    // Smart dispatcher: if the user already filled the 6-digit code, verify it.
+    // Otherwise, send/resend a code to the email currently in the input.
+    if (verifCode.trim().length === 6) {
+      await handleVerifyCode();
       return;
     }
-
-    await handleVerifyCode();
+    await handleVerifyRequestCode();
   };
 
   const handleRecoverRequest = async () => {
@@ -477,12 +485,8 @@ export default function MainScreen() {
     const safeViewportHeight = Math.max(height - insets.top - insets.bottom, 0);
     const isCompactHeight = safeViewportHeight < 770;
     const verticalScale = clamp(safeViewportHeight / 820, 0.8, 1.18);
-    const horizontalScale = clamp(width / 390, 0.84, 1.38);
-    const orientationCompression = width > height ? 0.86 : 1;
     const shortestSide = Math.min(width, height);
     const baseScale = clamp((shortestSide / 390) * verticalScale * modeCompression, 0.72, 1.24);
-    const headerScale = clamp(horizontalScale * verticalScale * modeCompression * orientationCompression, 0.66, 1.2);
-    const readingWidthScale = clamp(width / 420, 0.82, 1.1);
 
     const horizontalPadding = clamp(Math.round(width * 0.07), 16, 48);
     const contentTopInset = clamp(Math.round(insets.top * 0.78 + safeViewportHeight * 0.065), 30, 96);
@@ -491,9 +495,6 @@ export default function MainScreen() {
     const bottomDockInset = Math.max(insets.bottom, 10);
     const bottomDockPadding = clamp(Math.round(12 * baseScale), 10, 18);
     const bottomDockReserve = bottomDockHeight + bottomPadding;
-    const brandNameFont = clamp(Math.round(28 * headerScale), 21, 42);
-    const brandBadgeSize = clamp(Math.round(brandNameFont * 1.16), 38, 60);
-    const brandGap = clamp(Math.round(brandBadgeSize * 0.22), 4, 12);
 
     return {
       isCompactHeight,
@@ -504,27 +505,9 @@ export default function MainScreen() {
       contentMinHeight: safeViewportHeight,
       contentMaxWidth: clamp(Math.round(width * 0.92), 320, 920),
       formMaxWidth: clamp(Math.round(width * 0.9), 300, 560),
-      heroMaxWidth: clamp(Math.round(width * 0.9), 300, 560),
-      heroDescMaxWidth: clamp(Math.round(width * 0.92), 300, 620),
-      heroBadgeSize: clamp(Math.round(9.2 * headerScale), 8, 11),
-      heroBadgeSpacing: clamp(2.6 * headerScale, 1.2, 4.2),
-      heroTitleGap: clamp(Math.round(2.6 * baseScale), 1, 4),
-      brandMaxWidth: clamp(Math.round(width * 0.9), 280, 700),
-
-      brandGap,
-      brandBadgeSize,
-      brandNameFont: clamp(Math.round(brandNameFont * 0.92), 20, 38),
-      brandNameSpacing: clamp(4.4 * headerScale, 2.2, 8.2),
-
-      heroTitleSize: clamp(Math.round(30 * headerScale * readingWidthScale), 20, 41),
-      heroTitleLineHeight: clamp(Math.round(35 * headerScale * readingWidthScale), 24, 48),
-      heroDescSize: clamp(Math.round(11.8 * headerScale * readingWidthScale), 10, 14),
-      heroDescLineHeight: clamp(Math.round(17 * headerScale * readingWidthScale), 14, 22),
-      heroDescGap: clamp(Math.round(4.5 * headerScale), 2, 8),
-
       sectionGap: clamp(Math.round(17 * baseScale), 10, 28),
       footerGapTop: clamp(Math.round(20 * baseScale), 14, 26),
-      footerTextSize: clamp(Math.round(10.5 * baseScale), 10, 14),
+      footerTextSize: clamp(Math.round(10.5 * baseScale), 11, 13),
       bottomDockInset,
       bottomDockPadding,
       bottomDockReserve,
@@ -559,151 +542,23 @@ export default function MainScreen() {
               maxWidth: ui.contentMaxWidth,
               flexGrow: 1,
               alignItems: 'center',
-              opacity: fadeIn,
-              transform: [{ translateY }],
+              opacity: exitFade,
             }}
           >
-            {/* BRAND */}
-            <View style={[styles.brandRow, { gap: ui.brandGap, marginBottom: ui.sectionGap, maxWidth: ui.brandMaxWidth }]}>
-              <View
-                style={[
-                  styles.brandLogoHolder,
-                  {
-                    width: ui.brandBadgeSize,
-                    height: ui.brandBadgeSize,
-                    shadowColor: withAlpha(palette.accent, 0.28),
-                  },
-                ]}
-              >
-                <Image
-                  source={require('../assets/images/logo-cx.transparent.png')}
-                  resizeMode="contain"
-                  style={{
-                    width: ui.brandBadgeSize,
-                    height: ui.brandBadgeSize,
-                  }}
-                />
-
-                <MaskedView
-                  style={StyleSheet.absoluteFillObject}
-                  maskElement={
-                    <Image
-                      source={require('../assets/images/logo-cx.transparent.png')}
-                      resizeMode="contain"
-                      style={{
-                        width: ui.brandBadgeSize,
-                        height: ui.brandBadgeSize,
-                      }}
-                    />
-                  }
-                >
-                  <LinearGradient
-                    colors={[
-                      withAlpha(palette.ivoryWhite, 0.26),
-                      withAlpha(palette.accent, 0.18),
-                      withAlpha(palette.background, 0.2),
-                    ]}
-                    start={{ x: 0.92, y: 0.04 }}
-                    end={{ x: 0.08, y: 0.96 }}
-                    style={StyleSheet.absoluteFillObject}
-                  />
-                </MaskedView>
-              </View>
-              <View style={styles.brandNameWrap}>
-                <GradientText
-                  text="Collexionis"
-                  style={[
-                    styles.brandName,
-                    {
-                      fontSize: ui.brandNameFont,
-                      letterSpacing: ui.brandNameSpacing,
-                    },
-                  ]}
-                  palette={palette}
-                  numberOfLines={1}
-                  minimumFontScale={0.82}
-                  colors={[
-                    withAlpha(palette.ivoryWhite, 0.98),
-                    withAlpha(palette.ivoryWhite, 0.94),
-                    withAlpha(palette.accent, 0.24),
-                    withAlpha(palette.ivoryWhite, 0.98),
-                  ]}
-                />
-              </View>
+            {/* BRAND — always visible, no fade-in (transition from splash is seamless) */}
+            <View style={{ marginBottom: ui.sectionGap, alignItems: 'center', width: '100%' }}>
+              <BrandLockup markSize={anchor.markSize} variant="home" />
             </View>
 
-            {/* HERO */}
-            <View
-              style={[
-                styles.heroSection,
-                {
-                  marginBottom: ui.sectionGap,
-                  maxWidth: ui.heroMaxWidth,
-                  gap: ui.heroTitleGap,
-                },
-              ]}
+            {/* FORM — fades in after brand settles */}
+            <Animated.View
+              style={{
+                width: '100%',
+                flexGrow: 1,
+                opacity: Animated.multiply(fadeIn, exitFade),
+                transform: [{ translateY: Animated.add(translateY, exitTranslateY) }],
+              }}
             >
-              <View
-                pointerEvents="none"
-                style={[
-                  styles.heroAura,
-                  {
-                    width: Math.min(ui.heroMaxWidth * 0.52, 250),
-                    height: Math.min(ui.heroMaxWidth * 0.52, 250),
-                    backgroundColor: withAlpha(palette.accent, 0.045),
-                  },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.heroEyebrow,
-                  {
-                    color: withAlpha(palette.accent, 0.9),
-                    fontSize: ui.heroBadgeSize,
-                    letterSpacing: ui.heroBadgeSpacing,
-                  },
-                ]}
-              >
-                {t('main.heroPrefix')}
-              </Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.78}
-                style={[styles.heroTitle, { color: ivory, fontSize: ui.heroTitleSize, lineHeight: ui.heroTitleLineHeight }]}
-              >
-                {t('main.heroLine1')}
-              </Text>
-              <GradientText
-                text={t('main.heroLine2')}
-                style={[styles.heroTitle, { fontSize: ui.heroTitleSize, lineHeight: ui.heroTitleLineHeight }]}
-                palette={palette}
-                numberOfLines={1}
-                minimumFontScale={0.78}
-              />
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.78}
-                style={[styles.heroTitle, { color: withAlpha(palette.ivoryWhite, 0.96), fontSize: ui.heroTitleSize, lineHeight: ui.heroTitleLineHeight }]}
-              >
-                {t('main.heroLine3')}
-              </Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.78}
-                style={[styles.heroTitle, { color: withAlpha(palette.ivoryWhite, 0.96), fontSize: ui.heroTitleSize, lineHeight: ui.heroTitleLineHeight }]}
-              >
-                {t('main.heroLine4')}
-              </Text>
-              {!ui.isCompactHeight && (
-                <Text style={[styles.heroDesc, { color: `${ivory}D9`, fontSize: ui.heroDescSize, lineHeight: ui.heroDescLineHeight, marginTop: ui.heroDescGap, maxWidth: ui.heroDescMaxWidth }]}>
-                  {t('main.heroDesc1')}
-                </Text>
-              )}
-            </View>
-
             <View style={styles.formViewport}>
               {/* FORM */}
               <View style={[styles.formSection, { maxWidth: ui.formMaxWidth }]}>
@@ -732,7 +587,6 @@ export default function MainScreen() {
                         setConfirmPassword('');
                       }
                       if (m === 'verify') {
-                        setVerifStep('request');
                         setVerifEmail(email.trim());
                         setVerifLastSentAt(null);
                         setVerifCode('');
@@ -784,7 +638,6 @@ export default function MainScreen() {
                 )}
                 {mode === 'verify' && (
                   <VerifyForm
-                    verifStep={verifStep}
                     verifEmail={verifEmail}
                     setVerifEmail={setVerifEmail}
                     verifCode={verifCode}
@@ -795,11 +648,11 @@ export default function MainScreen() {
                     verifSubmitSuccess={verifSubmitSuccess}
                     verifSubmitError={verifSubmitError}
                     verifResendSecondsLeft={verifResendSecondsLeft}
+                    hasSentCode={verifLastSentAt !== null}
                     onPrimaryAction={handleVerifyPrimaryAction}
                     onResendCode={handleResendCode}
                     onSwitchMode={() => {
                       setMode('login');
-                      setVerifStep('request');
                       setVerifLastSentAt(null);
                       setVerifCode('');
                       setVerifResendSuccess(false);
@@ -810,6 +663,7 @@ export default function MainScreen() {
                 )}
               </View>
             </View>
+            </Animated.View>
           </Animated.View>
         </ScrollView>
 
@@ -843,67 +697,11 @@ export default function MainScreen() {
               <Text style={[styles.footerText, { color: `${ivory}99`, fontSize: ui.footerTextSize }]}>
                 {t('main.footer')}
               </Text>
-              {!ui.isCompactHeight && (
-                <Text style={[styles.footerText, { color: `${ivory}99`, fontSize: ui.footerTextSize }]}>collexionis@gmail.com</Text>
-              )}
             </View>
           </View>
         </View>
       </SafeAreaView>
     </View>
-  );
-}
-
-/* ─────────────── GRADIENT TEXT ─────────────── */
-function GradientText({
-  text,
-  style,
-  palette,
-  numberOfLines,
-  minimumFontScale,
-  colors,
-}: {
-  text: string;
-  style: StyleProp<TextStyle>;
-  palette: ThemePalette;
-  numberOfLines?: number;
-  minimumFontScale?: number;
-  colors?: readonly [string, string, ...string[]];
-}) {
-  return (
-    <MaskedView
-      maskElement={
-        <Text
-          style={[style, { color: 'black' }]}
-          numberOfLines={numberOfLines}
-          adjustsFontSizeToFit={typeof numberOfLines === 'number'}
-          minimumFontScale={minimumFontScale}
-        >
-          {text}
-        </Text>
-      }
-    >
-      <LinearGradient
-        colors={
-          colors ?? [
-            palette.ivoryWhite,
-            palette.accent,
-            withAlpha(palette.ivoryWhite, 0.9),
-          ]
-        }
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-      >
-        <Text
-          style={[style, { opacity: 0 }]}
-          numberOfLines={numberOfLines}
-          adjustsFontSizeToFit={typeof numberOfLines === 'number'}
-          minimumFontScale={minimumFontScale}
-        >
-          {text}
-        </Text>
-      </LinearGradient>
-    </MaskedView>
   );
 }
 
@@ -917,55 +715,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'flex-start',
-  },
-  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: '100%' },
-  brandLogoHolder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
-  },
-  brandName: {
-    fontFamily: 'CormorantGaramond_700Bold',
-    textTransform: 'uppercase',
-    flexShrink: 1,
-  },
-  brandNameWrap: {
-    flexShrink: 1,
-    position: 'relative',
-    justifyContent: 'center',
-  },
-  heroSection: {
-    alignItems: 'center',
-    overflow: 'hidden',
-    width: '100%',
-    position: 'relative',
-    justifyContent: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-  },
-  heroAura: {
-    position: 'absolute',
-    borderRadius: 999,
-    opacity: 0.42,
-    top: '24%',
-    alignSelf: 'center',
-    transform: [{ scaleX: 1.1 }],
-  },
-  heroEyebrow: {
-    textAlign: 'center',
-    textTransform: 'uppercase',
-    fontFamily: 'CormorantGaramond_700Bold',
-  },
-  heroTitle: {
-    fontFamily: 'CormorantGaramond_700Bold',
-    textAlign: 'center',
-  },
-  heroDesc: {
-    textAlign: 'center',
-    opacity: 0.9,
   },
   formSection: {
     width: '100%',
@@ -993,7 +742,10 @@ const styles = StyleSheet.create({
   },
   footerText: {
     textAlign: 'center',
-    opacity: 0.86,
+    fontFamily: 'CormorantGaramond_600SemiBold',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    opacity: 0.82,
   },
   bottomDock: {
     position: 'absolute',

@@ -47,7 +47,7 @@ Escenario típico de usuario:
 
 ### Impacto a escala:
 
-| Métrica | PLUS Actual | PRO | Genesis |
+| Métrica | PLUS Actual | PRO | Pionero |
 |---------|----------|-----|---------|
 | Tokens/mes | 100 | 500 | 500 |
 | Queries/mes | 50 | 250 | 250 |
@@ -57,12 +57,12 @@ Escenario típico de usuario:
 
 ---
 
-## 🔴 ERROR #2: GENESIS 500 TOKENS VITALICIO ES INSOSTENIBLE
+## 🔴 ERROR #2: PIONEER 500 TOKENS VITALICIO ES INSOSTENIBLE
 
 ### Cálculo de costo:
 
 ```
-Genesis Pioneers: 500 tokens/mes VITALICIO
+Pionero Pioneers: 500 tokens/mes VITALICIO
 
 A escala:
   - 200 pioneers (Phase 2 cierre)
@@ -77,7 +77,7 @@ A escala (1,000 pioneers):
 SIN REVENUE COMPENSATORIA:
   - Marketplace fees: $0 (no definido still)
   - Token resale: $0 (modelo no existe)
-  - Suscripción: $0 (Genesis = permanente free)
+  - Suscripción: $0 (Pionero = permanente free)
   
 ❌ RESULTADO: -$240K/año cost sin ingresos directos
 ```
@@ -134,7 +134,7 @@ score = ownerNorm × 0.35 + listingWeight × 0.2 + ... valueNorm × 0.25
    - Después: NO hay incentivo para más queries
    - Solución necesaria: AUMENTAR tokens PLUS o BAJAR costo/query
 
-2. **Genesis 500 vitalicio sin compensación**: INSOSTENIBLE
+2. **Pionero 500 vitalicio sin compensación**: INSOSTENIBLE
    - $240K/año de costo a escala
    - Sin revenue directa
    - Sin marketplace fees implementadas
@@ -153,7 +153,7 @@ score = ownerNorm × 0.35 + listingWeight × 0.2 + ... valueNorm × 0.25
 |------|--------|-----------|---|
 | **PLUS** | 100 tokens/mes | **250 tokens/mes** | 125 queries/mes = 30 días retención |
 | **PRO** | 500 tokens/mes | **500 tokens/mes** | Mantener, es correcto |
-| **Genesis** | 500 vitalicio | **150 vitalicio** | 75 queries/mes = sostenible a escala |
+| **Pionero** | 500 vitalicio | **150 vitalicio** | 75 queries/mes = sostenible a escala |
 
 ### Validación de PLUS (propuesta 250)
 
@@ -177,14 +177,14 @@ LTV impacto:
 ### Antes de lanzar (Hoy):
 ```
 [ ] 1. Cambiar PLUS: 100 → 250 tokens/mes
-[ ] 2. Cambiar Genesis: 500 → 150 tokens/mes (en WelcomeGenesis.hbs)
+[ ] 2. Cambiar Pionero: 500 → 150 tokens/mes (en WelcomePioneer.hbs)
 [ ] 3. Definir USD pricing: PLUS=$9.99, PRO=$24.99
 [ ] 4. Calcular y validar CAC/LTV con nuevos números
 ```
 
 ### Después del cierre de Phase 2:
 ```
-[ ] 5. Implementar marketplace revenue share (Genesis gets % of fees)
+[ ] 5. Implementar marketplace revenue share (Pionero gets % of fees)
 [ ] 6. Revisar si Agent (5 tokens) requiere ajuste
 [ ] 7. Implementar Smart Tracker (1 token) con límites de frequency
 ```
@@ -199,9 +199,9 @@ LTV impacto:
 **PERO**: Distribución de tokens por plan está **MAL CALIBRADA** 🔴
 
 - PLUS: Demasiado bajo (100 → 250 propuesto)
-- Genesis: Demasiado alto sin revenue (500 → 150 propuesto)
+- Pionero: Demasiado alto sin revenue (500 → 150 propuesto)
 - PRO: Correcto (500)
 
 Esto explica el "error garrafal" que notaste: **los números están invertidos en cuanto a retention vs cost**.
 
-¿Confirmamos cambios? (PLUS 250, Genesis 150, PRO 500)?
+¿Confirmamos cambios? (PLUS 250, Pionero 150, PRO 500)?

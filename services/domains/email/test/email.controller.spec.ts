@@ -6,7 +6,7 @@ describe('EmailController', () => {
     sendVerificationEmail: jest.fn(),
     sendVerificationCode: jest.fn(),
     sendWelcomeEmail: jest.fn(),
-    sendWelcomeGenesisEmail: jest.fn(),
+    sendWelcomePioneerEmail: jest.fn(),
     sendInvitationEmail: jest.fn(),
     sendPasswordResetEmail: jest.fn(),
     sendTransactionCompletedEmail: jest.fn(),
@@ -50,13 +50,13 @@ describe('EmailController', () => {
 
   it('delegates welcome family endpoints', async () => {
     emailService.sendWelcomeEmail.mockResolvedValue({ success: true });
-    emailService.sendWelcomeGenesisEmail.mockResolvedValue({ success: true });
+    emailService.sendWelcomePioneerEmail.mockResolvedValue({ success: true });
     emailService.sendTeamWelcomeEmail.mockResolvedValue({ success: true });
 
     await expect(controller.sendWelcome({ email: 'a@b.com', name: 'Ana', actorType: 'collector' })).resolves.toEqual({
       success: true,
     });
-    await expect(controller.sendWelcomeGenesis({ email: 'a@b.com', name: 'Ana' })).resolves.toEqual({ success: true });
+    await expect(controller.sendWelcomePioneer({ email: 'a@b.com', name: 'Ana' })).resolves.toEqual({ success: true });
     await expect(controller.sendTeamWelcome({ email: 'a@b.com', name: 'Ana', role: 'admin' })).resolves.toEqual({
       success: true,
     });

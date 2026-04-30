@@ -1,7 +1,8 @@
 import { NotificationType } from '@collexionis/lib/enums';
 import { dispatchSystemNotification } from '@collexionis/lib/nestjs';
+import { fireAndForget } from '@collexionis/lib/utils';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { Wishlist, WishlistTargetType } from '@prisma/client';
+import type { Wishlist, WishlistTargetType } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 
 const NOTIFICATIONS_INTERNAL_URL = process.env.NOTIFICATIONS_API_URL || 'http://localhost:3010';
@@ -379,29 +380,34 @@ export class WishlistService {
     targetId: string;
     offerId?: string;
   }) {
-    await dispatchSystemNotification(
-      {
-        recipientIds: input.recipientIds,
-        type: input.event === 'AUTO_PURCHASE'
-          ? NotificationType.TRACKER_AUTO_ACTION_EXECUTED
-          : NotificationType.TRACKER_MATCH_FOUND,
-        title: input.title,
-        body: input.body,
-        actionUrl: '/trading/wishlist',
-        sendPush: true,
-        pushData: {
-          type: input.event,
-          targetId: input.targetId,
-          offerId: input.offerId,
-        },
-      },
-      {
-        notificationsBaseUrl: NOTIFICATIONS_INTERNAL_URL,
-        systemApiKey: SYSTEM_API_KEY,
-        logger: {
-          warn: (message: string) => this.logger.warn(`[trading:wishlist:notifications] ${message}`),
-        },
-      },
+    fireAndForget(
+      () =>
+        dispatchSystemNotification(
+          {
+            recipientIds: input.recipientIds,
+            type: input.event === 'AUTO_PURCHASE'
+              ? NotificationType.TRACKER_AUTO_ACTION_EXECUTED
+              : NotificationType.TRACKER_MATCH_FOUND,
+            title: input.title,
+            body: input.body,
+            actionUrl: '/trading/wishlist',
+            sendPush: true,
+            pushData: {
+              type: input.event,
+              targetId: input.targetId,
+              offerId: input.offerId,
+            },
+          },
+          {
+            notificationsBaseUrl: NOTIFICATIONS_INTERNAL_URL,
+            systemApiKey: SYSTEM_API_KEY,
+            logger: {
+              warn: (message: string) => this.logger.warn(`[trading:wishlist:notifications] ${message}`),
+            },
+          },
+        ),
+      this.logger,
+      'trading.wishlist.notify',
     );
   }
 }

@@ -6,7 +6,7 @@ import {
   SystemSettingResponseDto,
   UpdateSystemSettingDto,
 } from '@collexionis/lib/dtos';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 
 @Injectable()

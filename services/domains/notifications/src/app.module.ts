@@ -1,4 +1,4 @@
-import { ExtractUserIdMiddleware } from '@collexionis/lib/nestjs';
+import { ExtractUserIdMiddleware, ResilientHttpModule } from '@collexionis/lib/nestjs';
 import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { CorrelationIdMiddleware } from './correlation-id.middleware';
@@ -22,6 +22,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 			...(isProduction ? {} : { envFilePath: ['.env.dev'] }),
 			expandVariables: true,
 		}),
+		ResilientHttpModule.forRoot(),
 	],
 	controllers: [HealthController, MetricsController, NotificationsController, PushTokenController],
 	providers: [PrismaService, NotificationsService, PushTokenService],

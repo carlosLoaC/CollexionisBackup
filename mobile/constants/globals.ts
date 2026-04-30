@@ -173,14 +173,12 @@ const mapPalette = (theme: ThemePalette): MobilePalette => {
 const PetrolioColors = mapPalette(Themes.petrolio);
 const AmatistaColors = mapPalette(Themes.amatista);
 const DarkColors = mapPalette(Themes.dark);
-const LightColors = mapPalette(Themes.light);
 
 /**
  * Export color themes
  */
 export const Colors = {
   petrolio: PetrolioColors,
-  light: LightColors,
   dark: DarkColors,
   amatista: AmatistaColors,
   brand: PetrolioColors,

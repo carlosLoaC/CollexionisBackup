@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { TradingGift } from '@prisma/client';
+import type { TradingGift } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 
 export interface CreateGiftDto {

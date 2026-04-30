@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Rol, SuggestionStatus } from '@prisma/client';
+import { Rol, SuggestionStatus } from '@collexionis/lib/prisma-client';
 
 jest.mock('../../src/audit/wiki-audit.util', () => ({
   writeWikiAudit: jest.fn().mockResolvedValue(undefined),

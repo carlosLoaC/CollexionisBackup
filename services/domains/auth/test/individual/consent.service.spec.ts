@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConsentService } from '../../src/individual/consent.service';
 
 jest.mock('@collexionis/lib/utils', () => ({
+  ...jest.requireActual('@collexionis/lib/utils'),
   emitAuthEvent: jest.fn().mockResolvedValue(undefined),
   sanitizeAuditLogEntry: jest.fn((x: unknown) => x),
 }));

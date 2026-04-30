@@ -1,5 +1,5 @@
 import type { SocialEventEnvelope } from '@collexionis/lib/contracts';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@collexionis/lib/prisma-client';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 

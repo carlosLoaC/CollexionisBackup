@@ -11,7 +11,7 @@
     "prod:run": "bash -lc 'set -e; pnpm run prod:predeploy; pnpm run prod:deploy'",
     "build": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next build",
     "start": "DOTENV_CONFIG_PATH=.env NODE_OPTIONS=\"--require dotenv/config\" PORT=${PORT:-4000} next start --hostname 0.0.0.0 -p ${PORT:-4000}",
-    "test:unit": "vitest run src/lib/panel-home-path.test.ts"
+    "test:unit": "vitest run src/utils/panel-home-path.test.ts"
   },
   "dependencies": {
     "@collexionis/lib": "workspace:*",

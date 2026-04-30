@@ -102,9 +102,9 @@ export class WelcomeEmailDto {
 }
 
 /**
- * WelcomeGenesisEmailDto
+ * WelcomePioneerEmailDto
  */
-export class WelcomeGenesisEmailDto {
+export class WelcomePioneerEmailDto {
   @ApiProperty({
     description: 'User email address',
     example: 'user@example.com',

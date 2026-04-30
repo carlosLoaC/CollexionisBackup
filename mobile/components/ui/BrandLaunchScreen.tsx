@@ -138,7 +138,9 @@ export function BrandLaunchScreen({
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true,
       }),
-    ]).start();
+    ]).start(() => {
+      onOutroComplete?.();
+    });
   }, [blackCoverOpacity, introDone, lockupScale, lockupTranslateY, morphScale, readyToExit, translateYDelta]);
 
   // Hand-off: when outro starts, fade the splash-owned BrandLockup out

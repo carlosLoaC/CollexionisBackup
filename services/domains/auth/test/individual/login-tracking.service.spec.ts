@@ -3,6 +3,7 @@ import { LoginTrackingService } from '../../src/individual/login-tracking.servic
 import { hashIPAddress } from '@collexionis/lib/utils';
 
 jest.mock('@collexionis/lib/utils', () => ({
+  ...jest.requireActual('@collexionis/lib/utils'),
   hashIPAddress: jest.fn((ip: string) => `hash:${ip}`),
 }));
 

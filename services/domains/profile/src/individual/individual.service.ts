@@ -8,7 +8,7 @@ import {
 import { HttpService } from '@nestjs/axios';
 import { BadGatewayException, BadRequestException, ConflictException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ActorStatus, Prisma, Rol } from '@prisma/client';
+import { ActorStatus, Prisma, Rol } from '@collexionis/lib/prisma-client';
 import { firstValueFrom } from 'rxjs';
 import { serializeBigInt } from '../common/bigint-serializer';
 import { PrismaService } from '../prisma.service';
@@ -619,7 +619,7 @@ export class IndividualService {
       const authServiceUrl = this.getAuthServiceUrl();
       await firstValueFrom(
         this.httpService.delete(`${authServiceUrl}/api/individual/auth/users/${authUserId}`, {
-          timeout: 7000,
+          timeout: 90_000, // Render cold-start safe (~60s wake)
           headers: { authorization: this.getInternalAuthorizationHeader() },
         }),
       );

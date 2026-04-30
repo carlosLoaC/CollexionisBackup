@@ -2,6 +2,7 @@ import { AuditLoggingService } from '../src/audit-logging.service';
 import { sanitizeAuditLogEntry } from '@collexionis/lib/utils';
 
 jest.mock('@collexionis/lib/utils', () => ({
+  ...jest.requireActual('@collexionis/lib/utils'),
   sanitizeAuditLogEntry: jest.fn((entry: unknown) => entry),
 }));
 

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-export type ThemeName = 'petrolio' | 'amatista' | 'dark' | 'light';
+export type ThemeName = 'petrolio' | 'amatista' | 'dark';
 
 type ThemeContextValue = {
   theme: ThemeName;

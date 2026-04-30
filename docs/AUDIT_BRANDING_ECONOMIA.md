@@ -12,7 +12,7 @@
 ### 🔴 PROBLEMAS IDENTIFICADOS:
 
 #### A. Iconos/Símbolos Renderizando Mal
-**Actual en WelcomeGenesis.hbs:**
+**Actual en WelcomePioneer.hbs:**
 ```html
 <span style="color:#c9a84c; font-weight:bold; margin-right:8px;">✦</span>
 ```
@@ -27,7 +27,7 @@
 ---
 
 #### B. Logo Nuevo No Mapeado
-**WelcomeGenesis.hbs usa:**
+**WelcomePioneer.hbs usa:**
 ```html
 <img src="{{brandLogoUrl}}" alt="Collexionis" width="78" height="78" ... >
 ```
@@ -38,7 +38,7 @@
 ---
 
 #### C. Tipografía COLLEXIONIS Inconsistente
-**WelcomeGenesis.hbs:**
+**WelcomePioneer.hbs:**
 ```html
 <div style="font-family:Georgia, 'Times New Roman', serif; font-size:26px; 
            letter-spacing:0.08em; text-transform:uppercase;">Collexionis</div>
@@ -88,7 +88,7 @@
 
 ### 💰 ANÁLISIS PROFUNDO:
 
-#### **ESTADO ACTUAL - WelcomeGenesis.hbs:**
+#### **ESTADO ACTUAL - WelcomePioneer.hbs:**
 ```
 500 tokens de escáner al mes de forma VITALICIA
 = 500 × 12 = 6,000 tokens/año
@@ -99,13 +99,13 @@
 
 | Escenario | Tokens Anuales | Advisor Queries | Agent Activations | Costo Imputado |
 |-----------|-----------------|-----------------|-------------------|----------------|
-| Genesis 1 user | 6,000 | 3,000 @ 2 tokens | 1,200 @ 5 tokens | ~$240/año ($20/mes) |
-| 1,000 Genesis users | 6M | 3M queries | 1.2M activations | **$240K/año costo puro** |
+| Pionero 1 user | 6,000 | 3,000 @ 2 tokens | 1,200 @ 5 tokens | ~$240/año ($20/mes) |
+| 1,000 Pionero users | 6M | 3M queries | 1.2M activations | **$240K/año costo puro** |
 | Subscription FREE (1,000 users) | 0 | 0 | 0 | **$0 revenue** |
 
-**Veredicto**: Genesis a 500/mes vitalicio es **unsustainable** sin:
+**Veredicto**: Pionero a 500/mes vitalicio es **unsustainable** sin:
 - Marketplace transaction fees (minimum 2%)
-- Plus/Pro upgrade upsell from Genesis users
+- Plus/Pro upgrade upsell from Pionero users
 - Reduced lifetime benefits
 
 ---
@@ -117,9 +117,9 @@
 | **FREE** | 0 | $0 | N/A | $0 | $0 |
 | **PLUS** | 100 | ??? | ~$80 | $80 | $960 |
 | **PRO** | 500 | ??? | ~$400 | $400 | $4,800 |
-| **Genesis (vitalicio)** | 500 | LIFETIME | ~$400/mo | ∞ | ∞ |
+| **Pionero (vitalicio)** | 500 | LIFETIME | ~$400/mo | ∞ | ∞ |
 
-**Problema**: Genesis user = PRO forever sin pagar. **Red flag economica**.
+**Problema**: Pionero user = PRO forever sin pagar. **Red flag economica**.
 
 ---
 
@@ -132,11 +132,11 @@ Master Plan dice:
 
 ---
 
-## 3️⃣ SOLUCIÓN: REDEFINIR BENEFITS DE GENESIS
+## 3️⃣ SOLUCIÓN: REDEFINIR BENEFITS DE PIONEER
 
 ### Option A: TOKENS REDUCIDOS (RECOMENDADO)
 ```
-Genesis Pioneers = 150 tokens/mes vitalicio (no 500)
+Pionero Pioneers = 150 tokens/mes vitalicio (no 500)
 = 150 × 12 = 1,800 tokens/año
 = 900 advisor queries/año (still generous)
 = ~$72/año de costo imputado (sostenible)
@@ -145,14 +145,14 @@ Genesis Pioneers = 150 tokens/mes vitalicio (no 500)
 **Justificación**:
 - 150 tokens/mes = Still 2.5x más que PLUS (100)
 - Retiene incentivo: "quieres 500? Suscribe a PRO"
-- Escalable: 1,000 Genesis users = $72K/año de costo (vs $240K)
+- Escalable: 1,000 Pionero users = $72K/año de costo (vs $240K)
 - Align con master plan: monetization + UX
 
 ---
 
 ### Option B: TOKENS IGUALES + REVENUE SHARE
 ```
-Genesis Pioneers = 500 tokens/mes vitalicio (mantener)
+Pionero Pioneers = 500 tokens/mes vitalicio (mantener)
 PERO: 30% marketplace transaction fees
 = A escala (1,000 users, 200M trading volume/año)
 = ~$1.2M revenue compartida que covers $240K subsidy
@@ -168,9 +168,9 @@ PERO: 30% marketplace transaction fees
 ## 4️⃣ PLAN DE CORRECCIÓN (ORDEN DE IMPLEMENTACIÓN)
 
 ### 🔵 INMEDIATO (Hoy):
-1. **Template WelcomeGenesis.hbs** - Renombrar a `PioneerGenesisBenefit.hbs` (más precisión)
+1. **Template WelcomePioneer.hbs** - Renombrar a `PioneerPioneroBenefit.hbs` (más precisión)
 2. **Actualizar variables de beneficios**:
-   - `{{genesisMonthlyTokens}}`: 500 → 150 (Option A) O mantener 500 con revenue share footnote (Option B)
+   - `{{pioneerMonthlyTokens}}`: 500 → 150 (Option A) O mantener 500 con revenue share footnote (Option B)
    - Agregar `{{supportEmail}}` donde falta
    - Agregar `{{dashboardUrl}}` y `{{playActivationUrl}}` si falta
 
@@ -186,7 +186,7 @@ PERO: 30% marketplace transaction fees
    - Update `/lib/src/contracts/billing.contract.ts` con precios
 
 5. **Alineación SEO**:
-   - Genesis welcome email debería mention: "edita wiki, gana reputación, participa en governance"
+   - Pionero welcome email debería mention: "edita wiki, gana reputación, participa en governance"
    - Alineación con master plan fase 4: "monetization rails"
 
 ### 🟢 VALIDACIÓN:
@@ -200,13 +200,13 @@ PERO: 30% marketplace transaction fees
 
 ## 5️⃣ PROPUESTA ESPECÍFICA: TEMPLATE CORRECCIONES
 
-### ✏️ WelcomeGenesis.hbs → PioneerGenesisBenefit.hbs
+### ✏️ WelcomePioneer.hbs → PioneerPioneroBenefit.hbs
 
 **CAMBIOS:**
 
 1. **Renombrar archivo** (clarity):
    ```
-   WelcomeGenesis.hbs → PioneerGenesisBenefit.hbs
+   WelcomePioneer.hbs → PioneerPioneroBenefit.hbs
    ```
 
 2. **Actualizar header** (branding uniforme):
@@ -220,7 +220,7 @@ PERO: 30% marketplace transaction fees
    ```html
    <!-- subject: Bienvenido, Coleccionista Génesis -->
    <!-- CAMBIAR A: -->
-   <!-- subject: Tu membresía Genesis Pioneer ya está activa →
+   <!-- subject: Tu membresía Pionero Pioneer ya está activa →
    ```
 
 4. **Reducir tokens** (si elegimos Option A):
@@ -254,7 +254,7 @@ PERO: 30% marketplace transaction fees
 ### ⚠️ TEMPLATES REQUIEREN AJUSTES ANTES DE LANZAMIENTO:
 1. **Branding**: Estandarizar logo + tipografía en todos templates
 2. **Economía**: Reducir tokens vitalicio a 150/mes O implementar revenue share
-3. **Nomenclatura**: Renombrar WelcomeGenesis a PioneerGenesisBenefit
+3. **Nomenclatura**: Renombrar WelcomePionero a PioneerPioneroBenefit
 4. **SEO/Master plan**: Alinear mensajes con gobernanza + marketplace fees
 
 ### 💡 RECOMENDACIÓN FINAL:

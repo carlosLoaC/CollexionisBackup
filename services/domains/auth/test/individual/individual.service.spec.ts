@@ -2,6 +2,7 @@ import { BadRequestException, HttpException, ServiceUnavailableException, Unauth
 import { IndividualService } from '../../src/individual/individual.service';
 
 jest.mock('@collexionis/lib/utils', () => ({
+  ...jest.requireActual('@collexionis/lib/utils'),
   emitAuthEvent: jest.fn().mockResolvedValue(undefined),
 }));
 
@@ -61,6 +62,7 @@ describe('IndividualService', () => {
 
   const httpService = {
     post: jest.fn(),
+    get: jest.fn(),
   };
 
   const actorOrchestration = {
@@ -94,6 +96,10 @@ describe('IndividualService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    // Default mock for cold-start wake-ping (httpService.get on /health).
+    // Tests that exercise email flows rely on the wake-ping resolving so the
+    // subsequent POST runs without retry delay.
+    httpService.get.mockReturnValue({ toPromise: async () => ({ data: { ok: true } }) } as any);
     configService.get.mockImplementation((key: string) => {
       if (key === 'SUPABASE_JWT_SECRET') return 'jwt-secret';
       if (key === 'SYSTEM_API_KEY') return 'system-key';
@@ -253,6 +259,11 @@ describe('IndividualService', () => {
     httpService.post.mockReturnValue({ toPromise: async () => ({ data: { ok: true } }) } as any);
 
     await service.requestPasswordReset('  USER@MAIL.COM ');
+
+    // requestPasswordReset uses fireAndForget for the email send; flush the
+    // microtask queue so the wake-ping + retried POST settle before assertions.
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    await new Promise((r) => setImmediate(r));
 
     expect(supabase.getUserByEmail).toHaveBeenCalledWith('user@mail.com');
     expect(httpService.post).toHaveBeenCalledWith(

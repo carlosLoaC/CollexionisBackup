@@ -9,7 +9,7 @@ import type {
   EconomyPlan,
   EconomyTokenLedgerReason,
   Prisma,
-} from '@prisma/client';
+} from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 import {
   type PricingBreakdown,

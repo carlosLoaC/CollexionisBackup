@@ -105,6 +105,7 @@ function deployProductionAndGetUrl(token, linkedProject) {
       'vercel',
       'deploy',
       '--prebuilt',
+      '--archive=tgz',
       '--prod',
       '--yes',
       '--token',
@@ -316,7 +317,9 @@ for (const [key, value] of envPairsToSync) {
       // Use pipes so we can feed prompts (value + "add another? no") without manual interaction.
       stdio: 'pipe',
       encoding: 'utf8',
-      input: `${value}\nn\n`,
+      // Only send the env value. In CI mode the CLI does not require a second
+      // confirmation prompt and extra input can be persisted into the value.
+      input: `${value}\n`,
       timeout: COMMAND_TIMEOUT_MS,
     },
   );
