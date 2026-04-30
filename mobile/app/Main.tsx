@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   Linking,
   ScrollView,
   StyleSheet,
@@ -46,21 +47,51 @@ export default function MainScreen() {
 
   // Si llega un usuario aquí, debería haberse redireccionado en RootIndex
   // Este useEffect maneja la salida con animación tras login exitoso.
-  const exitFade = useRef(new Animated.Value(1)).current;
-  const exitTranslateY = useRef(new Animated.Value(0)).current;
+  // Coreografía profesional: form se desvanece+sube primero, brand mantiene
+  // presencia un instante más para evocar continuidad de identidad.
+  const exitFormFade = useRef(new Animated.Value(1)).current;
+  const exitFormTranslateY = useRef(new Animated.Value(0)).current;
+  const exitBrandFade = useRef(new Animated.Value(1)).current;
+  const exitBrandScale = useRef(new Animated.Value(1)).current;
   const hasTriggeredExitRef = useRef(false);
 
   useEffect(() => {
     if (!user || !actorId || hasTriggeredExitRef.current) return;
     hasTriggeredExitRef.current = true;
 
+    // Stage 1 (0-300ms): form sale primero — fade + leve lift
+    // Stage 2 (180-560ms): brand sale después — fade + escala 0.96 (presencia que se aleja)
     Animated.parallel([
-      Animated.timing(exitFade, { toValue: 0, duration: 380, useNativeDriver: true }),
-      Animated.timing(exitTranslateY, { toValue: -28, duration: 380, useNativeDriver: true }),
+      Animated.timing(exitFormFade, {
+        toValue: 0,
+        duration: 300,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(exitFormTranslateY, {
+        toValue: -18,
+        duration: 300,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(exitBrandFade, {
+        toValue: 0,
+        duration: 380,
+        delay: 180,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(exitBrandScale, {
+        toValue: 0.96,
+        duration: 380,
+        delay: 180,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
     ]).start(() => {
       router.replace('/(tabs)/Home' as any);
     });
-  }, [actorId, user, exitFade, exitTranslateY, router]);
+  }, [actorId, user, exitFormFade, exitFormTranslateY, exitBrandFade, exitBrandScale, router]);
 
   /* ─────────────── STATE ─────────────── */
   const [email, setEmail] = useState('');
@@ -542,21 +573,28 @@ export default function MainScreen() {
               maxWidth: ui.contentMaxWidth,
               flexGrow: 1,
               alignItems: 'center',
-              opacity: exitFade,
             }}
           >
             {/* BRAND — always visible, no fade-in (transition from splash is seamless) */}
-            <View style={{ marginBottom: ui.sectionGap, alignItems: 'center', width: '100%' }}>
+            <Animated.View
+              style={{
+                marginBottom: ui.sectionGap,
+                alignItems: 'center',
+                width: '100%',
+                opacity: exitBrandFade,
+                transform: [{ scale: exitBrandScale }],
+              }}
+            >
               <BrandLockup markSize={anchor.markSize} variant="home" />
-            </View>
+            </Animated.View>
 
             {/* FORM — fades in after brand settles */}
             <Animated.View
               style={{
                 width: '100%',
                 flexGrow: 1,
-                opacity: Animated.multiply(fadeIn, exitFade),
-                transform: [{ translateY: Animated.add(translateY, exitTranslateY) }],
+                opacity: Animated.multiply(fadeIn, exitFormFade),
+                transform: [{ translateY: Animated.add(translateY, exitFormTranslateY) }],
               }}
             >
             <View style={styles.formViewport}>
