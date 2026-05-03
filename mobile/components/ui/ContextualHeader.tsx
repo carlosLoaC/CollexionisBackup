@@ -1,0 +1,158 @@
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/ui/themed-text';
+import { withAlpha } from '@/constants/globals';
+import { useThemePalette } from '@/hooks/use-theme-palette';
+
+type IoniconsName = ComponentProps<typeof Ionicons>['name'];
+
+export type ContextualChipTone = 'info' | 'cta' | 'warn' | 'success';
+
+export interface ContextualChip {
+	key: string;
+	icon?: IoniconsName;
+	label: string;
+	value?: string | number;
+	tone?: ContextualChipTone;
+	onPress?: () => void;
+}
+
+export interface ContextualHeaderProps {
+	chips?: ContextualChip[];
+	rightSlot?: React.ReactNode;
+}
+
+export function ContextualHeader({ chips, rightSlot }: ContextualHeaderProps) {
+	const palette = useThemePalette();
+	const hasChips = Array.isArray(chips) && chips.length > 0;
+	if (!hasChips && !rightSlot) return null;
+
+	return (
+		<View style={styles.root}>
+			{hasChips ? (
+				<View style={styles.chipsRow}>
+					{chips!.map((chip) => {
+						const tone = chip.tone ?? 'info';
+						const tones = resolveTone(tone, palette);
+						const Wrapper: any = chip.onPress ? Pressable : View;
+						const hasValue = chip.value !== undefined && chip.value !== null && chip.value !== '';
+						return (
+							<Wrapper
+								key={chip.key}
+								onPress={chip.onPress}
+								style={({ pressed }: { pressed?: boolean }) => [
+									styles.chip,
+									{
+										backgroundColor: tones.bg,
+										borderColor: tones.border,
+										opacity: pressed ? 0.85 : 1,
+									},
+								]}
+							>
+								{chip.icon ? (
+									<Ionicons name={chip.icon} size={12} color={tones.fg} style={styles.chipIcon} />
+								) : null}
+								<ThemedText style={[styles.chipLabel, { color: tones.fg }]} numberOfLines={1}>
+									{chip.label.toUpperCase()}
+								</ThemedText>
+								{hasValue ? (
+									<>
+										<View style={[styles.chipDivider, { backgroundColor: tones.border }]} />
+										<ThemedText style={[styles.chipValue, { color: tones.fgStrong }]} numberOfLines={1}>
+											{String(chip.value)}
+										</ThemedText>
+									</>
+								) : null}
+							</Wrapper>
+						);
+					})}
+				</View>
+			) : (
+				<View style={{ flex: 1 }} />
+			)}
+			{rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
+		</View>
+	);
+}
+
+function resolveTone(tone: ContextualChipTone, palette: ReturnType<typeof useThemePalette>) {
+	switch (tone) {
+		case 'cta':
+			return {
+				bg: withAlpha(palette.accentGold, 0.10),
+				border: withAlpha(palette.accentGold, 0.55),
+				fg: palette.accentGold,
+				fgStrong: palette.accentGold,
+			};
+		case 'warn':
+			return {
+				bg: withAlpha(palette.collectorDanger, 0.08),
+				border: withAlpha(palette.collectorDanger, 0.35),
+				fg: palette.collectorDanger,
+				fgStrong: palette.collectorDanger,
+			};
+		case 'success':
+			return {
+				bg: withAlpha(palette.collectorSuccess, 0.08),
+				border: withAlpha(palette.collectorSuccess, 0.35),
+				fg: palette.collectorSuccess,
+				fgStrong: palette.collectorSuccess,
+			};
+		case 'info':
+		default:
+			return {
+				bg: withAlpha(palette.ivoryWhite, 0.04),
+				border: withAlpha(palette.ivoryWhite, 0.14),
+				fg: palette.textSecondary,
+				fgStrong: palette.textPrimary,
+			};
+	}
+}
+
+const styles = StyleSheet.create({
+	root: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		gap: 8,
+		paddingBottom: 14,
+	},
+	chipsRow: {
+		flex: 1,
+		flexDirection: 'row',
+		flexWrap: 'wrap',
+		gap: 6,
+	},
+	chip: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		borderWidth: StyleSheet.hairlineWidth,
+		borderRadius: 999,
+		paddingHorizontal: 11,
+		paddingVertical: 6,
+	},
+	chipIcon: {
+		marginRight: 6,
+	},
+	chipLabel: {
+		fontSize: 10,
+		fontWeight: '600',
+		letterSpacing: 1.1,
+	},
+	chipDivider: {
+		width: StyleSheet.hairlineWidth,
+		height: 12,
+		marginHorizontal: 8,
+		opacity: 0.85,
+	},
+	chipValue: {
+		fontSize: 12.5,
+		fontWeight: '700',
+		letterSpacing: 0.2,
+		fontVariant: ['tabular-nums'],
+	},
+	rightSlot: {
+		marginLeft: 'auto',
+	},
+});

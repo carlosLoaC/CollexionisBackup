@@ -6,6 +6,7 @@ import { withAlpha } from '@/constants/globals';
 import { DisplayCollection, DisplayItem, inventoryApi, TradingOfferModel, tradingApi } from '@collexionis/lib';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
@@ -473,15 +474,36 @@ export default function MyShowcaseScreen() {
 		);
 	}, [busyRemoveKey, convertAmount, preferredCurrency, removeFromShowcase, toggleExpanded]);
 
+	const router = useRouter();
+	const showcaseModeChips = useMemo(
+		() => [
+			{
+				key: 'mode-mine',
+				icon: 'grid' as const,
+				label: 'Mi vitrina',
+				tone: 'cta' as const,
+			},
+			{
+				key: 'mode-public',
+				icon: 'storefront' as const,
+				label: 'Comunidad',
+				tone: 'info' as const,
+				onPress: () => router.navigate('/(tabs)/PublicShowcase' as never),
+			},
+		],
+		[router],
+	);
+
 	return (
 		<ApiDataTab
-			title=""
+			title="menu.items.MyShowcase"
 			loading={loading}
 			refreshing={refreshing}
 			error={error}
 			onRefresh={() => void load('refresh')}
+			header={{ chips: showcaseModeChips }}
 			contentContainerStyle={{
-				paddingHorizontal: showcaseEntries.length > 0 ? 0 : undefined,
+				paddingHorizontal: 0,
 				gap: 0,
 				paddingBottom: 24,
 			}}

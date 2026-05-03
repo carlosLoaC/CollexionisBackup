@@ -4,7 +4,6 @@ import {
   Animated,
   Easing,
   Linking,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -509,6 +508,7 @@ export default function MainScreen() {
   };
 
   const ivory = palette.ivoryWhite;
+  const hasAnyError = Boolean(error || regError || recError || verifSubmitError);
 
   const ui = useMemo(() => {
     const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -521,11 +521,30 @@ export default function MainScreen() {
 
     const horizontalPadding = clamp(Math.round(width * 0.07), 16, 48);
     const contentTopInset = clamp(Math.round(insets.top * 0.78 + safeViewportHeight * 0.065), 30, 96);
-    const topPadding = contentTopInset;
+    const topPadding = clamp(
+      Math.round(contentTopInset * (
+        mode === 'register' ? 0.68 : mode === 'verify' ? 0.78 : mode === 'recover' ? 0.84 : 0.9
+      )),
+      14,
+      78,
+    );
     const bottomPadding = clamp(Math.round(safeViewportHeight * 0.015), 8, 24);
     const bottomDockInset = Math.max(insets.bottom, 10);
     const bottomDockPadding = clamp(Math.round(12 * baseScale), 10, 18);
     const bottomDockReserve = bottomDockHeight + bottomPadding;
+    const brandReserveBase = Math.round(
+      anchor.markSize * (
+        mode === 'register' ? 1.1 : mode === 'verify' ? 1.2 : mode === 'recover' ? 1.28 : 1.36
+      )
+    );
+    const brandReserve = clamp(
+      hasAnyError ? Math.round(brandReserveBase * 0.8) : brandReserveBase,
+      102,
+      212,
+    );
+    const formTopInset = hasAnyError
+      ? 0
+      : clamp(Math.round((mode === 'login' ? 8 : mode === 'recover' ? 4 : 0) * baseScale), 0, 10);
 
     return {
       isCompactHeight,
@@ -538,12 +557,14 @@ export default function MainScreen() {
       formMaxWidth: clamp(Math.round(width * 0.9), 300, 560),
       sectionGap: clamp(Math.round(17 * baseScale), 10, 28),
       footerGapTop: clamp(Math.round(20 * baseScale), 14, 26),
-      footerTextSize: clamp(Math.round(10.5 * baseScale), 11, 13),
+      footerTextSize: clamp(Math.round(9.5 * baseScale), 9, 11),
       bottomDockInset,
       bottomDockPadding,
       bottomDockReserve,
+      brandReserve,
+      formTopInset,
     };
-  }, [bottomDockHeight, height, insets.bottom, insets.top, mode, width]);
+  }, [anchor.markSize, bottomDockHeight, hasAnyError, height, insets.bottom, insets.top, mode, width]);
 
   if (user && actorId) {
     return <View style={styles.container} />;
@@ -552,12 +573,9 @@ export default function MainScreen() {
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <ScrollView
-          bounces={false}
-          alwaysBounceVertical={false}
-          overScrollMode="never"
-          contentContainerStyle={[
-            styles.scrollContent,
+        <View
+          style={[
+            styles.contentRoot,
             {
               minHeight: ui.contentMinHeight,
               paddingHorizontal: ui.horizontalPadding,
@@ -565,41 +583,37 @@ export default function MainScreen() {
               paddingBottom: ui.bottomDockReserve,
             },
           ]}
-          keyboardShouldPersistTaps="handled"
         >
-          <Animated.View
-            style={{
-              width: '100%',
-              maxWidth: ui.contentMaxWidth,
-              flexGrow: 1,
-              alignItems: 'center',
-            }}
-          >
-            {/* BRAND — always visible, no fade-in (transition from splash is seamless) */}
+          <Animated.View style={{ width: '100%', maxWidth: ui.contentMaxWidth, flex: 1, alignItems: 'center' }}>
+            {/* BRAND SPACER — the actual brand lockup is owned by the
+                root layout (BrandLaunchScreen) and stays fixed at the
+                anchor across screens. Here we only reserve vertical
+                space so the form below sits where it always did. */}
             <Animated.View
               style={{
-                marginBottom: ui.sectionGap,
-                alignItems: 'center',
+                marginBottom: Math.max(8, ui.sectionGap - 4),
                 width: '100%',
+                // Adaptive reserve: prevents overflow on register/error while
+                // keeping the lockup breathing room on taller viewports.
+                height: ui.brandReserve,
                 opacity: exitBrandFade,
                 transform: [{ scale: exitBrandScale }],
               }}
-            >
-              <BrandLockup markSize={anchor.markSize} variant="home" />
-            </Animated.View>
+              pointerEvents="none"
+            />
 
             {/* FORM — fades in after brand settles */}
             <Animated.View
               style={{
                 width: '100%',
-                flexGrow: 1,
+                flex: 1,
                 opacity: Animated.multiply(fadeIn, exitFormFade),
                 transform: [{ translateY: Animated.add(translateY, exitFormTranslateY) }],
               }}
             >
             <View style={styles.formViewport}>
               {/* FORM */}
-              <View style={[styles.formSection, { maxWidth: ui.formMaxWidth }]}>
+              <View style={[styles.formSection, { maxWidth: ui.formMaxWidth, paddingTop: ui.formTopInset }]}>
                 {mode === 'login' && (
                   <LoginForm
                     email={email}
@@ -703,7 +717,7 @@ export default function MainScreen() {
             </View>
             </Animated.View>
           </Animated.View>
-        </ScrollView>
+        </View>
 
         <View
           style={[
@@ -732,7 +746,13 @@ export default function MainScreen() {
                 },
               ]}
             >
-              <Text style={[styles.footerText, { color: `${ivory}99`, fontSize: ui.footerTextSize }]}>
+              <Text
+                style={[styles.footerText, { color: `${ivory}99`, fontSize: ui.footerTextSize }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+                allowFontScaling={false}
+              >
                 {t('main.footer')}
               </Text>
             </View>
@@ -749,8 +769,8 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  scrollContent: {
-    flexGrow: 1,
+  contentRoot: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
@@ -769,7 +789,7 @@ const styles = StyleSheet.create({
   formViewport: {
     flex: 1,
     width: '100%',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     alignItems: 'center',
   },
   footer: {
@@ -780,10 +800,15 @@ const styles = StyleSheet.create({
   },
   footerText: {
     textAlign: 'center',
-    fontFamily: 'CormorantGaramond_600SemiBold',
-    letterSpacing: 2,
+    // Industry-standard for legal/copyright lines: clean grotesque
+    // sans-serif, all caps, wide tracking. Uses platform sans fallback
+    // chain (SF Pro on iOS, Roboto on Android) for a corporate,
+    // legally-serious feel without depending on a custom font load.
+    fontFamily: 'sans-serif-medium',
+    fontWeight: '500',
+    letterSpacing: 1.6,
     textTransform: 'uppercase',
-    opacity: 0.82,
+    opacity: 0.78,
   },
   bottomDock: {
     position: 'absolute',

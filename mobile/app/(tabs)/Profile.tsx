@@ -4,7 +4,9 @@ import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
+import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import { SettingsContent } from './Settings';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
@@ -342,6 +344,13 @@ export default function ProfileScreen() {
         refreshing={refreshing}
         error={error}
         onRefresh={() => void load('refresh')}
+        header={{
+          chips: [
+            { key: 'level', icon: 'star', label: 'Nivel', value: profileLevel, tone: 'cta' },
+            { key: 'xp', icon: 'flash', label: 'XP', value: profileXp, tone: 'info' },
+            { key: 'reputation', icon: 'trophy', label: 'Reputación', value: reputation, tone: 'success' },
+          ],
+        }}
         contentContainerStyle={{
           paddingHorizontal: hasProfile ? Math.max(12, responsive.gutter) : 0,
           gap: Math.max(10, responsive.gap),
@@ -352,7 +361,15 @@ export default function ProfileScreen() {
           <>
             {success ? <ThemedText style={[styles.success, { color: palette.collectorSuccess }]}>{success}</ThemedText> : null}
 
-            <View style={styles.heroSection}>
+            <View
+              style={[
+                styles.heroSection,
+                {
+                  borderColor: withAlpha(palette.accentGold, 0.34),
+                  backgroundColor: withAlpha(palette.accentGold, 0.04),
+                },
+              ]}
+            >
               <View style={styles.profileRow}>
                 <Pressable onPress={() => setAvatarModalVisible(true)}>
                   {profileForm.avatarUrl ? (
@@ -417,7 +434,15 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.metricsSection}>
+            <View
+              style={[
+                styles.metricsSection,
+                {
+                  borderColor: withAlpha(palette.ivoryWhite, 0.16),
+                  backgroundColor: withAlpha(palette.ivoryWhite, 0.02),
+                },
+              ]}
+            >
               <View style={styles.actionList}>
                 <MetricRow label="Nivel" value={String(profileLevel)} palette={palette} />
                 <MetricRow label="XP" value={String(profileXp)} palette={palette} />
@@ -438,6 +463,18 @@ export default function ProfileScreen() {
             </View>
           </>
         ) : null}
+
+        <View
+          style={[
+            styles.settingsShell,
+            {
+              borderColor: withAlpha(palette.ivoryWhite, 0.16),
+              backgroundColor: withAlpha(palette.ivoryWhite, 0.02),
+            },
+          ]}
+        >
+          <SettingsContent />
+        </View>
       </ApiDataTab>
 
       <Modal visible={avatarModalVisible} transparent animationType="fade" onRequestClose={() => setAvatarModalVisible(false)}>
@@ -590,38 +627,80 @@ function SelectorField({
 }
 
 const styles = StyleSheet.create({
-  success: { fontSize: 12, fontWeight: '600' },
-  heroSection: { gap: 12 },
+  success: { fontSize: 11, fontWeight: '600', letterSpacing: 1.1, textTransform: 'uppercase' },
+  heroSection: {
+    gap: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    marginBottom: 8,
+  },
   formSection: { gap: 10 },
-  metricsSection: { paddingTop: 8, paddingBottom: 8, gap: 10 },
+  metricsSection: {
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingHorizontal: 12,
+    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+  },
+  settingsShell: {
+    marginTop: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 2,
+  },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  avatarImage: { width: 64, height: 64, borderRadius: 32, borderWidth: 1 },
+  avatar: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  avatarImage: { width: 72, height: 72, borderRadius: 36, borderWidth: StyleSheet.hairlineWidth },
   profileMeta: { flex: 1, gap: 2 },
-  avatarText: { fontWeight: '700', fontSize: 18 },
-  name: { fontSize: 16, fontWeight: '600' },
-  role: { fontSize: 12 },
-  avatarHint: { fontSize: 11 },
+  avatarText: { fontWeight: '700', fontSize: 20 },
+  name: {
+    fontFamily: Fonts.serif,
+    fontSize: 27,
+    lineHeight: 30,
+    letterSpacing: 0.2,
+  },
+  role: { fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.1, fontWeight: '600' },
+  avatarHint: { fontSize: 11, opacity: 0.78 },
   formGrid: { gap: 10 },
   fieldWrap: { gap: 6 },
-  fieldLabel: { fontSize: 12 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
+  fieldLabel: { fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
+  input: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    fontSize: 13,
+  },
   inputMultiline: { minHeight: 86, textAlignVertical: 'top' },
   selectInput: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 10,
     minHeight: 40,
     justifyContent: 'center',
     paddingHorizontal: 10,
   },
   selectText: { fontSize: 13 },
-  actionList: { gap: 10 },
-  actionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  actionLabel: { fontSize: 14, fontWeight: '500' },
-  actionValue: { fontSize: 12, flexShrink: 1, textAlign: 'right' },
-  primaryButton: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
-  primaryButtonText: { fontSize: 14, fontWeight: '700' },
-  logoutButton: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
+  actionList: { gap: 2 },
+  actionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 34,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.1)',
+    paddingVertical: 4,
+  },
+  actionLabel: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1 },
+  actionValue: { fontSize: 12, flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  primaryButton: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
+  primaryButtonText: { fontSize: 13, fontWeight: '700', letterSpacing: 0.4 },
+  logoutButton: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
   logoutText: { fontSize: 14, fontWeight: '600' },
 
   modalOverlay: {
@@ -631,7 +710,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   modalCard: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 14,
     padding: 14,
     gap: 10,
@@ -641,7 +720,7 @@ const styles = StyleSheet.create({
     width: 180,
     height: 180,
     borderRadius: 90,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignSelf: 'center',
   },
   avatarPreviewFallback: {
@@ -653,7 +732,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalAction: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 10,
     minHeight: 42,
     justifyContent: 'center',
@@ -664,8 +743,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   modalTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 22,
+    letterSpacing: 0.2,
   },
   selectorList: {
     maxHeight: 320,

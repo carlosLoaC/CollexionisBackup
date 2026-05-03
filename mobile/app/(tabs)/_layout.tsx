@@ -130,11 +130,6 @@ function TabsLayoutInner() {
             name="[transactionId]"
             options={{ href: null, headerShown: false, title: '' }}
           />
-          {/* Subscription management screen — navigable from Home, not a menu tab */}
-          <Tabs.Screen
-            name="Subscription"
-            options={{ href: null, headerShown: false, title: '' }}
-          />
         </Tabs>
       </Animated.View>
 

@@ -517,6 +517,42 @@ export const inventoryApi = {
     return mapInventoryItemContractToDisplay(parsed);
   },
 
+  /**
+   * Bulk-add multiple inventory copies in a single request.
+   * Use this from debounced UI flows (e.g. rapid checklist tapping) to avoid
+   * hammering the backend with N sequential POSTs.
+   */
+  async addItemsToInventoryBatch(entries: Array<{
+    itemId: string;
+    userCollectionId?: string;
+    count?: number;
+    status?: string;
+    condition?: string;
+    acquisitionType?: string;
+  }>): Promise<{ created: number; copiesByItemId: Record<string, number> }> {
+    if (!Array.isArray(entries) || entries.length === 0) {
+      return { created: 0, copiesByItemId: {} };
+    }
+    const payload = {
+      Entries: entries.map((e) => ({
+        ItemId: e.itemId,
+        UserCollectionId: e.userCollectionId,
+        Count: e.count,
+        Status: e.status,
+        Condition: e.condition,
+        AcquisitionType: e.acquisitionType,
+      })),
+    };
+    const raw = await httpClient.post<{ Created?: number; CopiesByItemId?: Record<string, number> }>(
+      `${base()}/user-items/batch`,
+      payload,
+    );
+    return {
+      created: Number(raw?.Created || 0),
+      copiesByItemId: raw?.CopiesByItemId || {},
+    };
+  },
+
   async updateInventoryItem(
     itemId: string,
     data: InventoryItemUpdateInput,

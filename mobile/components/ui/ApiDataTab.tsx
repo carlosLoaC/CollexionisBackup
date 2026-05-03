@@ -1,10 +1,13 @@
 import { useTabLayer } from '@/contexts/TabLayerContext';
+import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { TabLoadingState } from '@/components/ui/TabLoadingState';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ServiceErrorCard } from '@/components/ui/ServiceErrorCard';
+import { type ContextualHeaderProps } from '@/components/ui/ContextualHeader';
+import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
-import { Children, Fragment, ReactElement, ReactNode, isValidElement } from 'react';
+import { Children, Fragment, ReactElement, ReactNode, isValidElement, useMemo } from 'react';
 import { ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -47,10 +50,11 @@ type Props = {
   contentContainerStyle?: StyleProp<ViewStyle>;
   fixedTopSlot?: ReactNode;
   fixedTopSlotOffset?: number;
-  children: ReactNode;
+  header?: ContextualHeaderProps;
+  children?: ReactNode;
 };
 
-export function ApiDataTab({ title, loading, refreshing, error, onRefresh, contentContainerStyle, fixedTopSlot, fixedTopSlotOffset = 0, children }: Props) {
+export function ApiDataTab({ title, loading, refreshing, error, onRefresh, contentContainerStyle, fixedTopSlot, fixedTopSlotOffset = 0, header, children }: Props) {
   const { width } = useWindowDimensions();
   const { headerHeight, contentTopInset, menuHeight } = useTabLayer();
   const uiScale = clamp(width / 390, 0.88, 1.24);
@@ -61,8 +65,26 @@ export function ApiDataTab({ title, loading, refreshing, error, onRefresh, conte
   const resolvedTitle = title && title.includes('.') ? title : title;
   const welcomeContent = useTabWelcomeContent(title);
   const isEmpty = !hasRenderableContent(children);
-  void resolvedTitle;
+  const headerOwnerId = useMemo(() => `ApiDataTab:${resolvedTitle || 'untitled'}`, [resolvedTitle]);
   void refreshing;
+
+  const headerForOverlay = loading ? undefined : header;
+
+  const headerSignature = useMemo(() => {
+    if (!headerForOverlay) return '';
+    const chips = headerForOverlay.chips ?? [];
+    return chips
+      .map((c) => `${c.key}|${c.label}|${c.value ?? ''}|${c.tone ?? ''}|${c.icon ?? ''}|${c.onPress ? '1' : '0'}`)
+      .join(';');
+  }, [headerForOverlay]);
+
+  const topLayerHeader = useMemo(() => {
+    if (!resolvedTitle && !headerForOverlay) return null;
+    return <CollectorLayerHeader title={resolvedTitle} header={headerForOverlay} />;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedTitle, headerSignature]);
+
+  useHeaderOverlay({ ownerId: headerOwnerId, content: topLayerHeader, priority: 10, enabled: true });
 
   return (
     <TabScreen respectLayerSpacing={false}>
@@ -70,6 +92,43 @@ export function ApiDataTab({ title, loading, refreshing, error, onRefresh, conte
         <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
           {loading ? (
             <TabLoadingState />
+          ) : error || isEmpty ? (
+            // Welcome / Welcome+Error branch -> ALWAYS use canonical horizontal padding,
+            // ignoring any consumer-supplied contentContainerStyle so margins stay global.
+            <View style={styles.scrollHost}>
+              <ScrollView
+                contentContainerStyle={[
+                  styles.content,
+                  {
+                    paddingHorizontal: horizontalPadding,
+                    paddingBottom: contentBottomPadding,
+                    gap: contentGap,
+                  },
+                ]}
+              >
+                <View style={{ paddingTop: contentTopInset }}>
+                  {error ? (
+                    <View>
+                      <TabWelcome content={welcomeContent} />
+                      <View style={[styles.errorWrap, { paddingTop: 4, paddingBottom: welcomeBottom }]}>
+                        <ServiceErrorCard error={error} onRetry={onRefresh} tabKey={title} />
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={{ paddingBottom: welcomeBottom }}>
+                      <TabWelcome content={welcomeContent} />
+                    </View>
+                  )}
+                </View>
+                <View style={{ height: menuHeight }} />
+              </ScrollView>
+
+              {fixedTopSlot ? (
+                <View style={[styles.fixedTopSlot, { height: headerHeight, top: fixedTopSlotOffset }]} pointerEvents="box-none">
+                  {fixedTopSlot}
+                </View>
+              ) : null}
+            </View>
           ) : (
             <View style={styles.scrollHost}>
               <ScrollView
@@ -84,15 +143,7 @@ export function ApiDataTab({ title, loading, refreshing, error, onRefresh, conte
                 ]}
               >
                 <View style={{ paddingTop: contentTopInset }}>
-                  {error ? (
-                    <View style={[styles.errorWrap, { paddingBottom: welcomeBottom }]}>
-                      <ServiceErrorCard error={error} onRetry={onRefresh} />
-                    </View>
-                  ) : isEmpty ? (
-                    <View style={{ paddingBottom: welcomeBottom }}>
-                      <TabWelcome content={welcomeContent} />
-                    </View>
-                  ) : children}
+                  {children}
                 </View>
                 <View style={{ height: menuHeight }} />
               </ScrollView>

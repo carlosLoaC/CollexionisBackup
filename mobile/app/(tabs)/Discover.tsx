@@ -1,14 +1,13 @@
 import { useTabLayer } from '@/contexts/TabLayerContext';
+import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { searchApi } from '@collexionis/lib';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Camera, MapView, PointAnnotation, UserLocation, UserTrackingMode, type CameraRef } from '@maplibre/maplibre-react-native';
-import { TabLoadingState } from '@/components/ui/TabLoadingState';
+import { ApiDataTab } from '@/components/ui/ApiDataTab';
+import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ThemedText } from '@/components/ui/themed-text';
-import { ServiceErrorCard } from '@/components/ui/ServiceErrorCard';
-import { TabWelcome } from '@/components/welcome/TabWelcome';
 import * as Location from 'expo-location';
-import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NativeModules, Pressable, StyleSheet, View } from 'react-native';
@@ -34,6 +33,7 @@ interface CommercePlace {
 export default function DiscoverScreen() {
 	const palette = useThemePalette();
 	const { menuVisualHeight } = useTabLayer();
+	const headerOwnerId = 'Tab:Discover';
 	const hasNativeMapLibre = useMemo(() => Boolean((NativeModules as Record<string, unknown>)?.MLRNModule), []);
 
 	const [loading, setLoading] = useState(true);
@@ -42,8 +42,22 @@ export default function DiscoverScreen() {
 	const [places, setPlaces] = useState<CommercePlace[]>([]);
 	const [mapStyleUrl, setMapStyleUrl] = useState(MAP_STYLE_PRIMARY);
 	const [followUser, setFollowUser] = useState(false);
-	const discoverWelcome = useTabWelcomeContent('Discover');
  	const cameraRef = useRef<CameraRef>(null);
+
+	const discoverChips = useMemo(
+		() => [
+			{ key: 'location', icon: 'location' as const, label: userLocation ? 'Ubicación lista' : 'Sin ubicación', tone: (userLocation ? 'success' : 'warn') as 'success' | 'warn' },
+			{ key: 'places', icon: 'storefront' as const, label: 'Lugares', value: places.length, tone: 'info' as const },
+		],
+		[userLocation, places.length],
+	);
+
+	const discoverHeaderOverlay = useMemo(
+		() => <CollectorLayerHeader title="menu.items.Discover" header={{ chips: discoverChips }} />,
+		[discoverChips],
+	);
+
+	useHeaderOverlay({ ownerId: headerOwnerId, content: discoverHeaderOverlay, priority: 20 });
 
 	const mapRegion = useMemo(() => {
 		if (!userLocation) return null;
@@ -187,27 +201,29 @@ export default function DiscoverScreen() {
 		void loadData('initial');
 	}, [loadData]);
 
+	// Welcome / Welcome+Error / Loading -> patron canonico unificado del ecosistema
+	if (loading || error || !userLocation) {
+		return (
+			<ApiDataTab
+				title="menu.items.Discover"
+				loading={loading}
+				error={error}
+				onRefresh={() => void loadData('refresh')}
+			>
+				{/* empty -> ApiDataTab renders TabWelcome automatically */}
+			</ApiDataTab>
+		);
+	}
+
 	return (
 		<TabScreen respectLayerSpacing={false}>
 			<View style={styles.container}>
 				<SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-					{error ? (
-						<ServiceErrorCard error={error} onRetry={() => loadData('refresh')} />
-					) : null}
-
-					{loading ? (
-						<TabLoadingState />
-					) : !hasNativeMapLibre ? (
+					{!hasNativeMapLibre ? (
 						<View style={styles.contentLayer}>
 							<View style={styles.mapFallback}>
 								<ThemedText style={[styles.mapFallbackTitle, { color: palette.textPrimary }]}>MapLibre no disponible en este binario</ThemedText>
 								<ThemedText style={[styles.mapFallbackText, { color: palette.textSecondary }]}>Recompila la app nativa para habilitar el mapa pro con renderizado fluido por GPU.</ThemedText>
-							</View>
-						</View>
-					) : !userLocation ? (
-						<View style={styles.contentLayer}>
-							<View style={styles.emptyWrap}>
-								<TabWelcome content={discoverWelcome} native />
 							</View>
 						</View>
 					) : (

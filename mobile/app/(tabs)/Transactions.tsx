@@ -280,7 +280,7 @@ export default function TransactionsScreen() {
 			onRefresh={() => void loadData('refresh')}
 			contentContainerStyle={{ paddingHorizontal: 0, paddingBottom: Math.max(20, responsive.gutter + 8) }}
 		>
-			{cases.length === 0 ? <TabWelcome content={transactionsWelcome} /> : cases.map((entry) => {
+			{cases.map((entry) => {
 				const isExpanded = expandedCaseId === entry.id;
 				const txId = String(entry.raw?.id || '');
 				const isBusy = busyTransactionId === txId;

@@ -12,6 +12,8 @@ import { NotificationsService } from './notifications.service';
 import { PrismaService } from './prisma.service';
 import { PushTokenController } from './push-token.controller';
 import { PushTokenService } from './push-token.service';
+import { IncidentsController } from './incidents/incidents.controller';
+import { IncidentsService } from './incidents/incidents.service';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -24,8 +26,8 @@ const isProduction = process.env.NODE_ENV === 'production';
 		}),
 		ResilientHttpModule.forRoot(),
 	],
-	controllers: [HealthController, MetricsController, NotificationsController, PushTokenController],
-	providers: [PrismaService, NotificationsService, PushTokenService],
+	controllers: [HealthController, MetricsController, NotificationsController, PushTokenController, IncidentsController],
+	providers: [PrismaService, NotificationsService, PushTokenService, IncidentsService],
 })
 export class AppModule {
 	configure(consumer: MiddlewareConsumer) {

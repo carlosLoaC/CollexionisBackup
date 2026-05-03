@@ -119,6 +119,12 @@ async function resolveCurrentPrecision(): Promise<LocationPrecision> {
   return getLocationPrecision().catch(() => 'exact');
 }
 
+/**
+ * Fallback path for cases where the user does not grant GPS permission or
+ * has location services disabled. We do NOT write fake/derived coordinates;
+ * we only persist the precision flag so the backend knows distance is
+ * unavailable for this profile and the UI hides the distance pill.
+ */
 async function pushFallbackLocation(
   authUserId: string,
   precisionOverride?: LocationPrecision,
@@ -131,13 +137,11 @@ async function pushFallbackLocation(
   const timestamp = new Date().toISOString();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
 
-  await profileApi
-    .updateProfile(resolved.profileId, {
-      geoCountryCode: resolved.geoCountryCode || resolved.countryCode || undefined,
-      geoCity: resolved.geoCity || resolved.city || undefined,
-      timezone,
-    })
-    .catch(() => null);
+  if (timezone) {
+    await profileApi
+      .updateProfile(resolved.profileId, { timezone })
+      .catch(() => null);
+  }
 
   const settingsPayload = {
     locationPrecision: precision,
@@ -154,40 +158,70 @@ async function pushFallbackLocation(
   });
 }
 
+const GPS_FIX_TIMEOUT_MS = 10_000;
+const LAST_KNOWN_MAX_AGE_MS = 5 * 60_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    promise
+      .then((value) => {
+        clearTimeout(timer);
+        resolve(value);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
+
+/**
+ * Acquire the best real GPS fix possible, robustly:
+ *  - kick off `getCurrentPositionAsync` AND `getLastKnownPositionAsync` in parallel
+ *  - cap getCurrent with a hard timeout so the login flow never hangs
+ *  - prefer the fresh fix; otherwise the cached one if recent enough
+ *  - never returns synthetic / locale-derived coords
+ */
 async function getBestAvailableCoords(
   mode: LocationPrecision,
 ): Promise<Coords | null> {
   const preferredAccuracy =
     mode === 'exact' ? Location.Accuracy.High : Location.Accuracy.Balanced;
 
-  const current = await Location
-    .getCurrentPositionAsync({
-      accuracy: preferredAccuracy,
-    })
-    .catch(() => null);
+  const currentPromise = withTimeout(
+    Location.getCurrentPositionAsync({ accuracy: preferredAccuracy }),
+    GPS_FIX_TIMEOUT_MS,
+  );
 
-  if (current?.coords) {
-    return {
-      latitude: current.coords.latitude,
-      longitude: current.coords.longitude,
-      accuracy: current.coords.accuracy ?? undefined,
-    };
-  }
-
-  const lastKnown = await Location
+  const lastKnownPromise = Location
     .getLastKnownPositionAsync({
-      maxAge: 5 * 60_000,
+      maxAge: LAST_KNOWN_MAX_AGE_MS,
       requiredAccuracy: mode === 'exact' ? 150 : 1500,
     })
     .catch(() => null);
 
-  if (!lastKnown?.coords) return null;
+  const [current, lastKnown] = await Promise.all([currentPromise, lastKnownPromise]);
 
-  return {
-    latitude: lastKnown.coords.latitude,
-    longitude: lastKnown.coords.longitude,
-    accuracy: lastKnown.coords.accuracy ?? undefined,
-  };
+  const fresh = current?.coords;
+  if (fresh) {
+    return {
+      latitude: fresh.latitude,
+      longitude: fresh.longitude,
+      accuracy: fresh.accuracy ?? undefined,
+    };
+  }
+
+  const cached = lastKnown?.coords;
+  if (cached) {
+    return {
+      latitude: cached.latitude,
+      longitude: cached.longitude,
+      accuracy: cached.accuracy ?? undefined,
+    };
+  }
+
+  return null;
 }
 
 async function pushGpsLocation(
@@ -353,7 +387,7 @@ export async function startLiveLocationSync(authUserId: string): Promise<() => v
         accuracy: watcherAccuracy,
         timeInterval: 15_000,
         distanceInterval: 40,
-        mayShowUserSettingsDialog: false,
+        mayShowUserSettingsDialog: true,
       },
       (position) => {
         if (!position?.coords) return;

@@ -58,21 +58,42 @@ function resolveActorIdFromAuthorization(req: Request): string | undefined {
 }
 
 export function resolveActorIdentity(req: Request): RequestActorIdentity {
-  const actorIdRaw =
-    readHeader(req, 'x-actor-id')
-    || resolveActorIdFromAuthorization(req)
-    || readHeader(req, 'x-user-id');
-
-  const actorId = typeof actorIdRaw === 'string' ? actorIdRaw.trim() : '';
-
-  if (!isUuid(actorId)) {
-    throw new UnauthorizedException('Valid actor id is required via x-actor-id or Authorization actor claim');
+  // ExtractUserIdMiddleware has already decoded JWT and set x-actor-id header.
+  // Prefer that over re-decoding (simpler, faster, single source of truth).
+  const headerActorId = readHeader(req, 'x-actor-id');
+  if (headerActorId && isUuid(headerActorId)) {
+    return {
+      actorId: headerActorId,
+      authUserId: readHeader(req, 'x-auth-user-id'),
+    };
   }
 
-  return {
-    actorId,
-    authUserId: readHeader(req, 'x-auth-user-id'),
-  };
+  // Fallback: try to extract from JWT if header is missing (e.g., from direct auth service calls)
+  const jwtActorId = resolveActorIdFromAuthorization(req);
+  if (jwtActorId && isUuid(jwtActorId)) {
+    return {
+      actorId: jwtActorId,
+      authUserId: readHeader(req, 'x-auth-user-id'),
+    };
+  }
+
+  // Last resort: use x-user-id
+  const fallbackActorId = readHeader(req, 'x-user-id');
+  if (fallbackActorId && isUuid(fallbackActorId)) {
+    return {
+      actorId: fallbackActorId,
+      authUserId: readHeader(req, 'x-auth-user-id'),
+    };
+  }
+
+  // UNAUTHORIZED: No valid actor id from any source
+  console.log('[resolve-actor-id] 🚨 UNAUTHORIZED', {
+    headerActorId: headerActorId ? '✓' : '✗',
+    jwtActorId: jwtActorId ? '✓' : '✗',
+    fallbackActorId: fallbackActorId ? '✓' : '✗',
+    authHeader: readHeader(req, 'authorization') ? '✓' : '✗',
+  });
+  throw new UnauthorizedException('Valid actor id is required via x-actor-id or Authorization actor claim');
 }
 
 export function resolveActorId(req: Request): string {

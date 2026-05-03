@@ -3,11 +3,12 @@ import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { withAlpha } from '@/constants/globals';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
+import { useNotifications } from '@/contexts/NotificationsContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { billingApi, socialApi } from '@collexionis/lib';
 import type { HomeFeedCard, PlanInfo, TokenBalance } from '@collexionis/lib';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
 	Pressable,
 	StyleSheet,
@@ -84,6 +85,46 @@ export default function HomeScreen() {
 	const countryCode = (user as any)?.countryCode ?? null;
 	const trialDays = daysUntil(planInfo?.trialEndsAt);
 	const showTrialBanner = planInfo?.isInTrial && trialDays > 0;
+
+	const { unreadCount } = useNotifications();
+	const homeHeaderChips = useMemo(() => {
+		const chips: Array<{
+			key: string;
+			icon: 'wallet' | 'star' | 'notifications';
+			label: string;
+			value?: string | number;
+			tone?: 'info' | 'cta' | 'warn' | 'success';
+			onPress?: () => void;
+		}> = [
+			{
+				key: 'wallet',
+				icon: 'wallet',
+				label: 'Tokens',
+				value: tokenBalance?.balance ?? 0,
+				tone: 'cta',
+				onPress: () => router.navigate('/(tabs)/Wallet' as never),
+			},
+			{
+				key: 'plan',
+				icon: 'star',
+				label: 'Plan',
+				value: plan,
+				tone: plan === 'FREE' ? 'info' : 'success',
+				onPress: () => router.navigate('/(tabs)/Wallet' as never),
+			},
+		];
+		if (unreadCount > 0) {
+			chips.push({
+				key: 'unread',
+				icon: 'notifications',
+				label: 'Alertas',
+				value: unreadCount,
+				tone: 'warn',
+				onPress: () => router.navigate('/(tabs)/Notifications' as never),
+			});
+		}
+		return chips;
+	}, [tokenBalance?.balance, plan, unreadCount, t, router]);
 
 	const s = StyleSheet.create({
 		trialBanner: {
@@ -208,6 +249,9 @@ export default function HomeScreen() {
 			error={error}
 			onRefresh={() => load('refresh')}
 			contentContainerStyle={{ gap: 14, paddingBottom: 32 }}
+			header={{
+				chips: homeHeaderChips,
+			}}
 		>
 			{/* Trial countdown banner */}
 			{showTrialBanner ? (
@@ -217,7 +261,7 @@ export default function HomeScreen() {
 					</Text>
 					<Pressable
 						style={[styles.trialBtn, s.trialBtn]}
-						onPress={() => router.push('/(tabs)/Subscription' as never)}
+						onPress={() => router.navigate('/(tabs)/Wallet' as never)}
 					>
 						<Text style={[styles.trialBtnText, s.trialBtnText]}>
 							{t('home.activatePlan')}
@@ -252,7 +296,7 @@ export default function HomeScreen() {
 							</Text>
 							<Pressable
 								style={[styles.upgradeBtn, s.upgradeBtn]}
-								onPress={() => router.push('/(tabs)/Subscription' as never)}
+								onPress={() => router.navigate('/(tabs)/Wallet' as never)}
 							>
 								<Text style={[styles.upgradeBtnText, s.upgradeBtnText]}>
 									{t('home.activatePlan')}

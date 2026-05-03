@@ -1910,3 +1910,73 @@ model PostComment {
   @@index([parentCommentId])
   @@map("PostComment")
 }
+
+// ==========================================================================
+// CLIENT INCIDENT REPORTS
+// Captura de errores reportados desde clientes (mobile/web) para análisis
+// operativo, alertas al equipo de respuesta rápida y métricas de salud por
+// pantalla/tab. Toda fuente de datos rica para correlacionar con releases,
+// dispositivos, locales y rutas críticas.
+// ==========================================================================
+
+enum ClientIncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ClientIncidentStatus {
+  NEW
+  ACKNOWLEDGED
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum ClientPlatform {
+  MOBILE_ANDROID
+  MOBILE_IOS
+  WEB
+  UNKNOWN
+}
+
+model ClientIncidentReport {
+  id              String                  @id @default(uuid())
+  actorId         String?                 @map("actorId")
+  authUserId      String?                 @map("authUserId")
+  tabKey          String                  @map("tabKey") @db.VarChar(80)
+  endpoint        String?                 @map("endpoint") @db.VarChar(255)
+  errorCode       String?                 @map("errorCode") @db.VarChar(80)
+  statusCode      Int?                    @map("statusCode")
+  message         String                  @db.VarChar(2000)
+  stack           String?                 @db.Text
+  context         Json?                   @map("context")
+  platform        ClientPlatform          @default(UNKNOWN)
+  appVersion      String?                 @map("appVersion") @db.VarChar(40)
+  buildNumber     String?                 @map("buildNumber") @db.VarChar(40)
+  osVersion       String?                 @map("osVersion") @db.VarChar(80)
+  deviceModel     String?                 @map("deviceModel") @db.VarChar(120)
+  locale          String?                 @db.VarChar(10)
+  countryCode     String?                 @map("countryCode") @db.Char(2)
+  userAgent       String?                 @map("userAgent") @db.VarChar(500)
+  traceId         String?                 @map("traceId") @db.VarChar(80)
+  severity        ClientIncidentSeverity  @default(MEDIUM)
+  status          ClientIncidentStatus    @default(NEW)
+  reportedFromIp  String?                 @map("reportedFromIp") @db.VarChar(64)
+  resolvedAt      DateTime?               @map("resolvedAt")
+  resolvedBy      String?                 @map("resolvedBy")
+  resolutionNote  String?                 @map("resolutionNote") @db.VarChar(1000)
+  createdAt       DateTime                @default(now()) @map("createdAt")
+  updatedAt       DateTime                @default(now()) @updatedAt @map("updatedAt")
+
+  @@index([tabKey])
+  @@index([status])
+  @@index([severity])
+  @@index([platform])
+  @@index([actorId])
+  @@index([createdAt])
+  @@index([tabKey, createdAt])
+  @@index([status, severity, createdAt])
+  @@map("ClientIncidentReport")
+}

@@ -62,8 +62,10 @@ if (!deployOnly) {
 
 if (!predeployOnly) {
   const serviceList = requested.join(',');
-  logger.log(`\n=== Local Render deploy for: ${serviceList} ===`);
-  run('node', ['scripts/deploy-render-services-local.mjs', serviceList]);
+  logger.log(`\n=== Local Render image deploy (build + push GHCR + PATCH + deploy): ${serviceList} ===`);
+  // Canonical (and ONLY) deploy method for Render services: local docker build,
+  // push to GHCR, PATCH the service imagePath, trigger a deploy, wait until live.
+  run('node', ['scripts/render-image-deploy-local.mjs', '--services', serviceList]);
 
   logger.log(`\n=== Strict post-deploy health verification: ${serviceList} ===`);
   run('node', [

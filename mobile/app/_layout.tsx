@@ -23,8 +23,6 @@ import { computeBrandAnchor } from '../common/brand-anchor';
 
 SplashScreen.preventAutoHideAsync();
 
-let hasCompletedBrandLaunch = false;
-
 // How long the splash overlay lingers after the morph ends, fading to
 // transparent — gives the Main screen lockup time to appear underneath
 // before the overlay is removed. Keep ≤ 250 ms to feel instant.
@@ -57,10 +55,16 @@ function RootLayoutContent({ fontsLoaded }: { fontsLoaded: boolean }) {
   const authReady = !loading && (!user || !!actorId);
   const [nativeSplashHidden, setNativeSplashHidden] = useState(false);
   // true = morph done, app content visible; false = still showing splash exclusively
-  const [brandLaunchDone, setBrandLaunchDone] = useState(hasCompletedBrandLaunch);
+  const [brandLaunchDone, setBrandLaunchDone] = useState(false);
   // true = splash overlay fully gone (unmounted); starts true if launch already completed
-  const [splashRemoved, setSplashRemoved] = useState(hasCompletedBrandLaunch);
+  const [splashRemoved, setSplashRemoved] = useState(false);
   const splashOverlayOpacity = useRef(new Animated.Value(1)).current;
+  const isAuthenticated = !!user && !!actorId;
+  const wasAuthenticatedRef = useRef(isAuthenticated);
+  // App content fades in smoothly during the splash reveal — driven by
+  // the same timeline as the splash's black cover fadeout, so both
+  // layers crossfade in perfect sync (no abrupt switch).
+  const appContentOpacity = useRef(new Animated.Value(0)).current;
   usePushNotifications(actorId ?? user?.actorId ?? null);
 
   const { width, height } = useWindowDimensions();
@@ -78,29 +82,40 @@ function RootLayoutContent({ fontsLoaded }: { fontsLoaded: boolean }) {
       .finally(() => setNativeSplashHidden(true));
   }, [fontsLoaded, nativeSplashHidden]);
 
+  // Once the user is authenticated, the brand lockup overlay must
+  // disappear — it was only acting as the visual header for the
+  // pre-auth Main screen. Tabs and authenticated screens have their
+  // own headers/branding.
+  useEffect(() => {
+    if (splashRemoved) return;
+    if (!isAuthenticated) return;
+    // Defensive: if auth resolved BEFORE the splash intro could fire
+    // onRevealStart, the app content is still at opacity 0. Force it
+    // to 1 here so the user never sees a black screen after the splash
+    // overlay fades out.
+    appContentOpacity.setValue(1);
+    Animated.timing(splashOverlayOpacity, {
+      toValue: 0,
+      duration: 260,
+      useNativeDriver: true,
+    }).start(() => {
+      setSplashRemoved(true);
+    });
+  }, [appContentOpacity, isAuthenticated, splashRemoved, splashOverlayOpacity]);
+
+  // Logout (isAuthenticated: true → false): the splash overlay was
+  // already removed during the previous login. We do NOT remount it
+  // (would replay the intro animation gratuitously). Just keep the
+  // app content visible — Main pre-auth renders its own lockup.
+  useEffect(() => {
+    const wasAuthed = wasAuthenticatedRef.current;
+    wasAuthenticatedRef.current = isAuthenticated;
+    if (wasAuthed && !isAuthenticated) {
+      appContentOpacity.setValue(1);
+    }
+  }, [appContentOpacity, isAuthenticated]);
+
   if (!nativeSplashHidden) return null;
-
-  // Phase 1 — splash exclusive (app not yet mounted, avoids premature auth check flicker)
-  if (!brandLaunchDone) {
-    return (
-      <BrandLaunchScreen
-        readyToExit={fontsLoaded && authReady}
-        targetAnchor={targetAnchor}
-        onOutroComplete={() => {
-          hasCompletedBrandLaunch = true;
-          setBrandLaunchDone(true);
-        }}
-      />
-    );
-  }
-
-  if (!fontsLoaded || !authReady) {
-    return (
-      <View style={{ flex: 1, backgroundColor: palette.background }}>
-        <ScreenBackground screenName="boot" />
-      </View>
-    );
-  }
 
   const navigationTheme = {
     ...DefaultTheme,
@@ -110,36 +125,63 @@ function RootLayoutContent({ fontsLoaded }: { fontsLoaded: boolean }) {
     },
   };
 
+  // Mount the full app tree from the start so the splash overlay can
+  // fade onto an already-painted Main screen — no Phase1→Phase2 hard
+  // switch, no mount-cost frame drop, no flicker.
+  const appReady = fontsLoaded && authReady;
+
   return (
     <ReactQueryProvider>
       <SearchProvider>
         <ThemeProvider value={navigationTheme}>
-          <View style={{ flex: 1, backgroundColor: palette.background }}>
-            <ScreenBackground screenName="app" />
-            <View style={{ flex: 1, zIndex: 1 }}>
-              <Slot />
-            </View>
+          <View style={{ flex: 1, backgroundColor: '#000000' }}>
+            {/* App content — mounted always; fades in smoothly during
+                the splash reveal so the background color transitions
+                from black to theme without any visible step. */}
+            <Animated.View
+              style={{ flex: 1, opacity: appContentOpacity }}
+              pointerEvents={brandLaunchDone || splashRemoved ? 'auto' : 'none'}
+            >
+              <ScreenBackground screenName="app" />
+              <View style={{ flex: 1, zIndex: 1 }}>
+                <Slot />
+              </View>
+            </Animated.View>
 
-            {/* Phase 2 — a brief dark veil fades out after the splash morph so the
-                geometry change from stacked-launch to horizontal-home lockup is
-                invisible to the user. Duration is kept short (≤250 ms) so it
-                reads as a natural continuation of the splash reveal. */}
+            {/* Splash overlay — stays mounted while the user is in
+                the pre-auth Main screen, acting as its visual brand
+                header. As soon as the user is authenticated, the
+                overlay fades out (260ms) and unmounts so it never
+                covers Tabs/authenticated screens. */}
             {!splashRemoved && (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50,
-                    backgroundColor: palette.background },
-                  { opacity: splashOverlayOpacity },
-                ]}
-                onLayout={() => {
-                  Animated.timing(splashOverlayOpacity, {
-                    toValue: 0,
-                    duration: SPLASH_FADEOUT_MS,
+            <Animated.View
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, opacity: splashOverlayOpacity }}
+              pointerEvents={isAuthenticated ? 'none' : 'box-none'}
+            >
+              <BrandLaunchScreen
+                readyToExit={appReady}
+                targetAnchor={targetAnchor}
+                onRevealStart={() => {
+                  // Crossfade the app content in over the same window as
+                  // the splash's black cover fadeout (THEME_REVEAL_MS).
+                  // sin-easing matches the cover's easing for a perfectly
+                  // smooth crossfade.
+                  Animated.timing(appContentOpacity, {
+                    toValue: 1,
+                    duration: 1600,
                     useNativeDriver: true,
-                  }).start(() => setSplashRemoved(true));
+                  }).start();
+                }}
+                onOutroComplete={() => {
+                  setBrandLaunchDone(true);
+                  // Defensive: if onRevealStart fired but the parent
+                  // overlay-fade hasn’t kicked in yet (user not authed),
+                  // make sure the app content is fully revealed once the
+                  // morph ends — the splash brand has done its job.
+                  appContentOpacity.setValue(1);
                 }}
               />
+            </Animated.View>
             )}
           </View>
         </ThemeProvider>

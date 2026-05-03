@@ -9,20 +9,20 @@ import { CollectionInspector } from '@/components/inspectors/Collection.inspecto
 import { ItemInspector } from '@/components/inspectors/Item.inspector';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useWishlistViewMode } from '@/contexts/WishlistViewModeContext';
+import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { usePinchViewMode } from '@/hooks/use-pinch-view-mode';
 import { shouldRefreshForTopic, subscribeInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { billingApi, tradingApi, wikiApi } from '@collexionis/lib';
 import type { PlanInfo, TokenBalance } from '@collexionis/lib';
 import { useIsFocused } from '@react-navigation/native';
-import { TabWelcome } from '@/components/welcome/TabWelcome';
-import { TabLoadingState } from '@/components/ui/TabLoadingState';
+import { ApiDataTab } from '@/components/ui/ApiDataTab';
+import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ViewModeTransition } from '@/components/ui/ViewModeTransition';
 import { withAlpha } from '@/constants/globals';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
 import { useRouter } from 'expo-router';
-import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -77,7 +77,6 @@ export default function Screen() {
   const [inspectorOrigin, setInspectorOrigin] = useState<{ x: number; y: number } | null>(null);
   const [refreshSequence, setRefreshSequence] = useState(0);
   const { t } = useI18n();
-  const wishlistWelcome = useTabWelcomeContent('Wishlist');
   const { onPinchStateChange } = usePinchViewMode({
     currentMode: viewMode,
     setMode: (mode) => setViewMode(mode === 'checklist' ? 'list' : mode),
@@ -91,6 +90,7 @@ export default function Screen() {
   const [advisorQuery, setAdvisorQuery] = useState('');
   const [advisorResponse, setAdvisorResponse] = useState<string | null>(null);
   const [advisorLoading, setAdvisorLoading] = useState(false);
+  const headerOwnerId = 'Tab:Wishlist';
   const [planInfo, setPlanInfo] = useState<PlanInfo | null>(null);
   const [tokenBalance, setTokenBalance] = useState<TokenBalance | null>(null);
 
@@ -108,6 +108,45 @@ export default function Screen() {
   }, [userId]);
 
   const currentPlan = planInfo?.subscriptionPlan ?? 'FREE';
+
+  const wishlistChips = useMemo(() => {
+    const advisorEnabled = planInfo?.config?.advisorEnabled ?? false;
+    const agentEnabled = planInfo?.config?.agentEnabled ?? false;
+    const balance = tokenBalance?.balance ?? 0;
+    return [
+      {
+        key: 'wallet',
+        icon: 'wallet' as const,
+        label: 'Tokens',
+        value: balance,
+        tone: 'cta' as const,
+        onPress: () => router.navigate('/(tabs)/Wallet' as never),
+      },
+      {
+        key: 'advisor',
+        icon: 'sparkles' as const,
+		label: 'Advisor',
+		value: advisorEnabled ? 'ON' : 'OFF',
+        tone: advisorEnabled ? 'success' : 'info',
+        onPress: advisorEnabled ? undefined : () => router.navigate('/(tabs)/Wallet' as never),
+      } as const,
+      {
+        key: 'agent',
+        icon: 'bulb' as const,
+		label: 'Agent',
+		value: agentEnabled ? 'ON' : 'OFF',
+        tone: agentEnabled ? 'success' : 'info',
+        onPress: agentEnabled ? undefined : () => router.navigate('/(tabs)/Wallet' as never),
+      } as const,
+    ];
+  }, [planInfo?.config?.advisorEnabled, planInfo?.config?.agentEnabled, tokenBalance?.balance, router]);
+
+  const wishlistHeaderOverlay = useMemo(
+    () => <CollectorLayerHeader title="menu.items.Wishlist" header={{ chips: wishlistChips }} />,
+    [wishlistChips],
+  );
+
+  useHeaderOverlay({ ownerId: headerOwnerId, content: wishlistHeaderOverlay, priority: 20 });
 
   const handleAdvisorQuery = async () => {
     if (!advisorQuery.trim() || advisorLoading) return;
@@ -262,20 +301,7 @@ export default function Screen() {
     return unsubscribe;
   }, [fetchWishlist, isFocused]);
 
-  const renderEmptyState = () => (
-    <View
-      style={[
-        styles.emptyState,
-        {
-          paddingTop: contentTopInset,
-          paddingHorizontal: 16,
-          paddingBottom: Math.max(menuHeight, 20),
-        },
-      ]}
-    >
-      <TabWelcome content={wishlistWelcome} />
-    </View>
-  );
+  const renderEmptyState = () => null;
   const hasResults = entries.length > 0;
 
   const listHeaderComponent = useMemo(
@@ -610,18 +636,25 @@ export default function Screen() {
   }, [itemInspectorEntry, inspectorItem]);
   const inspectorItemCollectionName = inspectorItem?.collection?.name || inspectorItem?.collectionName;
 
+  // Welcome / Welcome+Error / Loading -> patron canonico unificado del ecosistema
+  if (loading || error || !hasResults) {
+    return (
+      <ApiDataTab
+        title="menu.items.Wishlist"
+        loading={loading}
+        error={error}
+        onRefresh={() => void fetchWishlist()}
+      >
+        {/* empty -> ApiDataTab renders TabWelcome automatically */}
+      </ApiDataTab>
+    );
+  }
+
   return (
     <TabScreen respectLayerSpacing={false}>
       <View style={styles.container}>
         <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-          {error && <Text style={[styles.errorText, { color: palette.pastelGold }]}>{error}</Text>}
-          {loading ? (
-            <TabLoadingState />
-          ) : !hasResults ? (
-            renderEmptyState()
-          ) : (
-            <>
-              <PinchGestureHandler onHandlerStateChange={onPinchStateChange}>
+          <PinchGestureHandler onHandlerStateChange={onPinchStateChange}>
                 <View collapsable={false} style={styles.gestureRoot}>
                   <ViewModeTransition mode={viewMode} style={styles.gestureRoot}>
                     {viewMode === 'card' ? (
@@ -656,8 +689,6 @@ export default function Screen() {
                   </ViewModeTransition>
                 </View>
               </PinchGestureHandler>
-            </>
-          )}
         </SafeAreaView>
       </View>
       <CollectionInspector

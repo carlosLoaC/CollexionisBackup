@@ -265,14 +265,18 @@ export const httpClient = {
           baseHeaders['x-actor-id'] = actorId;
         }
 
-        // Debug: Log headers in development
-        if (isDevRuntime && isAuthDebugEnabled) {
+        // Debug: Log headers in development, OR always log PATCH /inventory
+        const shouldLogHeaders = isDevRuntime && isAuthDebugEnabled;
+        const isInventoryPatch = method === 'PATCH' && url.includes('/inventory/');
+        if (shouldLogHeaders || isInventoryPatch) {
           console.log('[httpClient:headers]', {
             url,
             method,
             hasAuth: !!baseHeaders.Authorization,
             hasActorId: !!baseHeaders['x-actor-id'],
             actorId: baseHeaders['x-actor-id'] || 'MISSING',
+            tokenProviderExists: !!authTokenProvider,
+            actorIdProviderExists: !!actorIdProvider,
           });
         }
 

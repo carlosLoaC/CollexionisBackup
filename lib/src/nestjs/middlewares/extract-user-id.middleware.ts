@@ -54,16 +54,22 @@ export class ExtractUserIdMiddleware implements NestMiddleware {
 
   async use(req: Request, res: ExpressResponse, next: NextFunction) {
     const authHeader = req.headers.authorization;
+    // Quiet keep-alive / observability paths to avoid log spam from
+    // anti-sleep pings and platform health checks.
+    const url = (req.originalUrl || req.url || '').split('?')[0];
+    const isQuietPath = /^\/(health|metrics|ready|live|status|favicon\.ico|robots\.txt)/i.test(url);
 
     if (!authHeader) {
-      this.logger.log('[auth] ⚠️  No Authorization header');
+      if (!isQuietPath) {
+        this.logger.debug?.('[auth] No Authorization header');
+      }
       return next();
     }
 
     // Extract Bearer token
     const bearer = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!bearer || !bearer[1]) {
-      this.logger.log('[auth] ⚠️  Invalid Authorization header format');
+      this.logger.debug?.('[auth] Invalid Authorization header format');
       return next();
     }
 

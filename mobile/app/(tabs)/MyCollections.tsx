@@ -5,25 +5,23 @@ import { useMyCollectionsSource } from '@/contexts/MyCollectionsSourceContext';
 import { useMyCollectionsViewMode } from '@/contexts/MyCollectionsViewModeContext';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
+import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { usePinchViewMode } from '@/hooks/use-pinch-view-mode';
 import { shouldRefreshForTopic, subscribeInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { inventoryApi } from '@collexionis/lib';
 import { useIsFocused } from '@react-navigation/native';
-import { TabLoadingState } from '@/components/ui/TabLoadingState';
-import { ServiceErrorCard } from '@/components/ui/ServiceErrorCard';
+import { ApiDataTab } from '@/components/ui/ApiDataTab';
+import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ViewModeTransition } from '@/components/ui/ViewModeTransition';
-import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'expo-router';
-import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { useThemePalette } from '@/hooks/use-theme-palette';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     FlatList,
     GestureResponderEvent,
     StyleSheet,
-    Text,
     View
 } from 'react-native';
 import { PinchGestureHandler } from 'react-native-gesture-handler';
@@ -54,6 +52,7 @@ export default function MyCollectionsScreen() {
   const [inspectorCollectionBaseId, setInspectorCollectionBaseId] = useState<string | null>(null);
   const [inspectorOrigin, setInspectorOrigin] = useState<{ x: number; y: number } | null>(null);
   const [refreshSequence, setRefreshSequence] = useState(0);
+  const headerOwnerId = 'Tab:MyCollections';
   const listHeaderSpacer = useMemo(() => <View style={{ height: contentTopInset }} />, [contentTopInset]);
   const listFooterSpacer = useMemo(() => <View style={{ height: menuHeight }} />, [menuHeight]);
 
@@ -65,7 +64,6 @@ export default function MyCollectionsScreen() {
   });
 
   const resolvedActorId = useMemo(() => actorId || user?.actorId || null, [actorId, user?.actorId]);
-  const myCollectionsWelcome = useTabWelcomeContent('MyCollections');
   const fetchCollections = async (options?: { showLoader?: boolean }) => {
     const showLoader = options?.showLoader ?? false;
     if (!resolvedActorId) {
@@ -143,6 +141,26 @@ export default function MyCollectionsScreen() {
   }, [resolvedActorId, isFocused]);
 
   const hasCollections = collections.length > 0;
+
+  const collectionsChips = useMemo(
+    () => [
+      {
+        key: 'count',
+        icon: 'library' as const,
+        label: 'Colecciones',
+        value: collections.length,
+        tone: 'info' as const,
+      },
+    ],
+    [collections.length],
+  );
+
+  const collectionsHeaderOverlay = useMemo(
+    () => <CollectorLayerHeader title="menu.items.MyCollections" header={{ chips: collectionsChips }} />,
+    [collectionsChips],
+  );
+
+  useHeaderOverlay({ ownerId: headerOwnerId, content: collectionsHeaderOverlay, priority: 20 });
 
   const resolveCollectionNewState = (row: any) => {
     const incomingNewCount = Number(row?.incomingNewItemsCount ?? 0) || 0;
@@ -301,6 +319,20 @@ export default function MyCollectionsScreen() {
     return <WishlistScreen />;
   }
 
+  // Welcome / Welcome+Error / Loading -> patron canonico unificado del ecosistema
+  if (loading || error || !hasCollections) {
+    return (
+      <ApiDataTab
+        title="menu.items.MyCollections"
+        loading={loading}
+        error={error}
+        onRefresh={() => fetchCollections({ showLoader: true })}
+      >
+        {/* empty -> ApiDataTab renders TabWelcome automatically */}
+      </ApiDataTab>
+    );
+  }
+
   return (
     <TabScreen respectLayerSpacing={false}>
       <View style={styles.container}>
@@ -308,30 +340,7 @@ export default function MyCollectionsScreen() {
           <PinchGestureHandler onHandlerStateChange={onPinchStateChange}>
             <View collapsable={false} style={styles.gestureRoot}>
               <ViewModeTransition mode={viewMode} style={styles.gestureRoot}>
-                {loading ? (
-                  <TabLoadingState />
-                ) : error ? (
-                  <View style={[styles.errorContainer, { paddingTop: contentTopInset, paddingHorizontal: ui.gutter }]}>
-                    <ServiceErrorCard error={error} onRetry={() => fetchCollections({ showLoader: true })} />
-                  </View>
-                ) : !hasCollections ? (
-                  <View
-                    style={[
-                      styles.nativeWelcomeContainer,
-                      {
-                        paddingTop: contentTopInset,
-                        paddingHorizontal: 16,
-                        paddingBottom: Math.max(menuHeight, 20),
-                      },
-                    ]}
-                  >
-                    <TabWelcome content={myCollectionsWelcome} />
-                  </View>
-                ) : viewMode === 'card' ? (
-                  renderCardMode()
-                ) : (
-                  renderListMode()
-                )}
+                {viewMode === 'card' ? renderCardMode() : renderListMode()}
               </ViewModeTransition>
             </View>
           </PinchGestureHandler>

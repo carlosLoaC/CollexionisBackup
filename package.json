@@ -18,7 +18,6 @@
     "dev:web": "pnpm --filter @collexionis/web dev",
     "dev:mobile": "pnpm --filter @collexionis/mobile dev",
     "prod": "node scripts/prod-all-changed.mjs",
-    "prod:force": "node scripts/prod-force.mjs",
     "prod:all": "node scripts/prod-all-changed.mjs --all",
     "prod:web": "pnpm --filter @collexionis/web run prod",
     "prod:web:rollback:last": "pnpm --filter @collexionis/web run prod:rollback:last",

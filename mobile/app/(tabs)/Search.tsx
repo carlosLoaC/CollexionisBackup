@@ -6,6 +6,7 @@ import { ItemVersionSearchResult } from '@/components/features/ItemVersion.searc
 import { OrganizationSearchResult } from '@/components/features/Organization.searchResult';
 import { ProfileSearchResult } from '@/components/features/Profile.searchResult';
 import { withAlpha } from '@/constants/globals';
+import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
@@ -13,18 +14,22 @@ import { inventoryApi, searchApi, SearchResult, wikiApi } from '@collexionis/lib
 import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { useAuth } from '@/contexts/AuthContext';
+import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { useSearch } from '@/contexts/SearchContext';
 import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { useThemePalette } from '@/hooks/use-theme-palette';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
+	Keyboard,
+    Platform,
     StyleSheet,
     Text,
+	TextInput,
     View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const normalizeResultType = (type: SearchResult['type'] | string): SearchResult['type'] => {
 	if (type === 'publisher') return 'organization';
@@ -46,25 +51,66 @@ const SEARCH_PAGE_SIZE = 30;
 export default function SearchScreen() {
 	const palette = useThemePalette();
 	const responsive = useCollectorResponsive();
+	const insets = useSafeAreaInsets();
+	const searchBarReserve = 56;
 	const { user, actorId } = useAuth();
 	const userId = actorId || user?.id;
 	const { contentTopInset, menuHeight } = useTabLayer();
-	const { query, searchContext } = useSearch();
+	const { query, setQuery, searchContext, setSearchContext } = useSearch();
 	const searchWelcome = useTabWelcomeContent('Search');
 	const [results, setResults] = useState<SearchResult[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [hasMore, setHasMore] = useState(false);
 	const [error, setError] = useState('');
+	const [keyboardHeight, setKeyboardHeight] = useState(0);
 	const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
 	const resultsListRef = useRef<FlatList<SearchResult>>(null);
 	const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const abortControllerRef = useRef<AbortController | null>(null);
 	const inFlightAddIdsRef = useRef<Set<string>>(new Set());
+	const searchInputRef = useRef<TextInput>(null);
+	const headerOwnerId = 'Tab:Search';
 
 	const isQueryReady = query.trim().length >= 2;
+	const isKeyboardOpen = keyboardHeight > 0;
+	const searchBarBottom = isKeyboardOpen
+		? keyboardHeight + 8
+		: menuHeight + Math.max(8, insets.bottom);
 	const layer2TopOffset = Math.max(2, responsive.gap - 4);
 	const topListInset = Math.max(0, contentTopInset + layer2TopOffset);
+
+	useEffect(() => {
+		setSearchContext('Search');
+	}, [setSearchContext]);
+
+	const headerOverlay = useMemo(() => (
+		<CollectorLayerHeader title="menu.items.Search" />
+	), []);
+
+	useHeaderOverlay({ ownerId: headerOwnerId, content: headerOverlay, priority: 20 });
+
+	useEffect(() => {
+		const timer = setTimeout(() => searchInputRef.current?.focus(), 120);
+		return () => clearTimeout(timer);
+	}, []);
+
+	useEffect(() => {
+		const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+		const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+		const showSub = Keyboard.addListener(showEvent, (event) => {
+			setKeyboardHeight(Math.max(0, event.endCoordinates?.height ?? 0));
+		});
+		const hideSub = Keyboard.addListener(hideEvent, () => {
+			setKeyboardHeight(0);
+		});
+
+		return () => {
+			showSub.remove();
+			hideSub.remove();
+		};
+	}, []);
 
 	useEffect(() => {
 		const raf = requestAnimationFrame(() => {
@@ -396,12 +442,38 @@ export default function SearchScreen() {
 										<Text style={[styles.loadingText, { color: palette.collectorTextMeta }]}>Cargando más resultados...</Text>
 									</View>
 								) : null}
-								<View style={{ height: Math.max(120, responsive.gutter * 4) + menuHeight }} />
+								<View style={{ height: Math.max(120, responsive.gutter * 4) + menuHeight + searchBarReserve }} />
 							</>
 						}
 						keyboardShouldPersistTaps="handled"
 					/>
 				</SafeAreaView>
+
+				<View style={[styles.searchBarHost, { bottom: searchBarBottom }]} pointerEvents="box-none">
+					<View
+						style={[
+							styles.searchBar,
+							{
+								borderColor: palette.uiListBorder,
+								backgroundColor: palette.uiListBg,
+								marginHorizontal: Math.max(12, responsive.gutter),
+							},
+						]}
+					>
+						<TextInput
+							ref={searchInputRef}
+							value={query}
+							onChangeText={setQuery}
+							placeholder="Buscar en Collexionis..."
+							placeholderTextColor={palette.textSecondary}
+							style={[styles.searchInput, { color: palette.ivoryWhite }]}
+							returnKeyType="search"
+							autoCapitalize="none"
+							autoCorrect={false}
+							selectionColor={palette.accentGold}
+						/>
+					</View>
+				</View>
 			</View>
 		</TabScreen>
 	);
@@ -438,5 +510,23 @@ const styles = StyleSheet.create({
 		padding: 12,
 		borderRadius: 12,
 		borderWidth: 1,
+	},
+	searchBarHost: {
+		position: 'absolute',
+		left: 0,
+		right: 0,
+		zIndex: 30,
+	},
+	searchBar: {
+		height: 44,
+		borderRadius: 999,
+		borderWidth: StyleSheet.hairlineWidth,
+		paddingHorizontal: 16,
+		justifyContent: 'center',
+	},
+	searchInput: {
+		fontSize: 14,
+		fontWeight: '500',
+		paddingVertical: 0,
 	},
 });

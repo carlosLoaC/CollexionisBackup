@@ -117,6 +117,11 @@ export default function MyItemsScreen() {
 	const checklistScrollReleaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const refreshDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const suppressSelfRefreshUntilRef = useRef(0);
+	// Debounced batch-add queue: rapid checklist taps accumulate here and a
+	// single bulk request is sent when the user stops tapping for a moment.
+	const pendingAddsRef = useRef<Map<string, number>>(new Map());
+	const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const flushInFlightRef = useRef(false);
 	const shouldFocusNewOnOpenRef = useRef(String(params?.focusNew || '') === '1');
 	const density = ui.isLg ? 'md' : ui.density;
 	const isXs = ui.isXs;
@@ -488,139 +493,187 @@ export default function MyItemsScreen() {
 				return;
 			}
 
-			const hadExistingCopies = (userItemsMap.get(itemId) || []).length > 0;
-			let prevCopiesSnapshot: any[] = userItemsMap.get(itemId) || [];
-			let hadNewFlag = newItemIds.has(itemId);
-			try {
-				setTransitioningItemIds((prev) => {
-					const next = new Set(prev);
-					next.add(itemId);
-					return next;
-				});
-				// Marcar al instante y enviar request en background para respuesta visual inmediata.
-				setOwnedItemIds((prev) => new Set(prev).add(itemId));
-				setWishlistItemIds((prev) => {
-					const next = new Set(prev);
-					next.delete(itemId);
-					return next;
-				});
-				setError(null);
-
-				// Si ya existe una copia con status 'New' (transferencia recibida), la activamos en lugar de crear una nueva
-				const allCopies = userItemsMap.get(itemId) || [];
-				const existingNewCopy = allCopies.find(
-					(c: DisplayItem) => c.status === 'New',
-				);
-				prevCopiesSnapshot = allCopies;
-				hadNewFlag = newItemIds.has(itemId);
-
-				if (existingNewCopy) {
-					const copyId = String(existingNewCopy.id || '');
-					if (copyId) {
-						setNewItemIds((prev) => {
-							const n = new Set(prev);
-							n.delete(itemId);
-							return n;
-						});
-						setUserItemsMap((prev) => {
-							const next = new Map(prev);
-							const updated = (next.get(itemId) || []).map((c) =>
-								c.id === copyId ? { ...c, status: 'Active' } : c,
-							);
-							next.set(itemId, updated);
-							return next;
-						});
-							await inventoryApi.updateInventoryItem(copyId, { Status: 'Active' });
-					}
-				} else {
-					await inventoryApi.addItemToInventory({
-						itemId,
-						userCollectionId: userCollectionId ? String(userCollectionId) : undefined,
-						Status: 'Active',
-					} as any);
-				}
-
-				const scopedData = await inventoryApi.getCollectionItemsWithUserData(
-					resolvedActorId,
-					String(collectionId),
-					userCollectionId ? String(userCollectionId) : undefined,
-				);
-				const scopedItems = scopedData.Items as any[];
-				const target = scopedItems.find((entry: any) => String(entry?.TemplateItem?.Id || '') === itemId);
-				const refreshedOwnedCopies = Array.isArray(target?.OwnedCopies) ? target.OwnedCopies.map(mapInventoryCopy) : [];
-				const refreshedWishlistCopies = Array.isArray(target?.WishlistCopies) ? target.WishlistCopies.map(mapInventoryCopy) : [];
-				const refreshedCopies = [...refreshedOwnedCopies, ...refreshedWishlistCopies];
-
-				setUserItemsMap((prev) => {
-					const next = new Map(prev);
-					next.set(itemId, refreshedCopies);
-					return next;
-				});
-				setOwnedItemIds((prev) => {
-					const next = new Set(prev);
-					if (refreshedOwnedCopies.length > 0) {
-						next.add(itemId);
-					} else {
-						next.delete(itemId);
-					}
-					return next;
-				});
-				setWishlistItemIds((prev) => {
-					const next = new Set(prev);
-					if (refreshedWishlistCopies.length > 0 && refreshedOwnedCopies.length === 0) {
-						next.add(itemId);
-					} else {
-						next.delete(itemId);
-					}
-					return next;
-				});
-				setNewItemIds((prev) => {
-					const next = new Set(prev);
-					if (refreshedOwnedCopies.some((c: DisplayItem) => c.status === 'New')) {
-						next.add(itemId);
-					} else {
-						next.delete(itemId);
-					}
-					return next;
-				});
-
-				suppressSelfRefreshUntilRef.current = Date.now() + 900;
-				emitInventoryRefresh('items');
-				emitInventoryRefresh('collections');
-				emitInventoryRefresh('wishlist');
-			} catch (err) {
-				if (hadNewFlag) {
-					setUserItemsMap((prev) => {
-						const next = new Map(prev);
-						next.set(itemId, prevCopiesSnapshot);
-						return next;
-					});
-					setNewItemIds((prev) => {
-						const n = new Set(prev);
-						n.add(itemId);
-						return n;
-					});
-				}
-				if (!hadExistingCopies) {
-					setOwnedItemIds((ownedPrev) => {
-						const ownedNext = new Set(ownedPrev);
-						ownedNext.delete(itemId);
-						return ownedNext;
-					});
-				}
-				setError(err instanceof Error ? err.message : 'Error al agregar item al inventario');
-			} finally {
-				setTimeout(() => {
+			// Branch 1 — Activating an existing "New" copy (received via transfer).
+			// This is a different operation than creating a copy, so we keep it
+			// as a single immediate request. It is rare and not part of the rapid
+			// tap flow that overloads the server.
+			const existingCopiesNow = userItemsMap.get(itemId) || [];
+			const existingNewCopy = existingCopiesNow.find((c: DisplayItem) => c.status === 'New');
+			if (existingNewCopy) {
+				const copyId = String(existingNewCopy.id || '');
+				if (!copyId) return;
+				try {
 					setTransitioningItemIds((prev) => {
 						const next = new Set(prev);
-						next.delete(itemId);
+						next.add(itemId);
 						return next;
 					});
-				}, 520);
+					setOwnedItemIds((prev) => new Set(prev).add(itemId));
+					setNewItemIds((prev) => {
+						const n = new Set(prev);
+						n.delete(itemId);
+						return n;
+					});
+					setUserItemsMap((prev) => {
+						const next = new Map(prev);
+						const updated = (next.get(itemId) || []).map((c) =>
+							c.id === copyId ? { ...c, status: 'Active' } : c,
+						);
+						next.set(itemId, updated);
+						return next;
+					});
+					await inventoryApi.updateInventoryItem(copyId, { Status: 'Active' });
+					suppressSelfRefreshUntilRef.current = Date.now() + 900;
+					emitInventoryRefresh('items');
+					emitInventoryRefresh('collections');
+				} catch (err) {
+					setError(err instanceof Error ? err.message : 'Error al activar copia');
+				} finally {
+					setTimeout(() => {
+						setTransitioningItemIds((prev) => {
+							const next = new Set(prev);
+							next.delete(itemId);
+							return next;
+						});
+					}, 520);
+				}
+				return;
 			}
+
+			// Branch 2 — Adding a fresh copy. Rapid taps must NOT issue one POST
+			// each (that collapses the server). Queue the tap, update UI
+			// optimistically, and let the debounced flush send a single batch.
+			setError(null);
+			setTransitioningItemIds((prev) => {
+				const next = new Set(prev);
+				next.add(itemId);
+				return next;
+			});
+			setOwnedItemIds((prev) => new Set(prev).add(itemId));
+			setWishlistItemIds((prev) => {
+				const next = new Set(prev);
+				next.delete(itemId);
+				return next;
+			});
+			// Append an optimistic placeholder copy so getVisualCopiesCount reflects the tap immediately.
+			setUserItemsMap((prev) => {
+				const next = new Map(prev);
+				const arr = next.get(itemId) ? [...(next.get(itemId) as DisplayItem[])] : [];
+				arr.push({
+					id: `__pending::${itemId}::${Date.now()}::${arr.length}`,
+					status: 'Active',
+				} as DisplayItem);
+				next.set(itemId, arr);
+				return next;
+			});
+
+			pendingAddsRef.current.set(
+				itemId,
+				(pendingAddsRef.current.get(itemId) || 0) + 1,
+			);
+			scheduleFlushPendingAdds();
 		},
-		[newItemIds, resolvedActorId, userCollectionId, userItemsMap]
+		// scheduleFlushPendingAdds is declared below; including resolvedActorId/userItemsMap is sufficient.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[resolvedActorId, userItemsMap],
 	);
+
+	const flushPendingAdds = useCallback(async () => {
+		if (flushInFlightRef.current) return;
+		if (pendingAddsRef.current.size === 0) return;
+		if (!resolvedActorId) return;
+
+		const snapshot = Array.from(pendingAddsRef.current.entries());
+		pendingAddsRef.current.clear();
+		flushInFlightRef.current = true;
+
+		try {
+			const entries = snapshot.map(([itemId, count]) => ({
+				itemId,
+				userCollectionId: userCollectionId ? String(userCollectionId) : undefined,
+				count,
+				status: 'Active' as const,
+			}));
+
+			await inventoryApi.addItemsToInventoryBatch(entries);
+
+			// Single authoritative refetch reconciles placeholder copies into real ones.
+			const scopedData = await inventoryApi.getCollectionItemsWithUserData(
+				resolvedActorId,
+				String(collectionId),
+				userCollectionId ? String(userCollectionId) : undefined,
+			);
+			const scopedItems = scopedData.Items as any[];
+			const touchedItemIds = new Set(snapshot.map(([id]) => id));
+
+			setUserItemsMap((prev) => {
+				const next = new Map(prev);
+				for (const entry of scopedItems) {
+					const id = String(entry?.TemplateItem?.Id || '');
+					if (!id || !touchedItemIds.has(id)) continue;
+					const owned = Array.isArray(entry?.OwnedCopies) ? entry.OwnedCopies.map(mapInventoryCopy) : [];
+					const wishlist = Array.isArray(entry?.WishlistCopies) ? entry.WishlistCopies.map(mapInventoryCopy) : [];
+					next.set(id, [...owned, ...wishlist]);
+				}
+				return next;
+			});
+			setOwnedItemIds((prev) => {
+				const next = new Set(prev);
+				for (const entry of scopedItems) {
+					const id = String(entry?.TemplateItem?.Id || '');
+					if (!id || !touchedItemIds.has(id)) continue;
+					const owned = Array.isArray(entry?.OwnedCopies) ? entry.OwnedCopies : [];
+					if (owned.length > 0) next.add(id); else next.delete(id);
+				}
+				return next;
+			});
+
+			suppressSelfRefreshUntilRef.current = Date.now() + 900;
+			emitInventoryRefresh('items');
+			emitInventoryRefresh('collections');
+			emitInventoryRefresh('wishlist');
+		} catch (err) {
+			// Re-queue snapshot so the user's taps are not lost; next interaction retries.
+			for (const [id, count] of snapshot) {
+				pendingAddsRef.current.set(id, (pendingAddsRef.current.get(id) || 0) + count);
+			}
+			setError(err instanceof Error ? err.message : 'Error al agregar items al inventario');
+		} finally {
+			flushInFlightRef.current = false;
+			// Clear transitioning flags for items we just synced.
+			setTransitioningItemIds((prev) => {
+				if (prev.size === 0) return prev;
+				const next = new Set(prev);
+				for (const [id] of snapshot) next.delete(id);
+				return next;
+			});
+			// If new taps arrived during the in-flight call, drain them.
+			if (pendingAddsRef.current.size > 0) {
+				scheduleFlushPendingAdds();
+			}
+		}
+	}, [resolvedActorId, userCollectionId, collectionId]);
+
+	const scheduleFlushPendingAdds = useCallback(() => {
+		if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
+		flushTimerRef.current = setTimeout(() => {
+			flushTimerRef.current = null;
+			void flushPendingAdds();
+		}, 700);
+	}, [flushPendingAdds]);
+
+	// Flush any pending adds when the screen unmounts so taps are never lost.
+	useEffect(() => {
+		return () => {
+			if (flushTimerRef.current) {
+				clearTimeout(flushTimerRef.current);
+				flushTimerRef.current = null;
+			}
+			if (pendingAddsRef.current.size > 0) {
+				void flushPendingAdds();
+			}
+		};
+	}, [flushPendingAdds]);
 
 	const renderChecklistItem = ({ item }: { item: any }) => {
 		const itemId = String(item.id || '');

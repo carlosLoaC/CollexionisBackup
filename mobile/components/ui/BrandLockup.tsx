@@ -161,8 +161,14 @@ export default function BrandLockup({
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
   const horizontalPadding = clamp(Math.round(viewportWidth * 0.07), 16, 48);
   const availableWordmarkWidth = Math.max(180, Math.round(viewportWidth - horizontalPadding * 2));
-  const baseWordmarkHeight = Math.max(20, Math.round(markSize * 0.45));
-  const baseWordmarkWidth = Math.max(180, Math.round(baseWordmarkHeight * 12));
+  // Visual goal: the wordmark letters' cap-height equals the visible
+  // height of the X glyph inside the mark. The logo PNG is now cropped
+  // tight to its content (no transparent padding), so the X glyph
+  // measured against canvas height = 0.754. wordmark-tight.png is
+  // cropped flush so its image height equals the letter cap-height.
+  const baseWordmarkHeight = Math.max(20, Math.round(markSize * 0.754));
+  const WORDMARK_TRUE_ASPECT = 646 / 50; // 12.92
+  const baseWordmarkWidth = Math.max(180, Math.round(baseWordmarkHeight * WORDMARK_TRUE_ASPECT));
   const widthScale = Math.min(1, availableWordmarkWidth / baseWordmarkWidth);
   const effectiveMarkSize = Math.max(72, Math.round(markSize * widthScale));
   const wordmarkHeight = Math.max(20, Math.round(baseWordmarkHeight * widthScale));
@@ -196,10 +202,21 @@ export default function BrandLockup({
   // wordmark height — that is roughly its visual cap-height ratio vs the
   // mark's visible cap. A small gap separates them.
   const WORDMARK_ASPECT = 646 / 50;
-  const HOME_MARK_SIZE = effectiveMarkSize;
-  const HOME_WORDMARK_H = Math.max(16, Math.round(HOME_MARK_SIZE * 0.34));
-  const HOME_WORDMARK_W = Math.round(HOME_WORDMARK_H * WORDMARK_ASPECT);
-  const HOME_GAP = Math.max(8, Math.round(HOME_MARK_SIZE * 0.12));
+  const HOME_TOTAL_AVAILABLE = Math.max(180, Math.round(viewportWidth - horizontalPadding * 2));
+  const HOME_MARK_BASE = effectiveMarkSize;
+  const HOME_GAP_BASE = Math.max(8, Math.round(HOME_MARK_BASE * 0.12));
+  const HOME_WORDMARK_H_BASE = Math.max(16, Math.round(HOME_MARK_BASE * 0.31));
+  const HOME_WORDMARK_W_BASE = Math.round(HOME_WORDMARK_H_BASE * WORDMARK_ASPECT);
+  const homeRowBaseWidth = HOME_MARK_BASE + HOME_GAP_BASE + HOME_WORDMARK_W_BASE;
+  const homeRowScale = Math.min(1, HOME_TOTAL_AVAILABLE / Math.max(homeRowBaseWidth, 1));
+
+  const HOME_MARK_SIZE = Math.max(64, Math.round(HOME_MARK_BASE * homeRowScale));
+  const HOME_GAP = Math.max(6, Math.round(HOME_GAP_BASE * homeRowScale));
+  const HOME_WORDMARK_W = Math.max(
+    120,
+    Math.min(HOME_TOTAL_AVAILABLE - HOME_MARK_SIZE - HOME_GAP, Math.round(HOME_WORDMARK_W_BASE * homeRowScale)),
+  );
+  const HOME_WORDMARK_H = Math.max(16, Math.round(HOME_WORDMARK_W / WORDMARK_ASPECT));
   const homeTaglineGap = Math.max(8, Math.round(HOME_MARK_SIZE * 0.18));
   const homeTaglineSize = Math.max(8, Math.min(10, Math.round(HOME_MARK_SIZE * 0.09)));
   const homeTaglineSpacing = Math.max(1.5, Math.min(2.5, HOME_MARK_SIZE * 0.025));

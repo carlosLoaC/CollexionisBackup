@@ -1,4 +1,5 @@
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import { Fonts, withAlpha } from '@/constants/globals';
 import { useMemo, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ThemedText } from '../ui/themed-text';
@@ -29,8 +30,8 @@ function NativeWelcomeContent({ content, expanded = false }: { content: WelcomeC
           style={[
             styles.nativeExpandedBlock,
             {
-              backgroundColor: `${palette.actionBlue}10`,
-              borderColor: `${palette.actionBlue}22`,
+              backgroundColor: withAlpha(palette.ivoryWhite, 0.03),
+              borderColor: withAlpha(palette.ivoryWhite, 0.16),
             },
           ]}
         >
@@ -45,13 +46,21 @@ function NativeWelcomeContent({ content, expanded = false }: { content: WelcomeC
                 style={[
                   styles.nativeActionCard,
                   {
-                    backgroundColor: `${palette.accentGold}10`,
-                    borderColor: `${palette.accentGold}20`,
+                    backgroundColor: withAlpha(palette.accentGold, 0.04),
+                    borderColor: withAlpha(palette.accentGold, 0.36),
                   },
                 ]}
               >
-                <View style={[styles.nativeActionIndex, { backgroundColor: palette.accentGold }]}>
-                  <ThemedText style={styles.nativeActionIndexText}>{String(index + 1)}</ThemedText>
+                <View
+                  style={[
+                    styles.nativeActionIndex,
+                    {
+                      borderColor: withAlpha(palette.accentGold, 0.7),
+                      backgroundColor: withAlpha(palette.accentGold, 0.11),
+                    },
+                  ]}
+                >
+                  <ThemedText style={[styles.nativeActionIndexText, { color: palette.accentGold }]}>{String(index + 1)}</ThemedText>
                 </View>
                 <View style={styles.nativeActionBody}>
                   <ThemedText style={[styles.nativeActionText, { color: palette.textPrimary }]}>
@@ -113,23 +122,26 @@ const styles = StyleSheet.create({
   },
   nativeContainer: {
     gap: 12,
-    paddingVertical: 8,
+    paddingTop: 4,
+    paddingBottom: 10,
   },
   nativeExpandedContainer: {
     gap: 14,
-    paddingHorizontal: 6,
+    paddingHorizontal: 2,
   },
   nativeMission: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 25,
+    lineHeight: 29,
+    letterSpacing: 0.2,
   },
   nativeExplanation: {
     fontSize: 14,
-    lineHeight: 21,
+    lineHeight: 22,
   },
   nativeExpandedBlock: {
-    borderWidth: 1,
-    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 14,
     gap: 14,
@@ -142,10 +154,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderWidth: 1,
-    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingVertical: 10,
   },
   nativeActionIndex: {
     width: 24,
@@ -154,27 +166,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   nativeActionIndexText: {
-    color: '#0B0F14',
     fontSize: 11,
     lineHeight: 12,
-    fontWeight: '800',
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   nativeActionBody: {
     flex: 1,
   },
   nativeActionText: {
-    fontSize: 14,
+    fontSize: 13,
     lineHeight: 20,
     fontWeight: '600',
   },
   nativeFocus: {
-    paddingTop: 2,
-    fontSize: 12,
+    paddingTop: 1,
+    fontSize: 10,
     lineHeight: 18,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontWeight: '700',
+    letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
 });

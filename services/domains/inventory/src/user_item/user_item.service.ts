@@ -1,5 +1,7 @@
 import {
     AcquisitionType,
+    BulkCreateUserItemsDto,
+    BulkCreateUserItemsResponseDto,
     CreateUserItemDto,
     ItemCondition,
     OwnershipStatus,
@@ -146,6 +148,154 @@ export class UserItemService {
     }
 
     return this.findById(userItem.Id);
+  }
+
+  /**
+   * Bulk-create copies for many items in a single transaction.
+   * Designed for the "rapid checklist tap" flow: the client batches taps over a
+   * debounce window and sends one request, drastically reducing API pressure
+   * and eliminating per-item race conditions on the `copia N` counter.
+   *
+   * Constraints:
+   *  - At most 200 copies total per request (sum of Count across entries).
+   *  - Each entry's UserCollectionId is validated to belong to the actor.
+   *  - Returns a CopiesByItemId map so the client can reconcile state without
+   *    a heavy refetch.
+   */
+  async bulkCreate(
+    dto: BulkCreateUserItemsDto,
+    actorId: string,
+  ): Promise<BulkCreateUserItemsResponseDto> {
+    if (!actorId) throw new BadRequestException('Actor id is required');
+    if (!Array.isArray(dto.Entries) || dto.Entries.length === 0) {
+      return { Created: 0, CopiesByItemId: {} };
+    }
+
+    const MAX_COPIES_PER_REQUEST = 200;
+    const MAX_COPIES_PER_ENTRY = 50;
+
+    // Normalize: collapse duplicate ItemIds into a single entry summing Count.
+    const normalized = new Map<string, { ItemId: string; UserCollectionId?: string; Count: number; Status?: OwnershipStatus; Condition?: ItemCondition; AcquisitionType?: AcquisitionType }>();
+    let totalRequested = 0;
+    for (const entry of dto.Entries) {
+      if (!entry?.ItemId) continue;
+      const count = Math.min(Math.max(1, Number(entry.Count) || 1), MAX_COPIES_PER_ENTRY);
+      const key = `${entry.ItemId}::${entry.UserCollectionId || ''}`;
+      const existing = normalized.get(key);
+      if (existing) {
+        existing.Count = Math.min(existing.Count + count, MAX_COPIES_PER_ENTRY);
+      } else {
+        normalized.set(key, {
+          ItemId: entry.ItemId,
+          UserCollectionId: entry.UserCollectionId,
+          Count: count,
+          Status: entry.Status,
+          Condition: entry.Condition,
+          AcquisitionType: entry.AcquisitionType,
+        });
+      }
+      totalRequested += count;
+      if (totalRequested > MAX_COPIES_PER_REQUEST) {
+        throw new BadRequestException(`Bulk request exceeds ${MAX_COPIES_PER_REQUEST} copies`);
+      }
+    }
+
+    const entries = Array.from(normalized.values());
+    if (entries.length === 0) return { Created: 0, CopiesByItemId: {} };
+
+    // Pre-flight: validate items exist and (when provided) collections belong to actor and match item.
+    const itemIds = Array.from(new Set(entries.map((e) => e.ItemId)));
+    const collectionIds = Array.from(
+      new Set(entries.map((e) => e.UserCollectionId).filter((v): v is string => !!v)),
+    );
+
+    const [items, userCollections, existingCounts] = await Promise.all([
+      this.prismaService.item.findMany({
+        where: { id: { in: itemIds } },
+        select: { id: true, collectionId: true },
+      }),
+      collectionIds.length
+        ? this.prismaService.userCollection.findMany({
+            where: { Id: { in: collectionIds }, UserId: actorId },
+            select: { Id: true, CollectionId: true },
+          })
+        : Promise.resolve([] as Array<{ Id: string; CollectionId: string }>),
+      this.prismaService.userItem.groupBy({
+        by: ['ItemId'],
+        where: { UserId: actorId, ItemId: { in: itemIds } },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const itemById = new Map(items.map((i) => [i.id, i]));
+    const userCollectionById = new Map(userCollections.map((uc) => [uc.Id, uc]));
+    const counterByItem = new Map<string, number>();
+    for (const row of existingCounts) {
+      counterByItem.set(row.ItemId as string, Number(row._count?._all || 0));
+    }
+
+    // Validate up front so the transaction has no surprises.
+    for (const entry of entries) {
+      const item = itemById.get(entry.ItemId);
+      if (!item) throw new NotFoundException(`Item with id ${entry.ItemId} not found`);
+      if (entry.UserCollectionId) {
+        const uc = userCollectionById.get(entry.UserCollectionId);
+        if (!uc) {
+          throw new BadRequestException(`UserCollectionId ${entry.UserCollectionId} is invalid for this actor`);
+        }
+        if (String(uc.CollectionId) !== String((item as any).collectionId || '')) {
+          throw new BadRequestException('UserCollectionId does not belong to the same collection as ItemId');
+        }
+      }
+    }
+
+    // Build all `userItem.create` rows, assigning sequential `copia N` nicknames.
+    type RowData = {
+      UserId: string;
+      ItemId: string;
+      UserCollectionId?: string;
+      Status: string;
+      AcquisitionType: string;
+      Condition: string;
+      Currency: string;
+      Nickname: string;
+    };
+    const rows: RowData[] = [];
+    const copiesByItemId: Record<string, number> = {};
+    for (const entry of entries) {
+      let counter = counterByItem.get(entry.ItemId) || 0;
+      for (let i = 0; i < entry.Count; i++) {
+        counter += 1;
+        const nickname = this.normalizeNickname(`copia ${counter}`) || `copia ${counter}`;
+        rows.push({
+          UserId: actorId,
+          ItemId: entry.ItemId,
+          UserCollectionId: entry.UserCollectionId,
+          Status: entry.Status || 'Active',
+          AcquisitionType: entry.AcquisitionType || 'ManualEntry',
+          Condition: entry.Condition || 'NearMint',
+          Currency: 'USD',
+          Nickname: nickname,
+        });
+      }
+      counterByItem.set(entry.ItemId, counter);
+      copiesByItemId[entry.ItemId] = counter;
+    }
+
+    if (rows.length === 0) return { Created: 0, CopiesByItemId: copiesByItemId };
+
+    // Single transaction: prisma.createMany skips returning rows but is dramatically
+    // faster than N round trips and keeps the operation atomic.
+    await this.prismaService.userItem.createMany({ data: rows as any });
+
+    // Fire-and-forget catalog stats refresh per distinct item.
+    for (const itemId of itemIds) {
+      void this.catalogStats.recalculateOnItemEntry(itemId);
+    }
+
+    this.logger.log(`bulkCreate user=${actorId} items=${itemIds.length} copies=${rows.length}`);
+
+    return { Created: rows.length, CopiesByItemId: copiesByItemId };
   }
 
   async findById(id: string): Promise<UserItemResponseDto> {

@@ -432,6 +432,59 @@ export class CreateUserItemDto {
   SourceTransactionId?: string;
 }
 
+export class BulkUserItemEntryDto {
+  @ApiProperty({ example: 'uuid-item-id' })
+  @IsUUID()
+  ItemId: string;
+
+  @ApiPropertyOptional({ example: 'uuid-user-collection-id' })
+  @IsOptional()
+  @IsUUID()
+  UserCollectionId?: string;
+
+  @ApiPropertyOptional({ example: 1, description: 'Number of copies to create for this item (defaults to 1, max 50 per entry)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  Count?: number;
+
+  @ApiPropertyOptional({ enum: OwnershipStatus, example: OwnershipStatus.Active })
+  @IsOptional()
+  @IsEnum(OwnershipStatus)
+  Status?: OwnershipStatus;
+
+  @ApiPropertyOptional({ enum: ItemCondition, example: ItemCondition.NearMint })
+  @IsOptional()
+  @IsEnum(ItemCondition)
+  Condition?: ItemCondition;
+
+  @ApiPropertyOptional({ enum: AcquisitionType, example: AcquisitionType.ManualEntry })
+  @IsOptional()
+  @IsEnum(AcquisitionType)
+  AcquisitionType?: AcquisitionType;
+}
+
+export class BulkCreateUserItemsDto {
+  @ApiPropertyOptional({ example: 'uuid-user-id', description: 'Resolved server-side from the actor; ignored if provided' })
+  @IsOptional()
+  @IsUUID()
+  UserId?: string;
+
+  @ApiProperty({ type: () => [BulkUserItemEntryDto], description: 'Items to add. Same ItemId may repeat or use Count for multiple copies.' })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BulkUserItemEntryDto)
+  Entries: BulkUserItemEntryDto[];
+}
+
+export class BulkCreateUserItemsResponseDto {
+  @ApiProperty({ example: 12 })
+  Created: number;
+
+  @ApiProperty({ example: { 'item-uuid-1': 2, 'item-uuid-2': 1 }, description: 'Map of itemId to total copies the user now owns' })
+  CopiesByItemId: Record<string, number>;
+}
+
 export class UpdateUserItemDto {
   @ApiPropertyOptional({
     enum: OwnershipStatus,

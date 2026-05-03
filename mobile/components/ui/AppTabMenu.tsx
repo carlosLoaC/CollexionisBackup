@@ -325,7 +325,7 @@ export function AppTabMenu() {
             <Pressable
               key={item.key}
               onPress={() => {
-                router.push(`/(tabs)/${item.key}` as never);
+                router.navigate(`/(tabs)/${item.key}` as never);
                 snapProgress(0);
               }}
               style={[styles.item, { paddingVertical: itemVerticalPadding, gap: itemGap }]}
@@ -337,10 +337,11 @@ export function AppTabMenu() {
                   { transform: [{ translateY: labelTranslate }] },
                 ]}
               >
-                <Text style={[styles.label, { color: tint, fontSize: menuLabelSize }]} numberOfLines={1}>
+                <Text style={[styles.label, { color: tint, fontSize: menuLabelSize, fontWeight: focused ? '700' : '600' }]} numberOfLines={1}>
                   {item.label}
                 </Text>
               </Animated.View>
+              {focused ? <View style={[styles.activeDot, { backgroundColor: activeTint }]} /> : null}
             </Pressable>
           );
         })}
@@ -384,15 +385,16 @@ export function AppTabMenu() {
                   <Pressable
                     key={item.key}
                     onPress={() => {
-                      router.push(`/(tabs)/${item.key}` as never);
+                      router.navigate(`/(tabs)/${item.key}` as never);
                       snapProgress(0);
                     }}
                     style={[styles.item, { paddingVertical: itemVerticalPadding, gap: itemGap }]}
                   >
                     {renderMenuIcon(item, tint, focused)}
-                    <Text style={[styles.label, { color: tint, fontSize: menuLabelSize }]} numberOfLines={1}>
+                    <Text style={[styles.label, { color: tint, fontSize: menuLabelSize, fontWeight: focused ? '700' : '600' }]} numberOfLines={1}>
                       {item.label}
                     </Text>
+                    {focused ? <View style={[styles.activeDot, { backgroundColor: activeTint }]} /> : null}
                   </Pressable>
                 );
               })}
@@ -444,16 +446,16 @@ const styles = StyleSheet.create({
   },
   label: {
     fontWeight: '600',
-    letterSpacing: 0.15,
-    textShadowColor: 'rgba(0,0,0,0.28)',
-    textShadowOffset: { width: 0, height: 0.5 },
-    textShadowRadius: 1.2,
+    letterSpacing: 0.35,
+  },
+  activeDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    marginTop: 3,
   },
   labelWrap: {
     minHeight: 16,
-  },
-  hiddenLabel: {
-    opacity: 0,
   },
   notificationIconWrap: {
     position: 'relative',

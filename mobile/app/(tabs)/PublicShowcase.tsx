@@ -4,15 +4,15 @@ import { CollectionInspector } from '@/components/inspectors/Collection.inspecto
 import { ItemInspector } from '@/components/inspectors/Item.inspector';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useCurrencyRates } from '@/hooks/use-currency-rates';
+import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { useI18n } from '@/contexts/I18nContext';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { socialApi, tradingApi, type HomeFeedCard, type MarketplaceItem } from '@collexionis/lib';
-import { TabLoadingState } from '@/components/ui/TabLoadingState';
+import { ApiDataTab } from '@/components/ui/ApiDataTab';
+import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
-import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { useAuth } from '@/contexts/AuthContext';
-import { useFocusEffect } from 'expo-router';
-import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -83,7 +83,7 @@ export default function PublicShowcaseScreen() {
   const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
   const [offerAmount, setOfferAmount] = useState('');
   const { preferredCurrency, convertAmount, refreshCurrencyContext } = useCurrencyRates(profileAuthUserId);
-  const publicShowcaseWelcome = useTabWelcomeContent('PublicShowcase');
+  const headerOwnerId = 'Tab:PublicShowcase';
 
   const swipe = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
@@ -775,6 +775,11 @@ export default function PublicShowcaseScreen() {
           collectionMarketValue={item.collectionMarketValue}
           collectionInventoryValue={item.collectionInventoryValue}
           currency={item.currency}
+          status={item.status}
+          publisherName={item.publisherName}
+          year={item.collectionYear}
+          itemsCount={item.itemsCount}
+          ownedItemsCount={item.ownedItemsCount}
           cardWidthOverride={cardWidth}
           cardHeightOverride={cardHeight}
           matchLevel={matchLevel}
@@ -804,6 +809,9 @@ export default function PublicShowcaseScreen() {
         templateMarketValue={item.templateMarketValue ?? item.marketAvgPrice}
         inventoryValue={item.inventoryValue ?? item.currentEstimatedValue}
         currency={item.currency}
+        status={item.status}
+        publisherName={item.publisherName}
+        year={item.collectionYear}
         cardWidthOverride={cardWidth}
         cardHeightOverride={cardHeight}
         matchLevel={matchLevel}
@@ -868,21 +876,48 @@ export default function PublicShowcaseScreen() {
 
   /* ---------------- DISCOVERY STACK VIEW ---------------- */
 
+  const router = useRouter();
+  const showcaseModeChips = useMemo(
+    () => [
+      {
+        key: 'mode-public',
+        icon: 'storefront' as const,
+        label: 'Comunidad',
+        tone: 'cta' as const,
+      },
+      {
+        key: 'mode-mine',
+        icon: 'grid' as const,
+        label: 'Mi vitrina',
+        tone: 'info' as const,
+        onPress: () => router.navigate('/(tabs)/MyShowcase' as never),
+      },
+    ],
+    [router],
+  );
+
+  const showcaseHeaderOverlay = useMemo(
+    () => <CollectorLayerHeader title="menu.items.PublicShowcase" header={{ chips: showcaseModeChips }} />,
+    [showcaseModeChips],
+  );
+
+  useHeaderOverlay({ ownerId: headerOwnerId, content: showcaseHeaderOverlay, priority: 20 });
+
+  // Welcome / Welcome+Error / Loading -> patron canonico unificado del ecosistema
+  if (loading || error || deckItems.length === 0) {
+    return (
+      <ApiDataTab
+        title="menu.items.PublicShowcase"
+        loading={loading}
+        error={error}
+        onRefresh={() => void fetchMarketplace()}
+      >
+        {/* empty -> ApiDataTab renders TabWelcome automatically */}
+      </ApiDataTab>
+    );
+  }
+
   const renderDiscoveryStack = () => {
-    if (loading) {
-      return (
-        <TabLoadingState />
-      );
-    }
-
-    if (deckItems.length === 0) {
-      return (
-        <View style={styles.emptyWelcomeWrap}>
-          <TabWelcome content={publicShowcaseWelcome} />
-        </View>
-      );
-    }
-
     const getDeckItem = (offset: number) => {
       const length = deckItems.length;
       return deckItems[(deckIndex + offset + length) % length];
@@ -921,12 +956,6 @@ export default function PublicShowcaseScreen() {
     <TabScreen respectLayerSpacing={false}>
       <View style={styles.container}>
         <SafeAreaView style={{ flex: 1 }} edges={['left', 'right']}>
-          {error ? (
-            <View style={[styles.alertBox, { borderColor: palette.destructive, backgroundColor: `${palette.destructive}22` }]}>
-              <Text style={[styles.alertText, { color: palette.destructive }]}>{error}</Text>
-            </View>
-          ) : null}
-
           <View
             style={styles.contentLayer}
           >

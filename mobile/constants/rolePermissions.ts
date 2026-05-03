@@ -48,6 +48,7 @@ export type MenuTab =
   | 'Roles'
   | 'Permissions'
   | 'Health'
+  | 'Wallet'
   | 'Settings';
 
 export interface RolePermissions {
@@ -72,7 +73,6 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
       'MyShowcase',
       'PublicShowcase',
       'Wishlist',
-      'Transactions',
       'Offers',
       'Wiki',
       'Votations',
@@ -82,8 +82,9 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
       'Conversations',
       'Dashboard',
       'Search',
+      'Wallet',
+      'Reputation',
       'Profile',
-      'Settings',
       'Notifications',
     ],
     canCreateCollection: true,

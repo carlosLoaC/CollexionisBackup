@@ -94,9 +94,7 @@ export default function Screen() {
 
   return (
     <ApiDataTab title="menu.items.Dashboard" loading={loading} refreshing={refreshing} error={error} onRefresh={() => void load('refresh')}>
-      {statEntries.length === 0 ? (
-        <TabWelcome content={dashboardWelcome} />
-      ) : (
+      {statEntries.length === 0 ? null : (
         <>
           <View style={[styles.header, { borderColor: palette.steelGray, backgroundColor: `${palette.card}66` }]}>
             <ThemedText style={[styles.headerTitle, { color: palette.ivoryWhite }]}>Resumen General</ThemedText>

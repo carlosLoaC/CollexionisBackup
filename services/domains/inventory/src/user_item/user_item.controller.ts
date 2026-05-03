@@ -1,5 +1,6 @@
 import {
     AcquisitionType,
+    BulkCreateUserItemsDto,
     CreateUserItemDto,
     ItemCondition,
     OwnershipStatus,
@@ -41,6 +42,18 @@ export class UserItemController {
     const actorId = resolveActorId(req);
     const liteMode = String(lite || '').trim() === '1' || String(lite || '').trim().toLowerCase() === 'true';
     return this.userItemService.create({ ...dto, UserId: actorId }, { lite: liteMode });
+  }
+
+  @Post('batch')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Bulk create user items (debounced checklist flow)' })
+  @ApiResponse({ status: 201, description: 'User items created in a single transaction' })
+  async createBatch(
+    @Req() req: Request,
+    @Body() dto: BulkCreateUserItemsDto,
+  ) {
+    const actorId = resolveActorId(req);
+    return this.userItemService.bulkCreate(dto, actorId);
   }
 
   @Get('marketplace')

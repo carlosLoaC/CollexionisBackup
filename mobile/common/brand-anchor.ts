@@ -46,7 +46,7 @@ export function computeBrandAnchor({ width, height, topInset, bottomInset }: Bra
 	const orientationCompression = width > height ? 0.86 : 1;
 	const headerScale = clamp(horizontalScale * verticalScale * orientationCompression, 0.66, 1.2);
 
-	const markSize = clamp(Math.round(110 * headerScale), 84, 140);
+	const markSize = clamp(Math.round(150 * headerScale), 116, 190);
 	// Must mirror BrandLockup locked proportions.
 	const wordmarkSize = Math.round(markSize * 0.26);
 	const wordmarkSpacing = wordmarkSize * 0.38;

@@ -1,4 +1,4 @@
-name: Web Gated CI/CD
+name: Web Gated CI
 
 on:
   pull_request:
@@ -16,11 +16,6 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
   workflow_dispatch:
-    inputs:
-      deploy:
-        description: 'Run production deploy after predeploy'
-        required: false
-        default: 'true'
 
 concurrency:
   group: web-gated-${{ github.ref }}
@@ -29,6 +24,9 @@ concurrency:
 permissions:
   contents: read
 
+# NOTE: This workflow ONLY validates web (build + tests).
+# Production deploy is performed locally via `pnpm prod:web` /
+# `scripts/deploy-web-local.mjs`. CI does NOT push to Vercel.
 jobs:
   web-predeploy:
     name: Web Predeploy
@@ -62,132 +60,3 @@ jobs:
 
       - name: Run web unit tests
         run: pnpm --filter @collexionis/web test:unit
-
-  web-deploy:
-    name: Web Deploy Production
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy == 'true')
-    needs: web-predeploy
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      VERCEL_GIT_COMMIT_AUTHOR_NAME: Carlos Mario Loaiza Cifuentes
-      VERCEL_GIT_COMMIT_AUTHOR_EMAIL: collexionis@outlook.com
-      GIT_AUTHOR_NAME: Carlos Mario Loaiza Cifuentes
-      GIT_AUTHOR_EMAIL: collexionis@outlook.com
-      GIT_COMMITTER_NAME: Carlos Mario Loaiza Cifuentes
-      GIT_COMMITTER_EMAIL: collexionis@outlook.com
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.26.2
-
-      - name: Validate Vercel secrets
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          set -euo pipefail
-          [ -n "${VERCEL_TOKEN:-}" ] || { echo "Missing secret: VERCEL_TOKEN"; exit 1; }
-          [ -n "${VERCEL_ORG_ID:-}" ] || { echo "Missing secret: VERCEL_ORG_ID"; exit 1; }
-          [ -n "${VERCEL_PROJECT_ID:-}" ] || { echo "Missing secret: VERCEL_PROJECT_ID"; exit 1; }
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build shared lib
-        run: pnpm --filter @collexionis/lib build
-
-      - name: Sync web env to Vercel production
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          set -euo pipefail
-          node <<'NODE'
-          const fs = require('fs');
-          const { spawnSync } = require('child_process');
-
-          const envCandidates = ['web/.env', 'web/vercel.production.vars'];
-          const envPath = envCandidates.find((candidate) => fs.existsSync(candidate));
-          if (!envPath) {
-            console.error(`No env source found. Expected one of: ${envCandidates.join(', ')}`);
-            process.exit(1);
-          }
-
-          console.log(`Using env source: ${envPath}`);
-          const text = fs.readFileSync(envPath, 'utf8');
-          const pairs = text
-            .split(/\r?\n/)
-            .map((line) => line.trim())
-            .filter((line) => line && !line.startsWith('#'))
-            .map((line) => {
-              const i = line.indexOf('=');
-              if (i < 0) return null;
-              return [line.slice(0, i), line.slice(i + 1)];
-            })
-            .filter(Boolean);
-
-          const run = (args, input) =>
-            spawnSync('npx', ['-y', 'vercel', ...args], {
-              encoding: 'utf8',
-              input,
-              env: process.env,
-            });
-
-          for (const [key, value] of pairs) {
-            const rm = run(['env', 'rm', key, 'production', '--yes', '--cwd', 'web', '--token', process.env.VERCEL_TOKEN]);
-            const rmOut = `${rm.stdout || ''}\n${rm.stderr || ''}`;
-            if (rm.status !== 0 && !/not found/i.test(rmOut)) {
-              process.stdout.write(rm.stdout || '');
-              process.stderr.write(rm.stderr || '');
-              console.error(`Failed removing existing ${key}`);
-              process.exit(rm.status ?? 1);
-            }
-
-            const add = run(
-              ['env', 'add', key, 'production', '--cwd', 'web', '--token', process.env.VERCEL_TOKEN],
-              `${value}\n`,
-            );
-
-            process.stdout.write(add.stdout || '');
-            process.stderr.write(add.stderr || '');
-
-            if (add.status !== 0) {
-              console.error(`Failed adding ${key}`);
-              process.exit(add.status ?? 1);
-            }
-          }
-
-          console.log(`Synced ${pairs.length} env vars to Vercel production.`);
-          NODE
-
-      - name: Normalize CI git author
-        run: |
-          set -euo pipefail
-          git config --global user.name "$GIT_AUTHOR_NAME"
-          git config --global user.email "$GIT_AUTHOR_EMAIL"
-
-      - name: Pull production env
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: npx -y vercel pull --yes --environment=production --cwd web --token "$VERCEL_TOKEN"
-
-      - name: Deploy to Vercel production
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: npx -y vercel deploy --prod --yes --token "$VERCEL_TOKEN"

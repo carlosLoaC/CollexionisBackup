@@ -1,5 +1,6 @@
+import { formatPublisherYearLine, getFeatureCardMetrics } from '@/components/features/feature-layout';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
-import { Fonts, withAlpha } from '@/constants/globals';
+import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { useI18n } from '@/contexts/I18nContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import React, { useEffect, useMemo, useRef } from 'react';
@@ -12,9 +13,12 @@ import {
     StyleSheet,
     Text,
     TouchableOpacity,
+    useWindowDimensions,
     View,
     ViewStyle,
 } from 'react-native';
+
+export type ShowcaseStatus = 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading';
 
 export interface CollectionShowcaseCardProps {
   name: string;
@@ -26,6 +30,11 @@ export interface CollectionShowcaseCardProps {
   collectionMarketValue?: number;
   collectionInventoryValue?: number;
   currency?: string;
+  status?: ShowcaseStatus;
+  publisherName?: string;
+  year?: number;
+  itemsCount?: number;
+  ownedItemsCount?: number;
   onSelect?: () => void;
   onAction?: () => void;
   actionLabel?: string;
@@ -56,6 +65,11 @@ export function CollectionShowcaseCard({
   collectionMarketValue,
   collectionInventoryValue,
   currency = 'USD',
+  status,
+  publisherName,
+  year,
+  itemsCount,
+  ownedItemsCount,
   onSelect,
   onAction,
   actionLabel,
@@ -91,35 +105,47 @@ export function CollectionShowcaseCard({
         return new Intl.NumberFormat('es-CO', {
           style: 'currency',
           currency,
-          maximumFractionDigits: 2,
+          maximumFractionDigits: 0,
         }).format(Number(value));
       },
     [currency, t]
   );
 
   const distanceLine = useMemo(() => {
-    if (!Number.isFinite(Number(distanceKm))) return t('publicShowcase.card.notAvailable');
+    if (!Number.isFinite(Number(distanceKm))) return '';
     const numericDistance = Number(distanceKm);
-    if (numericDistance < 1) return `${distanceLabel || ''}${distanceLabel ? ' · ' : ''}~${Math.round(numericDistance * 1000)} m`;
-    return `${distanceLabel || ''}${distanceLabel ? ' · ' : ''}~${numericDistance.toFixed(1)} km`;
-  }, [distanceKm, distanceLabel, t]);
+    const distanceText = numericDistance < 1
+      ? `~${Math.round(numericDistance * 1000)} m`
+      : `~${numericDistance.toFixed(1)} km`;
+    const label = (distanceLabel || '').trim();
+    return label ? `${label} · ${distanceText}` : distanceText;
+  }, [distanceKm, distanceLabel]);
 
-  const normalizedTag = useMemo(
-    () => String(tagName || '').trim() || t('publicShowcase.card.tagFallback'),
-    [tagName, t]
-  );
+  // Match state is conveyed visually by the card aura (static for partial,
+  // pulsing for full match) — no textual pill needed.
 
   const baseCardHeight = 460;
   const cardHeight = cardHeightOverride ?? baseCardHeight;
-  const cardWidth = cardWidthOverride ?? Math.round(cardHeight * SHOWCASE_CARD_RATIO);
-  const imageHeight = imageHeightOverride ?? Math.round(cardHeight * 0.5);
-  const cardScale = Math.max(0.82, Math.min(1.35, cardHeight / baseCardHeight));
-  const typographyScale = Math.max(1.02, Math.min(1.5, cardScale * 1.2));
+  const cardWidthResolved = cardWidthOverride ?? Math.round(cardHeight * SHOWCASE_CARD_RATIO);
+  const imageHeightResolved = imageHeightOverride ?? Math.round(cardHeight * 0.46);
+  const { width: screenWidth } = useWindowDimensions();
+  const metrics = getFeatureCardMetrics(screenWidth, 'compact', cardWidthResolved, imageHeightResolved);
+  const cardWidth = metrics.cardWidth;
+  const imageHeight = metrics.imageHeight;
+  const {
+    layoutScale,
+    paddingHorizontal,
+    paddingTop,
+    paddingBottom,
+    titleFontSize,
+    titleLineHeight,
+    titleBlockHeight,
+    metaFontSize,
+  } = metrics;
   const isMatch = matchLevel === 'match';
   const isFullMatch = matchLevel === 'full-match';
   const hasAura = isMatch || isFullMatch;
   const shouldPulseAura = isFullMatch && pulseAura;
-  const shouldPulseButton = shouldPulseAura;
   const targetAuraVisible = auraEnabled && hasAura;
   const auraColor = palette.uiBadgeAccentText;
   const auraBaseOpacity = isFullMatch ? 1 : 0.7;
@@ -140,165 +166,70 @@ export function CollectionShowcaseCard({
   useEffect(() => {
     auraPulse.stopAnimation();
     auraPulse.setValue(0);
-
-    if (!shouldPulseAura || !targetAuraVisible) {
-      return undefined;
-    }
-
+    if (!shouldPulseAura || !targetAuraVisible) return undefined;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(auraPulse, {
-          toValue: 1,
-          duration: 1050,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(auraPulse, {
-          toValue: 0,
-          duration: 1050,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
+        Animated.timing(auraPulse, { toValue: 1, duration: 1050, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(auraPulse, { toValue: 0, duration: 1050, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
       ])
     );
-
     loop.start();
-    return () => {
-      loop.stop();
-      auraPulse.stopAnimation();
-      auraPulse.setValue(0);
-    };
+    return () => { loop.stop(); auraPulse.stopAnimation(); auraPulse.setValue(0); };
   }, [auraPulse, shouldPulseAura, targetAuraVisible]);
 
   useEffect(() => {
     auraVisibility.stopAnimation();
     auraIntro.stopAnimation();
-
     if (!targetAuraVisible) {
       auraIntro.setValue(0);
-      Animated.timing(auraVisibility, {
-        toValue: 0,
-        duration: 90,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
+      Animated.timing(auraVisibility, { toValue: 0, duration: 90, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       return;
     }
-
     auraVisibility.setValue(0);
     auraIntro.setValue(0);
     Animated.parallel([
-      Animated.timing(auraVisibility, {
-        toValue: 1,
-        duration: 620,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(auraIntro, {
-        toValue: 1,
-        duration: 760,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
+      Animated.timing(auraVisibility, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(auraIntro, { toValue: 1, duration: 760, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]).start();
   }, [auraIntro, auraVisibility, targetAuraVisible]);
 
-  const pulseScale = auraPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.04],
-  });
-  const pulseOpacity = auraPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.82, 1],
-  });
-  const buttonPulseScale = auraPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.035],
-  });
-  const buttonPulseOpacity = auraPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.9],
-  });
-  const auraIntroScale = auraIntro.interpolate({
-    inputRange: [0, 1],
-    outputRange: [cardWidth / auraWidth, 1],
-  });
+  const pulseScale = auraPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
+  const pulseOpacity = auraPulse.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] });
+  const auraIntroScale = auraIntro.interpolate({ inputRange: [0, 1], outputRange: [cardWidth / auraWidth, 1] });
 
-  const paddingHorizontal = Math.round(18 * cardScale);
-  const paddingTop = Math.round(12 * cardScale);
-  const paddingBottom = Math.round(14 * cardScale);
-  const titleFontSize = Math.max(19, Math.round(22 * typographyScale));
-  const titleLineHeight = Math.max(24, Math.round(titleFontSize * 1.18));
-  const titleBlockHeight = titleLineHeight * 2;
-  const eyebrowFontSize = Math.max(10, Math.round(11.5 * typographyScale));
-  const metaFontSize = Math.max(11, Math.round(11 * typographyScale));
-  const metricLabelSize = Math.max(9, Math.round(metaFontSize * 0.88));
-  const metricValueSize = Math.max(11, Math.round(metaFontSize * 1.08));
-  const gapTop = Math.round(8 * cardScale);
-  const actionMinHeight = Math.round(38 * cardScale);
-  const actionMinWidth = Math.max(100, Math.round(cardWidth * 0.3));
-  const actionBorderRadius = Math.max(10, Math.round(cardWidth * 0.04));
-  const actionPaddingHorizontal = Math.max(10, Math.round(cardWidth * 0.05));
-  const actionFontSize = Math.round(14 * typographyScale);
-  const placeholderFontSize = Math.max(10, Math.round(12 * cardScale));
-  const uiSansFont = Fonts.sans || Fonts.serifSemiBold || Fonts.serif;
-  const matchLabel = isFullMatch
-    ? t('publicShowcase.match.perfect')
-    : isMatch
-      ? t('publicShowcase.match.needed')
-      : null;
-  const priceSignal = useMemo(() => {
-    const market = Number(collectionMarketValue);
-    const ask = Number(collectionInventoryValue);
-    if (!Number.isFinite(market) || market <= 0 || !Number.isFinite(ask) || ask <= 0) {
-      return {
-        label: t('publicShowcase.card.priceSignal.unknown'),
-        tone: 'neutral' as const,
-      };
-    }
-    const ratio = ask / market;
-    if (ratio <= 0.9) {
-      return {
-        label: t('publicShowcase.card.priceSignal.deal'),
-        tone: 'good' as const,
-      };
-    }
-    if (ratio <= 1.1) {
-      return {
-        label: t('publicShowcase.card.priceSignal.fair'),
-        tone: 'neutral' as const,
-      };
-    }
-    return {
-      label: t('publicShowcase.card.priceSignal.high'),
-      tone: 'warn' as const,
-    };
-  }, [collectionInventoryValue, collectionMarketValue, t]);
+  const sansFont = Fonts.sans || Fonts.serifSemiBold || Fonts.serif;
+  const serifFont = Fonts.serifSemiBold || Fonts.serif;
+
+  const priceLabelSize = metaFontSize;
+  const priceValueSize = Math.round(titleFontSize * 1.05);
+  const progressLeftSize = Math.round(13 * layoutScale);
+  const progressRightSize = Math.round(15 * layoutScale);
+  const progressBarH = Math.max(4, Math.round(5 * layoutScale));
+  const buttonHeight = Math.round(40 * layoutScale);
+  const buttonFont = Math.max(12, Math.round(13 * layoutScale));
+  const rowGap = Math.round(8 * layoutScale);
+
+  const safeOwned = Math.max(0, Number(ownedItemsCount) || 0);
+  const safeTotal = Math.max(0, Number(itemsCount) || 0);
+  const showRatio = safeTotal > 0;
+  const tag = String(tagName || '').trim();
+  const publisherLine = formatPublisherYearLine(publisherName, year);
+  const hasPublisherLine = publisherLine && publisherLine !== '\u2014';
+
+  const monogramChar = (tag || String(name || '').trim()).charAt(0).toUpperCase() || '·';
+
+
+  const buttonText = actionLoading ? t('transactions.actions.processing') : (actionLabel || '');
 
   return (
-    <Animated.View
-      style={[
-        styles.auraWrap,
-        {
-          width: cardWidth,
-        },
-      ]}
-    >
+    <Animated.View style={[styles.auraWrap, { width: cardWidth }]}>
       <Animated.View
         pointerEvents="none"
         style={[
           styles.auraLayer,
-          {
-            top: -glowThickness,
-            right: -glowThickness,
-            bottom: -glowThickness,
-            left: -glowThickness,
-          },
+          { top: -glowThickness, right: -glowThickness, bottom: -glowThickness, left: -glowThickness },
           shouldPulseAura
-            ? {
-              opacity: Animated.multiply(auraVisibility, pulseOpacity),
-              transform: [{ scale: Animated.multiply(auraIntroScale, pulseScale) }],
-            }
+            ? { opacity: Animated.multiply(auraVisibility, pulseOpacity), transform: [{ scale: Animated.multiply(auraIntroScale, pulseScale) }] }
             : { opacity: auraVisibility, transform: [{ scale: auraIntroScale }] },
         ]}
       >
@@ -310,7 +241,6 @@ export function CollectionShowcaseCard({
               height: auraHeight,
               borderRadius: auraRadius,
               opacity: auraBaseOpacity,
-              backgroundColor: 'transparent',
               shadowColor: auraColor,
               shadowOpacity: auraShadowOpacity,
               shadowRadius: auraShadowRadius,
@@ -322,7 +252,7 @@ export function CollectionShowcaseCard({
       </Animated.View>
 
       <TouchableOpacity
-        activeOpacity={0.85}
+        activeOpacity={0.9}
         style={[
           styles.card,
           {
@@ -349,7 +279,7 @@ export function CollectionShowcaseCard({
           colors={[withAlpha(palette.uiCardGlow, 0.12), 'transparent']}
           start={{ x: 0.5, y: -0.15 }}
           end={{ x: 0.5, y: 0.6 }}
-          style={styles.glowOverlay}
+          style={StyleSheet.absoluteFillObject}
         />
         {showInnerFrame ? (
           <View
@@ -367,192 +297,199 @@ export function CollectionShowcaseCard({
           />
         ) : null}
 
+        {/* IMAGE — clean, no overlays */}
         <View style={[styles.imageContainer, { height: imageHeight }]}>
           {imageUrl ? (
             <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
           ) : (
-            <View style={[styles.imagePlaceholder, { backgroundColor: withAlpha(palette.uiCardOverlay, 0.75) }]}>
-              <Text style={[styles.placeholderText, { color: palette.uiMeta, fontSize: placeholderFontSize }]}>Sin imagen</Text>
-            </View>
-          )}
-
-          <LinearGradient
-            colors={[
-              'transparent',
-              withAlpha(palette.uiCardOverlay, 0.4),
-              withAlpha(palette.uiCardOverlay, 0.88),
-            ]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 1 }}
-            style={styles.gradientOverlay}
-          />
-        </View>
-
-        <View style={[styles.contentContainer, { paddingHorizontal, paddingTop, paddingBottom }]}>
-          <View style={styles.headerBlock}>
-            <View style={styles.eyebrowRow}>
+            <View style={[styles.imagePlaceholder, { backgroundColor: withAlpha(palette.uiCardOverlay, 0.55) }]}>
               <Text
-                style={[
-                  styles.collectionEyebrow,
-                  {
-                    color: palette.uiBadgeAccentText,
-                    fontSize: eyebrowFontSize,
-                    fontFamily: uiSansFont,
-                  },
-                ]}
+                style={{
+                  color: withAlpha(palette.uiBadgeAccentText, 0.18),
+                  fontFamily: serifFont,
+                  fontStyle: 'italic',
+                  fontSize: Math.round(imageHeight * 0.42),
+                  lineHeight: Math.round(imageHeight * 0.42),
+                  letterSpacing: 1,
+                }}
                 numberOfLines={1}
               >
-                {normalizedTag}
+                {monogramChar}
               </Text>
-              {matchLabel ? (
+            </View>
+          )}
+        </View>
+
+        {/* CONTENT */}
+        <View style={[styles.content, { paddingHorizontal, paddingTop, paddingBottom: paddingBottom + 6 }]}>
+          {/* Title (serif, 2 lines) */}
+          <View style={[styles.titleWrap, { minHeight: titleBlockHeight }]}>
+            <Text
+              style={[
+                styles.title,
+                { color: palette.ivoryWhite, fontSize: titleFontSize, lineHeight: titleLineHeight, fontFamily: serifFont },
+              ]}
+              numberOfLines={2}
+            >
+              {name}
+            </Text>
+          </View>
+
+          {/* Tag line (gold) — aura conveys match state */}
+          <View style={styles.tagRow}>
+            <Text
+              style={[
+                styles.tag,
+                {
+                  color: palette.uiBadgeAccentText,
+                  fontSize: metaFontSize,
+                  minHeight: metaFontSize + 2,
+                  fontFamily: sansFont,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {tag || '\u00A0'}
+            </Text>
+          </View>
+
+          {/* Meta: publisher · year */}
+          {hasPublisherLine ? (
+            <Text
+              style={[styles.meta, { color: palette.uiMeta, fontSize: metaFontSize, fontFamily: sansFont }]}
+              numberOfLines={1}
+            >
+              {publisherLine}
+            </Text>
+          ) : null}
+
+          {/* Progress block */}
+          {showRatio ? (
+            <View style={[styles.progressBlock, { marginTop: rowGap }]}>
+              <View style={styles.progressLabelRow}>
+                <Text
+                  style={{ color: palette.uiMeta, fontSize: progressLeftSize, fontFamily: sansFont }}
+                  numberOfLines={1}
+                >
+                  <Text style={{ color: palette.uiBadgeAccentText, fontWeight: '700' }}>{safeOwned}</Text>
+                  <Text>{` / ${safeTotal}`}</Text>
+                </Text>
+                <Text
+                  style={{
+                    color: palette.uiBadgeAccentText,
+                    fontSize: progressRightSize,
+                    fontWeight: '700',
+                    fontFamily: sansFont,
+                  }}
+                >
+                  {`${progress}%`}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.progressBar,
+                  { height: progressBarH, backgroundColor: palette.uiProgressTrack, marginTop: 6 },
+                ]}
+              >
+                <LinearGradient
+                  colors={[withAlpha(palette.uiProgressStart, 0.92), withAlpha(palette.uiProgressEnd, 0.78)]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[styles.progressFill, { width: `${progress}%` }]}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          {/* Footer pinned to bottom: price + button */}
+          <View style={styles.footer}>
+            <View
+              style={[
+                styles.hairline,
+                { backgroundColor: withAlpha(palette.uiBadgeAccentText, 0.18) },
+              ]}
+            />
+            <View style={styles.priceBlock}>
+              <View style={styles.priceStack}>
+                <Text
+                  style={[
+                    styles.priceLabel,
+                    { color: palette.uiMeta, fontSize: priceLabelSize, fontFamily: sansFont },
+                  ]}
+                >
+                  {t('publicShowcase.card.price')}
+                </Text>
+                <Text
+                  style={[
+                    styles.priceValue,
+                    { color: palette.ivoryWhite, fontSize: priceValueSize, fontFamily: serifFont },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {formatMoney(collectionInventoryValue)}
+                </Text>
+              </View>
+              {distanceLine ? (
                 <View
                   style={[
-                    styles.matchPill,
-                    {
-                      backgroundColor: withAlpha(palette.uiBadgeBg, isFullMatch ? 0.88 : 0.7),
-                      borderColor: withAlpha(palette.uiBadgeBorder, isFullMatch ? 0.95 : 0.74),
-                    },
+                    styles.distancePill,
+                    { borderColor: withAlpha(palette.uiBadgeAccentText, 0.55) },
                   ]}
                 >
                   <Text
                     style={[
-                      styles.matchPillText,
+                      styles.distancePillText,
                       {
                         color: palette.uiBadgeAccentText,
-                        fontSize: Math.max(9, eyebrowFontSize - 1),
+                        fontSize: Math.max(10, metaFontSize - 1),
+                        fontFamily: sansFont,
                       },
                     ]}
                     numberOfLines={1}
                   >
-                    {matchLabel}
+                    {distanceLine}
                   </Text>
                 </View>
               ) : null}
             </View>
 
-            <View style={[styles.titleWrap, { minHeight: titleBlockHeight }]}>
-              <Text
+            {onAction && actionLabel ? (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={actionDisabled || actionLoading}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  onAction();
+                }}
                 style={[
-                  styles.title,
+                  styles.actionButton,
                   {
-                    color: palette.ivoryWhite,
-                    fontSize: titleFontSize,
-                    lineHeight: titleLineHeight,
-                    fontFamily: Fonts.serifSemiBold || Fonts.serif,
-                  },
-                ]}
-                numberOfLines={2}
-              >
-                {name}
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={[
-              styles.pricePanel,
-              {
-                marginTop: gapTop,
-                backgroundColor: withAlpha(palette.uiCardOverlay, 0.4),
-                borderColor: withAlpha(palette.uiCardBorderSoft, 0.72),
-              },
-            ]}
-          >
-            <View style={styles.priceHeadRow}>
-              <Text style={[styles.metricLabel, { color: palette.uiMeta, fontSize: metricLabelSize }]}>
-                {t('publicShowcase.card.price')}
-              </Text>
-              <View
-                style={[
-                  styles.priceSignalPill,
-                  {
-                    backgroundColor:
-                      priceSignal.tone === 'good'
-                        ? withAlpha(palette.collectorAccent, 0.22)
-                        : priceSignal.tone === 'warn'
-                          ? withAlpha(palette.destructive, 0.22)
-                          : withAlpha(palette.uiCardOverlay, 0.55),
-                    borderColor:
-                      priceSignal.tone === 'good'
-                        ? withAlpha(palette.collectorAccent, 0.62)
-                        : priceSignal.tone === 'warn'
-                          ? withAlpha(palette.destructive, 0.62)
-                          : withAlpha(palette.uiCardBorderSoft, 0.62),
+                    height: buttonHeight,
+                    backgroundColor: actionAccent
+                      ? palette.pastelGold
+                      : 'transparent',
+                    borderColor: actionAccent
+                      ? withAlpha(palette.pastelGold, 0.95)
+                      : withAlpha(palette.uiBadgeAccentText, 0.7),
+                    borderWidth: actionAccent ? 1.5 : 1,
+                    opacity: actionDisabled ? 0.5 : 1,
                   },
                 ]}
               >
                 <Text
                   style={[
-                    styles.priceSignalText,
+                    styles.actionText,
                     {
-                      color:
-                        priceSignal.tone === 'good'
-                          ? palette.collectorAccent
-                          : priceSignal.tone === 'warn'
-                            ? palette.destructive
-                            : palette.uiMeta,
+                      color: actionAccent ? palette.accentForeground : palette.uiBadgeAccentText,
+                      fontSize: buttonFont,
+                      fontFamily: sansFont,
                     },
                   ]}
+                  numberOfLines={1}
                 >
-                  {priceSignal.label}
+                  {buttonText}
                 </Text>
-              </View>
-            </View>
-            <Text style={[styles.metricValue, { color: palette.ivoryWhite, fontSize: metricValueSize }]} numberOfLines={1}>
-              {formatMoney(collectionInventoryValue)}
-            </Text>
-            <Text style={[styles.priceSubline, { color: palette.uiMeta }]} numberOfLines={1}>
-              {`${t('publicShowcase.card.marketValue')}: ${formatMoney(collectionMarketValue)}`}
-            </Text>
-            <Text style={[styles.priceSubline, { color: palette.uiMeta }]} numberOfLines={1}>
-              {`${t('publicShowcase.card.distance')}: ${distanceLine}`}
-            </Text>
-            <Text style={[styles.priceSubline, { color: palette.uiMeta }]} numberOfLines={1}>
-              {`${t('publicShowcase.card.completion')}: ${progress}%`}
-            </Text>
-          </View>
-
-          <View style={[styles.progressSection, { paddingTop: gapTop }]}>
-            {onAction && actionLabel ? (
-              <Animated.View
-                style={[
-                  shouldPulseButton ? { transform: [{ scale: buttonPulseScale }], opacity: buttonPulseOpacity } : undefined,
-                ]}
-              >
-                <TouchableOpacity
-                  activeOpacity={0.9}
-                  disabled={actionDisabled || actionLoading}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    onAction();
-                  }}
-                  style={[
-                    styles.actionButton,
-                    {
-                      width: '100%',
-                      minHeight: actionMinHeight,
-                      minWidth: actionMinWidth,
-                      borderRadius: actionBorderRadius,
-                      paddingHorizontal: actionPaddingHorizontal,
-                      backgroundColor: actionAccent ? withAlpha(palette.pastelGold, 0.75) : withAlpha(palette.uiCardOverlay, 0.5),
-                      borderColor: actionAccent ? withAlpha(palette.pastelGold, 0.9) : withAlpha(palette.uiCardBorder, 0.85),
-                      opacity: actionDisabled ? 0.6 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.actionText,
-                      {
-                        color: actionAccent ? palette.accentForeground : palette.ivoryWhite,
-                        fontSize: actionFontSize,
-                      },
-                    ]}
-                  >
-                    {actionLoading ? 'Procesando…' : actionLabel}
-                  </Text>
-                </TouchableOpacity>
-              </Animated.View>
+              </TouchableOpacity>
             ) : null}
           </View>
         </View>
@@ -562,146 +499,106 @@ export function CollectionShowcaseCard({
 }
 
 const styles = StyleSheet.create({
-  auraWrap: {
-    position: 'relative',
-    overflow: 'visible',
-  },
-  auraLayer: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  auraGlow: {
-    position: 'absolute',
-    overflow: 'visible',
-  },
+  auraWrap: { position: 'relative', overflow: 'visible' },
+  auraLayer: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
+  auraGlow: { position: 'absolute', overflow: 'visible' },
   card: {
     borderRadius: 18,
-    borderWidth: 1,
+    borderWidth: 2,
     overflow: 'hidden',
-  },
-  glowOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    shadowColor: Colors.petrolio.obsidianBlack,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    elevation: 7,
   },
   innerFrame: {
     position: 'absolute',
-    top: 6,
-    right: 6,
-    bottom: 6,
-    left: 6,
     borderRadius: 14,
     borderWidth: 1,
   },
-  imageContainer: {
-    position: 'relative',
-    overflow: 'hidden',
-  },
+  imageContainer: { position: 'relative', overflow: 'hidden' },
   image: { ...StyleSheet.absoluteFillObject },
-  imagePlaceholder: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
+  imagePlaceholder: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center' },
+  placeholderText: { fontSize: 13, fontWeight: '500', letterSpacing: 0.3 },
+  hairline: {
+    height: StyleSheet.hairlineWidth,
+    width: '38%',
+    alignSelf: 'flex-start',
+    marginBottom: 12,
   },
-  placeholderText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  gradientOverlay: { ...StyleSheet.absoluteFillObject },
-  contentContainer: { flex: 1 },
-  headerBlock: {
-    gap: 4,
-  },
+  content: { flex: 1 },
   eyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  collectionEyebrow: {
-    flex: 1,
-    textTransform: 'uppercase',
-    fontWeight: '700',
-    letterSpacing: 0.55,
-  },
-  matchPill: {
-    maxWidth: '46%',
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  matchPillText: {
-    fontWeight: '700',
-    letterSpacing: 0.2,
-    textAlign: 'center',
-  },
-  title: { fontWeight: '600' },
-  titleWrap: { justifyContent: 'center' },
-  metricGrid: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  metricCard: {
-    flex: 1,
-    minWidth: 0,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    gap: 4,
-  },
-  metricLabel: {
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.36,
-  },
-  metricValue: {
-    fontWeight: '700',
-  },
-  pricePanel: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    gap: 4,
-  },
-  priceHeadRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  priceSignalPill: {
+  eyebrow: {
+    flex: 1,
+    textTransform: 'uppercase',
+    fontWeight: '700',
+    letterSpacing: 0.55,
+  },
+  statusInline: {
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
   },
-  priceSignalText: {
-    fontSize: 10,
+  statusInlineText: {
     fontWeight: '700',
-    letterSpacing: 0.18,
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
   },
-  priceSubline: {
-    fontSize: 11,
-    fontWeight: '500',
+  title: { fontWeight: '600' },
+  titleWrap: { justifyContent: 'center' },
+  tagRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 },
+  tag: { flex: 1, fontWeight: '500' },
+  meta: { fontWeight: '400', marginTop: 3 },
+  metaLine: { fontWeight: '500', letterSpacing: 0.2, marginTop: 4 },
+  progressBlock: {},
+  progressLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
   },
-  progressSection: { marginTop: 'auto', paddingTop: 14, gap: 6 },
+  progressBar: { borderRadius: 999, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 999 },
+  footer: { marginTop: 'auto', paddingTop: 14 },
+  priceBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  priceStack: {
+    flexShrink: 1,
+    alignItems: 'flex-start',
+  },
+  priceLabel: { textTransform: 'uppercase', fontWeight: '600', letterSpacing: 0.6 },
+  priceValue: { fontWeight: '700', marginTop: 2 },
+  distancePill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    flexShrink: 0,
+    maxWidth: '55%',
+  },
+  distancePillText: {
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+  },
   actionButton: {
-    minHeight: 40,
-    width: '100%',
-    minWidth: 132,
+    marginTop: 14,
     alignSelf: 'center',
-    borderRadius: 12,
+    width: '92%',
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
   },
-  actionText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
+  actionText: { fontWeight: '500', letterSpacing: 1.6, textTransform: 'uppercase' },
 });

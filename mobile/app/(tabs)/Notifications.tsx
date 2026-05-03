@@ -272,18 +272,31 @@ export default function NotificationsScreen() {
       refreshing={refreshing}
       error={error}
       onRefresh={() => void load('refresh')}
+      header={{
+        chips: [
+          {
+            key: 'unread',
+            icon: 'notifications',
+            label: 'Sin leer',
+            value: orderedRows.filter((e) => e.status === 'UNREAD').length,
+            tone: 'warn',
+          },
+          {
+            key: 'total',
+            icon: 'mail',
+            label: 'Total',
+            value: orderedRows.length,
+            tone: 'info',
+          },
+        ],
+      }}
       contentContainerStyle={{
-        paddingHorizontal: orderedRows.length ? Math.max(12, responsive.gutter) : 0,
+        paddingHorizontal: Math.max(12, responsive.gutter),
         gap: Math.max(8, responsive.gap),
         paddingBottom: Math.max(20, responsive.gutter + 8),
       }}
     >
-      {orderedRows.length === 0 ? (
-        <View style={{ paddingHorizontal: Math.max(12, responsive.gutter) }}>
-          <TabWelcome content={notificationsWelcome} />
-        </View>
-      ) : (
-        orderedRows.map((entry) => (
+      {orderedRows.map((entry) => (
           entry.status === 'UNREAD' ? (
             <Animated.View
               key={entry.id}
@@ -336,8 +349,7 @@ export default function NotificationsScreen() {
               />
             </View>
           )
-        ))
-      )}
+        ))}
     </ApiDataTab>
   );
 }

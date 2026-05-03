@@ -1333,9 +1333,10 @@ export class MatchService {
     if (items.length <= 1) return items;
 
     const ownerIds = Array.from(new Set(items.map((item) => item.userId).filter(Boolean)));
-    const [viewerSnapshot, locationMap] = await Promise.all([
+    const [viewerSnapshot, locationMap, locationMetaMap] = await Promise.all([
       this.getUserSnapshot(userId),
       this.getUserLocations([userId, ...ownerIds]),
+      this.getUserLocationMeta([userId, ...ownerIds]),
     ]);
 
     const viewerLocation = locationMap.get(userId);
@@ -1347,7 +1348,12 @@ export class MatchService {
           ? this.haversineDistanceKm(viewerLocation, ownerLocation)
           : undefined;
       const distanceKm = Number.isFinite(rawDistance) ? Number((rawDistance as number).toFixed(1)) : undefined;
-      const distanceLabel = this.resolveDistanceLabel(distanceKm);
+      const ownerMeta = locationMetaMap.get(item.userId);
+      const distanceLabel =
+        this.resolveDistanceLabel(distanceKm) ||
+        (ownerMeta?.city && ownerMeta.city.trim()) ||
+        (ownerMeta?.countryCode && ownerMeta.countryCode.trim()) ||
+        undefined;
 
       const hasSameCollection =
         (item.type === 'collection' && viewerSnapshot.ownedCollections.has(item.entityId)) ||
@@ -1420,27 +1426,14 @@ export class MatchService {
     const locations = new Map<string, GeoPoint>();
     for (const profile of profiles) {
       const precision = String(profile.userSettings?.locationPrecision || '').toLowerCase();
-      const fallbackCountry = profile.geoCountryCode || profile.countryCode;
-      const fallbackCity = profile.geoCity || profile.city;
-      const cityFallback = this.getCityCountryFallbackPoint(fallbackCountry, fallbackCity);
-      const countryFallback = this.getCountryFallbackPoint(fallbackCountry);
-      const fallbackPoint = cityFallback || countryFallback;
 
-      if (precision === 'off') {
-        if (fallbackPoint && profile.id) {
-          locations.set(profile.id, fallbackPoint);
-        }
-        continue;
-      }
+      // Real distance only: ignore profiles without an actual GPS fix.
+      // City / country labelling is handled separately by getUserLocationMeta.
+      if (precision === 'off') continue;
 
       const latitude = this.toFiniteNumber(profile.userSettings?.lastLatitude);
       const longitude = this.toFiniteNumber(profile.userSettings?.lastLongitude);
-      if (latitude === null || longitude === null) {
-        if (fallbackPoint && profile.id) {
-          locations.set(profile.id, fallbackPoint);
-        }
-        continue;
-      }
+      if (latitude === null || longitude === null) continue;
 
       const point = { latitude, longitude };
       if (profile.id) {
@@ -1449,6 +1442,36 @@ export class MatchService {
     }
 
     return locations;
+  }
+
+  private async getUserLocationMeta(
+    userIds: string[],
+  ): Promise<Map<string, { city?: string; countryCode?: string }>> {
+    const uniqueUserIds = Array.from(new Set(userIds.filter(Boolean)));
+    const meta = new Map<string, { city?: string; countryCode?: string }>();
+    if (!uniqueUserIds.length) return meta;
+
+    const profiles = await this.prisma.profile.findMany({
+      where: { id: { in: uniqueUserIds } },
+      select: {
+        id: true,
+        city: true,
+        countryCode: true,
+        geoCity: true,
+        geoCountryCode: true,
+      },
+    });
+
+    for (const profile of profiles) {
+      if (!profile.id) continue;
+      const city = (profile.geoCity || profile.city || '').trim() || undefined;
+      const countryCode = (profile.geoCountryCode || profile.countryCode || '').trim() || undefined;
+      if (city || countryCode) {
+        meta.set(profile.id, { city, countryCode });
+      }
+    }
+
+    return meta;
   }
 
   private getCountryFallbackPoint(countryCode?: string | null): GeoPoint | undefined {

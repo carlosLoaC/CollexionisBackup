@@ -3,24 +3,18 @@ import { CollectionSuggestForm } from '@/components/forms/CollectionSuggest.form
 import { ItemSuggestForm } from '@/components/forms/ItemSuggest.form';
 import { ItemVersionSuggestForm } from '@/components/forms/ItemVersionSuggest.form';
 import { useSearch } from '@/contexts/SearchContext';
-import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useWiki } from '@/contexts/WikiContext';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { governanceApi, GovernanceAuditFeedEntry, inventoryApi } from '@collexionis/lib';
-import { TabWelcome } from '@/components/welcome/TabWelcome';
-import { TabLoadingState } from '@/components/ui/TabLoadingState';
-import { TabScreen } from '@/components/ui/TabScreen';
+import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { useThemePalette } from '@/hooks/use-theme-palette';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 export default function WikiScreen() {
 	const palette = useThemePalette();
-	const { contentTopInset, menuHeight } = useTabLayer();
 	const { user, actorId } = useAuth();
 	const { suggestType, setSuggestType, query } = useSearch();
 	const { activePanel, setActivePanel } = useWiki();
@@ -31,8 +25,6 @@ export default function WikiScreen() {
 	const [feedError, setFeedError] = useState<string | null>(null);
 	const [feedHasMore, setFeedHasMore] = useState(true);
 	const feedPageRef = useRef(1);
-	const onEndReachedCalledDuringMomentumRef = useRef(true);
-	const wikiWelcome = useTabWelcomeContent('Wiki');
 
 	const resolvedActorId = actorId || user?.actorId || null;
 
@@ -130,155 +122,134 @@ export default function WikiScreen() {
 		await loadFeed('refresh');
 	};
 
-	const feedRefreshControl = (
-		<RefreshControl
-			refreshing={feedRefreshing}
-			onRefresh={() => {
-				void loadFeed('refresh');
-			}}
-			tintColor={palette.accentGold}
-		/>
-	);
-
-	const listHeaderSpacer = useMemo(() => <View style={{ height: contentTopInset }} />, [contentTopInset]);
-	const listFooterSpacer = useMemo(() => <View style={{ height: menuHeight }} />, [menuHeight]);
-
-	const renderFeedPanel = () => {
-		if (feedLoading) {
-			return <TabLoadingState />;
-		}
-
-		if (feedRows.length === 0 && !feedError) {
-			return (
-				<ScrollView
-					contentContainerStyle={styles.content}
-					showsVerticalScrollIndicator={false}
-					refreshControl={feedRefreshControl}
-				>
-					<View style={{ height: contentTopInset }} />
-					<TabWelcome content={wikiWelcome} />
-					<View style={{ height: menuHeight }} />
-				</ScrollView>
-			);
-		}
-
+	if (activePanel === 'suggest') {
 		return (
-			<FlatList
-				data={feedRows}
-				showsVerticalScrollIndicator={false}
-				refreshControl={feedRefreshControl}
-				onMomentumScrollBegin={() => {
-					onEndReachedCalledDuringMomentumRef.current = false;
+			<ApiDataTab
+				title="menu.items.Wiki"
+				loading={false}
+				header={{
+					chips: [
+						{
+							key: 'suggest',
+							icon: 'add-circle',
+							label: 'Sugerir',
+							tone: 'cta',
+						},
+						{
+							key: 'feed',
+							icon: 'checkmark-done',
+							label: 'Feed',
+							value: feedRows.length,
+							tone: 'info',
+							onPress: () => setActivePanel('feed'),
+						},
+					],
 				}}
-				onEndReachedThreshold={0.2}
-				onEndReached={() => {
-					if (onEndReachedCalledDuringMomentumRef.current) return;
-					onEndReachedCalledDuringMomentumRef.current = true;
-					if (!feedLoadingMore && !feedLoading && feedHasMore && feedRows.length >= 24) {
-						void loadFeed('more');
-					}
-				}}
-				keyExtractor={(item) => item.id}
-				renderItem={({ item }) => <WikiActivityList entry={item} />}
-				contentContainerStyle={styles.listContentContainer}
-				ListHeaderComponent={
-					<>
-						{listHeaderSpacer}
-						{feedError ? (
-							<ThemedText style={[styles.errorText, { color: palette.destructive }]}>{feedError}</ThemedText>
-						) : null}
-					</>
-				}
-				ListFooterComponent={
-					<>
-						{listFooterSpacer}
-					</>
-				}
-			/>
+			>
+				<View style={styles.selectorRow}>
+					{[
+						{ key: 'collection', label: 'Colección' },
+						{ key: 'item', label: 'Item' },
+						{ key: 'itemVersion', label: 'Versión' },
+					].map((entry) => {
+						const active = suggestType === entry.key;
+						return (
+							<Pressable
+								key={entry.key}
+								onPress={() => setSuggestType(entry.key as 'collection' | 'item' | 'itemVersion')}
+								style={[
+									styles.selectorButton,
+									{
+										borderColor: active ? palette.accentGold : palette.uiListBorder,
+										backgroundColor: active ? palette.accentGold : `${palette.uiListBg}99`,
+									},
+								]}
+							>
+								<ThemedText style={[styles.selectorText, { color: active ? palette.accentForeground : palette.textSecondary }]}>{entry.label}</ThemedText>
+							</Pressable>
+						);
+					})}
+				</View>
+
+				{suggestType === 'collection' ? (
+					<CollectionSuggestForm
+						query={query}
+						actorId={resolvedActorId}
+						onCreateNew={onSuggestCreated}
+						onAddToInventory={addCollectionToInventory}
+						onCancel={() => setActivePanel('feed')}
+					/>
+				) : null}
+
+				{suggestType === 'item' ? (
+					<ItemSuggestForm
+						query={query}
+						onCreateNew={onSuggestCreated}
+						onAddToInventory={addItemToInventory}
+						onCancel={() => setActivePanel('feed')}
+					/>
+				) : null}
+
+				{suggestType === 'itemVersion' ? (
+					<ItemVersionSuggestForm
+						query={query}
+						onCreateNew={onSuggestCreated}
+						onAddToInventory={addItemVersionToInventory}
+						onCancel={() => setActivePanel('feed')}
+					/>
+				) : null}
+			</ApiDataTab>
 		);
-	};
-
-	const renderSuggestPanel = () => (
-		<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-			<View style={{ height: contentTopInset }} />
-
-			<View style={styles.selectorRow}>
-				{[
-					{ key: 'collection', label: 'Colección' },
-					{ key: 'item', label: 'Item' },
-					{ key: 'itemVersion', label: 'Versión' },
-				].map((entry) => {
-					const active = suggestType === entry.key;
-					return (
-						<Pressable
-							key={entry.key}
-							onPress={() => setSuggestType(entry.key as 'collection' | 'item' | 'itemVersion')}
-							style={[
-								styles.selectorButton,
-								{
-									borderColor: active ? palette.accentGold : palette.uiListBorder,
-									backgroundColor: active ? palette.accentGold : `${palette.uiListBg}99`,
-								},
-							]}
-						>
-							<ThemedText style={[styles.selectorText, { color: active ? palette.accentForeground : palette.textSecondary }]}>{entry.label}</ThemedText>
-						</Pressable>
-					);
-				})}
-			</View>
-
-			{suggestType === 'collection' ? (
-				<CollectionSuggestForm
-					query={query}
-					actorId={resolvedActorId}
-					onCreateNew={onSuggestCreated}
-					onAddToInventory={addCollectionToInventory}
-					onCancel={() => setActivePanel('feed')}
-				/>
-			) : null}
-
-			{suggestType === 'item' ? (
-				<ItemSuggestForm
-					query={query}
-					onCreateNew={onSuggestCreated}
-					onAddToInventory={addItemToInventory}
-					onCancel={() => setActivePanel('feed')}
-				/>
-			) : null}
-
-			{suggestType === 'itemVersion' ? (
-				<ItemVersionSuggestForm
-					query={query}
-					onCreateNew={onSuggestCreated}
-					onAddToInventory={addItemVersionToInventory}
-					onCancel={() => setActivePanel('feed')}
-				/>
-			) : null}
-
-			<View style={{ height: menuHeight }} />
-		</ScrollView>
-	);
+	}
 
 	return (
-		<TabScreen respectLayerSpacing={false}>
-			<View style={styles.container}>
-				<SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-					{activePanel === 'feed' ? renderFeedPanel() : null}
-					{activePanel === 'suggest' ? renderSuggestPanel() : null}
-				</SafeAreaView>
-			</View>
-		</TabScreen>
+		<ApiDataTab
+			title="menu.items.Wiki"
+			loading={feedLoading}
+			refreshing={feedRefreshing}
+			error={feedError}
+			onRefresh={() => void loadFeed('refresh')}
+			header={{
+				chips: [
+					{
+						key: 'suggest',
+						icon: 'add-circle',
+						label: 'Sugerir',
+						tone: 'cta',
+						onPress: () => setActivePanel('suggest'),
+					},
+					{
+						key: 'approved',
+						icon: 'checkmark-done',
+						label: 'Feed',
+						value: feedRows.length,
+						tone: 'info',
+					},
+				],
+			}}
+		>
+			{feedRows.map((item) => (
+				<WikiActivityList key={item.id} entry={item} />
+			))}
+			{feedHasMore && feedRows.length > 0 ? (
+				<Pressable
+					onPress={() => {
+						if (!feedLoadingMore && !feedLoading) void loadFeed('more');
+					}}
+					style={[styles.loadMoreBtn, { borderColor: palette.uiListBorder, backgroundColor: `${palette.uiListBg}99` }]}
+				>
+					{feedLoadingMore ? (
+						<ActivityIndicator color={palette.accentGold} />
+					) : (
+						<ThemedText style={[styles.loadMoreText, { color: palette.textSecondary }]}>Cargar más</ThemedText>
+					)}
+				</Pressable>
+			) : null}
+		</ApiDataTab>
 	);
 }
 
 const styles = StyleSheet.create({
-	container: { flex: 1, backgroundColor: 'transparent' },
-	safeArea: { flex: 1 },
-	content: { paddingHorizontal: 16, paddingBottom: 40, gap: 12 },
-	listContentContainer: {
-		paddingTop: 2,
-		paddingBottom: 120,
-	},
 	selectorRow: {
 		flexDirection: 'row',
 		gap: 8,
@@ -297,13 +268,15 @@ const styles = StyleSheet.create({
 		fontSize: 12,
 		fontWeight: '700',
 	},
-	listStack: {
-		gap: 8,
+	loadMoreBtn: {
+		marginTop: 8,
+		borderWidth: 1,
+		borderRadius: 10,
+		paddingVertical: 12,
+		alignItems: 'center',
 	},
-	repoSection: {
-		gap: 8,
-		marginBottom: 12,
+	loadMoreText: {
+		fontSize: 13,
+		fontWeight: '600',
 	},
-	errorText: { fontSize: 13 },
-	emptyText: { fontSize: 13 },
 });

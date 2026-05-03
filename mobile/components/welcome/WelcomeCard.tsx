@@ -1,4 +1,5 @@
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import { Fonts, withAlpha } from '@/constants/globals';
 import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '../ui/themed-text';
 import { WelcomeContent } from './welcome.types';
@@ -11,11 +12,8 @@ export function WelcomeCard({ content }: Props) {
   const palette = useThemePalette();
 
   return (
-    <View style={styles.scene}>
-      <View style={[styles.atmosphereA, { backgroundColor: palette.actionBlue }]} />
-      <View style={[styles.atmosphereB, { backgroundColor: palette.accentGold }]} />
-
-      <ThemedText style={[styles.missionLabel, { color: palette.actionBlue }]}>Mision</ThemedText>
+    <View style={[styles.scene, { borderColor: withAlpha(palette.ivoryWhite, 0.16), backgroundColor: withAlpha(palette.ivoryWhite, 0.03) }]}>
+      <ThemedText style={[styles.missionLabel, { color: palette.textSecondary }]}>Mision</ThemedText>
       <ThemedText style={[styles.missionText, { color: palette.ivoryWhite }]}>{content.mission}</ThemedText>
 
       <ThemedText style={[styles.explainer, { color: palette.textSecondary }]}>{content.explanation}</ThemedText>
@@ -24,7 +22,7 @@ export function WelcomeCard({ content }: Props) {
         {content.actions.map((action, index) => (
           <View key={action} style={styles.timelineRow}>
             <View style={[styles.timelineDot, { backgroundColor: palette.accentGold }]} />
-            <View style={[styles.timelineLine, { backgroundColor: `${palette.actionBlue}55` }]} />
+            <View style={[styles.timelineLine, { backgroundColor: withAlpha(palette.ivoryWhite, 0.22) }]} />
             <ThemedText style={[styles.actionText, { color: palette.ivoryWhite }]}>
               {String(index + 1)}. {action}
             </ThemedText>
@@ -40,40 +38,23 @@ export function WelcomeCard({ content }: Props) {
 const styles = StyleSheet.create({
   scene: {
     overflow: 'hidden',
-    borderRadius: 0,
-    paddingHorizontal: 4,
-    paddingVertical: 10,
-    gap: 10,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 12,
     position: 'relative',
   },
-  atmosphereA: {
-    position: 'absolute',
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    opacity: 0.11,
-    top: -94,
-    right: -110,
-  },
-  atmosphereB: {
-    position: 'absolute',
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    opacity: 0.12,
-    bottom: -80,
-    left: -80,
-  },
-  missionLabel: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },
-  missionText: { fontSize: 18, lineHeight: 25, fontWeight: '800' },
-  explainer: { fontSize: 15, lineHeight: 22 },
+  missionLabel: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1.4 },
+  missionText: { fontFamily: Fonts.serif, fontSize: 26, lineHeight: 30, letterSpacing: 0.2 },
+  explainer: { fontSize: 14, lineHeight: 22 },
   timeline: {
-    marginTop: 4,
+    marginTop: 2,
     gap: 8,
   },
   timelineRow: {
     minHeight: 36,
-    paddingLeft: 22,
+    paddingLeft: 20,
     paddingRight: 4,
     justifyContent: 'center',
   },
@@ -81,29 +62,29 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: 12,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   timelineLine: {
     position: 'absolute',
-    left: 3,
-    top: 22,
-    bottom: -10,
-    width: 2,
+    left: 2,
+    top: 20,
+    bottom: -8,
+    width: 1,
   },
   actionText: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13,
     lineHeight: 20,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   focus: {
-    marginTop: 8,
-    fontSize: 13,
+    marginTop: 4,
+    fontSize: 10,
     lineHeight: 18,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontWeight: '700',
+    letterSpacing: 1.5,
     textTransform: 'uppercase',
   },
 });

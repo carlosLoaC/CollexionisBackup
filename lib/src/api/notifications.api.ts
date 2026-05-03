@@ -44,3 +44,46 @@ export const notificationsApi = {
 		await httpClient.post<void>(`${getApiBase('notifications', 'push-tokens')}/remove`, { token } satisfies DeregisterPushTokenRequest);
 	},
 };
+
+// ==========================================================================
+// CLIENT INCIDENT REPORTS
+// Anonymous-friendly endpoint to capture client-side errors for the rapid
+// response team. Used by mobile and web tabs whenever a render/data load
+// fails. Backed by ClientIncidentReport in shared.prisma.
+// ==========================================================================
+
+export type ClientIncidentSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export type ClientIncidentPlatform = 'MOBILE_ANDROID' | 'MOBILE_IOS' | 'WEB' | 'UNKNOWN';
+
+export interface ClientIncidentReportInput {
+	tabKey: string;
+	message: string;
+	endpoint?: string | null;
+	errorCode?: string | null;
+	statusCode?: number | null;
+	stack?: string | null;
+	context?: Record<string, unknown> | null;
+	platform?: ClientIncidentPlatform;
+	appVersion?: string | null;
+	buildNumber?: string | null;
+	osVersion?: string | null;
+	deviceModel?: string | null;
+	locale?: string | null;
+	countryCode?: string | null;
+	userAgent?: string | null;
+	traceId?: string | null;
+	severity?: ClientIncidentSeverity;
+}
+
+export interface ClientIncidentReportResponse {
+	id: string;
+	success: true;
+}
+
+export const incidentsApi = {
+	async report(input: ClientIncidentReportInput): Promise<ClientIncidentReportResponse> {
+		const url = `${getApiBase('notifications', 'incidents')}/client-report`;
+		return httpClient.post<ClientIncidentReportResponse>(url, input);
+	},
+};

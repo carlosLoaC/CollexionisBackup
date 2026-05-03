@@ -160,6 +160,7 @@ export default function ConversationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<ActiveConversation[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING_CONFIRMATION' | 'DISPUTED' | 'COMPLETED'>('ALL');
   const [counterpartProfiles, setCounterpartProfiles] = useState<Record<string, CounterpartProfile>>({});
   const [guidesByTransactionId, setGuidesByTransactionId] = useState<Record<string, TransactionGuideThreadModel | undefined>>({});
 
@@ -277,6 +278,58 @@ export default function ConversationsScreen() {
     };
   }), [guidesByTransactionId, rows]);
 
+  const counts = useMemo(() => ({
+    pending: rows.filter((r) => r.status === 'PENDING_CONFIRMATION').length,
+    disputed: rows.filter((r) => r.status === 'DISPUTED').length,
+    completed: rows.filter((r) => r.status === 'COMPLETED' || r.status === 'CANCELLED').length,
+  }), [rows]);
+
+  const filteredRowsWithPreview = useMemo(() => {
+    if (statusFilter === 'ALL') return rowsWithPreview;
+    if (statusFilter === 'COMPLETED') {
+      return rowsWithPreview.filter((r) => r.row.status === 'COMPLETED' || r.row.status === 'CANCELLED');
+    }
+    return rowsWithPreview.filter((r) => r.row.status === statusFilter);
+  }, [rowsWithPreview, statusFilter]);
+
+  const conversationsFilterChips = useMemo(
+    () => [
+      {
+        key: 'all',
+        icon: 'list' as const,
+        label: 'Todas',
+        value: rows.length,
+        tone: (statusFilter === 'ALL' ? 'cta' : 'info') as 'cta' | 'info',
+        onPress: () => setStatusFilter('ALL'),
+      },
+      {
+        key: 'pending',
+        icon: 'time' as const,
+        label: 'Pendientes',
+        value: counts.pending,
+        tone: (statusFilter === 'PENDING_CONFIRMATION' ? 'cta' : 'warn') as 'cta' | 'warn',
+        onPress: () => setStatusFilter('PENDING_CONFIRMATION'),
+      },
+      {
+        key: 'disputed',
+        icon: 'alert-circle' as const,
+        label: 'Disputas',
+        value: counts.disputed,
+        tone: (statusFilter === 'DISPUTED' ? 'cta' : 'warn') as 'cta' | 'warn',
+        onPress: () => setStatusFilter('DISPUTED'),
+      },
+      {
+        key: 'completed',
+        icon: 'checkmark-done' as const,
+        label: 'Cerradas',
+        value: counts.completed,
+        tone: (statusFilter === 'COMPLETED' ? 'cta' : 'success') as 'cta' | 'success',
+        onPress: () => setStatusFilter('COMPLETED'),
+      },
+    ],
+    [counts.completed, counts.disputed, counts.pending, rows.length, statusFilter],
+  );
+
   return (
     <ApiDataTab
       title="menu.items.Conversations"
@@ -284,9 +337,10 @@ export default function ConversationsScreen() {
       refreshing={refreshing}
       error={error}
       onRefresh={() => void load('refresh')}
+      header={{ chips: conversationsFilterChips }}
       contentContainerStyle={{ paddingBottom: Math.max(20, responsive.gutter + 8) }}
     >
-      {rowsWithPreview.map(({ row, preview, previewDate }) => {
+      {filteredRowsWithPreview.map(({ row, preview, previewDate }) => {
         const profile = counterpartProfiles[row.counterpartId];
         const { name: counterpartName, initial: counterpartInitial } = resolveCounterpartDisplay(profile, row.counterpartHintName);
         const bgAvatar = avatarColor(row.counterpartId);

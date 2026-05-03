@@ -17,10 +17,10 @@ export function SectionTitle({ eyebrow, description }: SectionTitleProps) {
           className={[
             brandFont.className,
             'text-[12px] sm:text-[13.5px] lg:text-[15px]',
-            'font-bold uppercase italic tracking-[0.2em] max-[390px]:tracking-[0.14em]',
+            'font-bold uppercase italic tracking-[0.2em] max-[390px]:tracking-[0.14em] max-[360px]:tracking-[0.1em]',
             'text-[hsl(var(--cx-accent))]',
             '[text-shadow:0_0_8px_hsl(var(--cx-accent)/0.52),0_0_22px_hsl(var(--cx-accent)/0.2)]',
-            'whitespace-nowrap select-none',
+            'whitespace-nowrap max-[360px]:whitespace-normal select-none',
           ].join(' ')}
         >
           {eyebrow}

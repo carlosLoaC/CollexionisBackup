@@ -50,6 +50,18 @@ export default function OffersScreen() {
 
 	const visibleOffers = useMemo(() => sent.slice(0, 20), [sent]);
 
+	const offersChips = useMemo(() => {
+		const pending = sent.filter((o) => String(o?.status || '').toUpperCase() === 'PENDING').length;
+		const accepted = sent.filter((o) => String(o?.status || '').toUpperCase() === 'ACCEPTED').length;
+		const rejected = sent.filter((o) => String(o?.status || '').toUpperCase() === 'REJECTED').length;
+		return [
+			{ key: 'sent', icon: 'paper-plane' as const, label: 'Enviadas', value: sent.length, tone: 'info' as const },
+			{ key: 'pending', icon: 'time' as const, label: 'Pendientes', value: pending, tone: 'warn' as const },
+			{ key: 'accepted', icon: 'checkmark-circle' as const, label: 'Aceptadas', value: accepted, tone: 'success' as const },
+			{ key: 'rejected', icon: 'close-circle' as const, label: 'Rechazadas', value: rejected, tone: 'info' as const },
+		];
+	}, [sent]);
+
 	return (
 		<ApiDataTab
 			title="menu.items.Offers"
@@ -57,13 +69,14 @@ export default function OffersScreen() {
 			refreshing={refreshing}
 			error={error}
 			onRefresh={() => void load('refresh')}
+			header={{ chips: offersChips }}
 			contentContainerStyle={{
 				paddingHorizontal: 0,
 				gap: 0,
 				paddingBottom: Math.max(18, responsive.gutter + 6),
 			}}
 		>
-			{visibleOffers.length === 0 ? <TabWelcome content={offersWelcome} /> : visibleOffers.map((offer, idx) => {
+			{visibleOffers.map((offer, idx) => {
 				const sourceCurrency = String(offer?.currency || 'USD').toUpperCase();
 				const sourceAmount = Number(offer?.offeredAmount ?? offer?.totalOfferedValue);
 				const convertedAmount = convertAmount(sourceAmount, sourceCurrency, preferredCurrency);

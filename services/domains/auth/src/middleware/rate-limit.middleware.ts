@@ -20,7 +20,7 @@ export class RateLimitMiddleware implements NestMiddleware, OnModuleDestroy {
   private readonly isTest = typeof process.env.JEST_WORKER_ID !== 'undefined';
   private readonly isProduction = process.env.NODE_ENV === 'production' && !this.isTest;
   private readonly distributedLimiters = new Map<string, Ratelimit>();
-  private readonly limiterTimeoutMs = Number(process.env.UPSTASH_RATELIMIT_TIMEOUT_MS || 250);
+  private readonly limiterTimeoutMs = Number(process.env.UPSTASH_RATELIMIT_TIMEOUT_MS || 1500);
   private readonly failOpen = String(process.env.UPSTASH_RATELIMIT_FAIL_OPEN || 'true').trim().toLowerCase() !== 'false';
   private lastLimiterErrorAt = 0;
   private distributedDisabledUntil = 0;
@@ -156,7 +156,7 @@ export class RateLimitMiddleware implements NestMiddleware, OnModuleDestroy {
     limiter: Ratelimit,
     key: string,
   ): Promise<Awaited<ReturnType<Ratelimit['limit']>>> {
-    const timeoutMs = Number.isFinite(this.limiterTimeoutMs) && this.limiterTimeoutMs > 0 ? this.limiterTimeoutMs : 250;
+    const timeoutMs = Number.isFinite(this.limiterTimeoutMs) && this.limiterTimeoutMs > 0 ? this.limiterTimeoutMs : 1500;
     return await new Promise<Awaited<ReturnType<Ratelimit['limit']>>>((resolve, reject) => {
       const timeoutId = setTimeout(() => reject(new Error(`Upstash ratelimit timed out after ${timeoutMs}ms`)), timeoutMs);
       limiter

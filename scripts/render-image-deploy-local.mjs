@@ -36,7 +36,7 @@ const readArg = (name) => {
 };
 
 const rawServices = readArg('--services');
-const registry = (readArg('--registry') || process.env.RENDER_IMAGE_REGISTRY || '').trim().replace(/\/+$/, '');
+const registry = (readArg('--registry') || process.env.RENDER_IMAGE_REGISTRY || 'ghcr.io/collexionis').trim().replace(/\/+$/, '');
 const tag = (readArg('--tag') || process.env.RENDER_IMAGE_TAG || '').trim();
 const registryCredentialId = (
   readArg('--registry-credential-id') ||

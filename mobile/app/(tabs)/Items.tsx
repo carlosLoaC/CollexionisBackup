@@ -121,7 +121,7 @@ export default function Screen() {
     <TabScreen respectLayerSpacing={false}>
       <View style={styles.container}>
         <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-          {error ? <ServiceErrorCard error={error} onRetry={() => void load('refresh')} /> : null}
+          {error ? <ServiceErrorCard error={error} onRetry={() => void load('refresh')} tabKey="Items" /> : null}
           {success ? <ThemedText style={[styles.message, { color: palette.accent }]}>{success}</ThemedText> : null}
 
           {loading ? (

@@ -65,7 +65,7 @@ function getLanguageDisplayName(code: string, uiLocale: string): string {
 	return FALLBACK_LANGUAGE_LABELS[shortCode] || shortCode.toUpperCase();
 }
 
-export default function SettingsScreen() {
+export function SettingsContent() {
 	const palette = useThemePalette();
 	const { user, actorId, logout } = useAuth();
 	const { theme } = useTheme();
@@ -321,7 +321,7 @@ export default function SettingsScreen() {
 	};
 
 	return (
-		<ApiDataTab title={t('settings.title')} loading={false}>
+		<>
 			<View style={styles.section}>
 				<ThemedText style={[styles.sectionTitle, { color: palette.ivoryWhite }]}>{t('settings.account')}</ThemedText>
 				<View style={styles.themeList}>
@@ -599,6 +599,15 @@ export default function SettingsScreen() {
 					) : null}
 				</View>
 			</View>
+		</>
+	);
+}
+
+export default function SettingsScreen() {
+	const { t } = useI18n();
+	return (
+		<ApiDataTab title={t('settings.title')} loading={false}>
+			<SettingsContent />
 		</ApiDataTab>
 	);
 }

@@ -50,8 +50,18 @@ export default function Screen() {
       refreshing={refreshing}
       error={error}
       onRefresh={() => void load('refresh')}
+      header={{
+        chips: clanView
+          ? [
+              { key: 'role', icon: 'shield', label: clanView.role, tone: 'cta' },
+              { key: 'members', icon: 'people', label: 'Miembros', value: clanView.members, tone: 'info' },
+            ]
+          : [
+              { key: 'no-clan', icon: 'shield-outline', label: 'Sin clan', tone: 'info' },
+            ],
+      }}
       contentContainerStyle={{
-        paddingHorizontal: clanView ? 16 : 0,
+        paddingHorizontal: 16,
       }}
     >
       {clanView ? (
@@ -63,9 +73,7 @@ export default function Screen() {
             <ThemedText style={styles.description}>{clanView.description}</ThemedText>
           ) : null}
         </View>
-      ) : (
-        <TabWelcome content={clansWelcome} />
-      )}
+      ) : null}
     </ApiDataTab>
   );
 }

@@ -34,13 +34,13 @@ export default function ComingSoonSection() {
   const { t } = useI18n();
 
   return (
-    <div className={[uiFont.className, 'relative h-[100svh] min-h-[100svh] w-full overflow-x-hidden overflow-y-visible'].join(' ')}>
+    <div className={[uiFont.className, 'comingsoon-shell relative min-h-[100dvh] w-full overflow-x-hidden overflow-y-visible'].join(' ')}>
       {/* Ambient background layers — rebalanced gradient weight */}
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(180deg,hsl(var(--cx-background))_0%,hsl(var(--cx-surface))_50%,hsl(var(--cx-background))_100%)]" />
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(65%_42%_at_18%_8%,hsl(var(--cx-accent)/0.14),transparent_62%)]" />
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(60%_40%_at_82%_85%,hsl(var(--cx-primary)/0.13),transparent_64%)]" />
 
-      <main className="relative z-10 h-[100svh] min-h-[100svh] w-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain scroll-smooth">
+      <main className="relative z-10 h-[100dvh] min-h-[100dvh] w-full snap-y snap-proximity md:snap-mandatory [@media(max-height:820px)]:snap-proximity overflow-y-auto [@media(max-height:820px)]:overscroll-y-auto [@media(min-height:821px)]:overscroll-y-contain [scrollbar-gutter:stable] [-webkit-overflow-scrolling:touch] touch-pan-y scroll-smooth">
         <PanelOrigen t={t} />
         <PanelSentido t={t} />
         <PanelAcceso t={t} />
@@ -64,12 +64,12 @@ function PanelOrigen({ t }: { t: (k: string) => string }) {
   return (
     <section
       className={[
-        'relative h-[100svh] min-h-[100svh] w-full snap-start',
-        'flex items-start md:items-center justify-center overflow-visible md:overflow-hidden',
+        'relative min-h-[100dvh] w-full snap-start',
+        'flex items-center justify-center overflow-visible md:overflow-hidden',
         'pt-[max(env(safe-area-inset-top),0.25rem)] sm:pt-[max(env(safe-area-inset-top),0.4rem)] pb-[max(env(safe-area-inset-bottom),0.7rem)] sm:pb-[max(env(safe-area-inset-bottom),1rem)]',
       ].join(' ')}
     >
-      <div className="mx-auto flex h-full w-full max-w-[1320px] flex-col items-center justify-center px-4 py-4 sm:py-5 sm:px-5 lg:px-8 lg:py-10">
+      <div className="mx-auto flex w-full max-w-[1320px] flex-col items-center justify-center px-4 py-4 sm:py-5 sm:px-5 lg:px-8 lg:py-10">
         <header className="mb-3 flex w-full items-center justify-center self-center lg:hidden">
           <BrandMark size="md" clickable={false} />
         </header>
@@ -86,7 +86,7 @@ function PanelOrigen({ t }: { t: (k: string) => string }) {
                   className={[
                     'w-full max-w-[28rem]',
                     'text-[8.7px] sm:text-[11px]',
-                    'font-semibold uppercase tracking-[0.14em] sm:tracking-[0.24em] whitespace-nowrap',
+                    'font-semibold uppercase tracking-[0.14em] sm:tracking-[0.24em] whitespace-nowrap max-[360px]:whitespace-normal',
                     'text-[hsl(var(--cx-accent))]',
                     '[text-shadow:0_0_8px_hsl(var(--cx-accent)/0.52),0_0_22px_hsl(var(--cx-accent)/0.2)]',
                   ].join(' ')}
@@ -103,22 +103,22 @@ function PanelOrigen({ t }: { t: (k: string) => string }) {
                     'overflow-visible',
                   ].join(' ')}
                 >
-                  <span className="block whitespace-nowrap">
+                  <span className="block whitespace-nowrap max-[360px]:whitespace-normal">
                     <span className="inline-block bg-gradient-to-r from-[hsl(var(--cx-primary))] via-[hsl(var(--cx-accent))] to-[hsl(var(--cx-accent))] bg-clip-text text-transparent pb-[0.08em]">
                       {heroLineTop}
                     </span>
                   </span>
-                  <span className="block whitespace-nowrap">
+                  <span className="block whitespace-nowrap max-[360px]:whitespace-normal">
                     <span className="inline-block bg-gradient-to-r from-[hsl(var(--cx-primary))] via-[hsl(var(--cx-accent))] to-[hsl(var(--cx-accent))] bg-clip-text text-transparent pb-[0.08em]">
                       {heroLineBottom}
                     </span>
                   </span>
-                  <span className="block whitespace-nowrap">
+                  <span className="block whitespace-nowrap max-[360px]:whitespace-normal">
                     <span className="inline-block text-foreground/96 pb-[0.08em]">
                       {valueLineTop}
                     </span>
                   </span>
-                  <span className="block whitespace-nowrap">
+                  <span className="block whitespace-nowrap max-[360px]:whitespace-normal">
                     <span className="inline-block text-foreground/96 pb-[0.08em]">
                       {valueLineBottom}
                     </span>
@@ -223,7 +223,7 @@ function PanelSentido({ t }: { t: (k: string) => string }) {
   return (
     <section
       className={[
-        'relative h-[100svh] min-h-[100svh] w-full snap-start',
+        'relative min-h-[100dvh] w-full snap-start',
         'flex items-center justify-center overflow-visible',
         'pt-[max(env(safe-area-inset-top),0.35rem)] sm:pt-[max(env(safe-area-inset-top),0.55rem)] pb-[max(env(safe-area-inset-bottom),0.85rem)] sm:pb-[max(env(safe-area-inset-bottom),1.4rem)]',
       ].join(' ')}
@@ -313,12 +313,12 @@ function PanelAcceso({ t }: { t: (k: string) => string }) {
   return (
     <section
       className={[
-        'relative h-[100svh] min-h-[100svh] w-full snap-start',
+        'relative min-h-[100dvh] w-full snap-start',
         'flex flex-col items-center justify-center overflow-visible',
         'pt-[max(env(safe-area-inset-top),0.35rem)] sm:pt-[max(env(safe-area-inset-top),0.55rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:pb-[max(env(safe-area-inset-bottom),1rem)]',
       ].join(' ')}
     >
-      <div className="mx-auto w-full max-w-[1260px] px-4 sm:px-5 lg:px-8 h-full min-h-full flex flex-col items-center justify-center py-2.5 sm:py-4 lg:py-5">
+      <div className="mx-auto w-full max-w-[1260px] px-4 sm:px-5 lg:px-8 flex flex-col items-center justify-center py-2.5 sm:py-4 lg:py-5">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 sm:gap-3 lg:gap-3.5">
           <SectionTitle eyebrow={t('landing.mission.label')} />
           <blockquote className="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
@@ -380,7 +380,7 @@ function PanelAcceso({ t }: { t: (k: string) => string }) {
           </div>
 
           {/* Bottom — CTA card centered with improved interactivity */}
-          <div className="flex flex-1 items-start justify-center min-h-0 pt-4 sm:pt-5 lg:pt-6">
+          <div className="flex items-start justify-center min-h-0 pt-4 sm:pt-5 lg:pt-6">
             <div className="w-full max-w-xl space-y-3.5 sm:space-y-4 text-center">
               <h2
                 className={[
