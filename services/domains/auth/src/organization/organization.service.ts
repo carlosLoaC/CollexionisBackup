@@ -173,7 +173,11 @@ export class OrganizationService {
       this.logger.error('[org-verify] SYSTEM_API_KEY is not configured');
       return;
     }
-    const headers = { authorization: `Bearer ${internalToken}` };
+    const headers = {
+      authorization: `Bearer ${internalToken}`,
+      'x-system-api-key': internalToken,
+      'x-service-token': internalToken,
+    };
 
     // Wake-ping (best effort): hit /health to wake the Render free-tier dyno
     // before burning timeout budget on the actual POST.

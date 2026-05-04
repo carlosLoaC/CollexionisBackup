@@ -37,7 +37,7 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Wallet', label: 'Wallet', iconName: 'wallet', route: '/(tabs)/Wallet' },
     { key: 'Offers', label: 'Ofertas', iconName: 'checkmark-done', route: '/(tabs)/Offers' },
     { key: 'Profile', label: 'Perfil', iconName: 'person', route: '/(tabs)/Profile' },
-    { key: 'Conversations', label: 'Conversaciones', iconName: 'chatbubbles', route: '/(tabs)/Conversations' },
+    { key: 'Conversations', label: 'Chat', iconName: 'chatbubbles', route: '/(tabs)/Conversations' },
     { key: 'Reputation', label: 'Reputación', iconName: 'star', route: '/(tabs)/Reputation' },
   ],
 
@@ -54,7 +54,7 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Offers', label: 'Ofertas', iconName: 'checkmark-done', route: '/(tabs)/Offers' },
     { key: 'PublicShowcase', label: 'Vitrina', iconName: 'storefront', route: '/(tabs)/PublicShowcase' },
     { key: 'Transactions', label: 'Transacciones', iconName: 'receipt', route: '/(tabs)/Transactions' },
-    { key: 'Conversations', label: 'Conversaciones', iconName: 'chatbubbles', route: '/(tabs)/Conversations' },
+    { key: 'Conversations', label: 'Chat', iconName: 'chatbubbles', route: '/(tabs)/Conversations' },
 
     // Row 3 — Personal y sistema (Perfil centrado)
     { key: 'Discover', label: 'Exploración', iconName: 'map', route: '/(tabs)/Discover' },
@@ -121,7 +121,7 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Transactions', label: 'Transacciones', iconName: 'receipt', route: '/(tabs)/Transactions', feature: 'manage_transactions' },
 
     // Row 2 — Comunidad y mensajería (Logros centrados)
-    { key: 'Conversations', label: 'Conversaciones', iconName: 'chatbubbles', route: '/(tabs)/Conversations', feature: 'manage_transactions' },
+    { key: 'Conversations', label: 'Chat', iconName: 'chatbubbles', route: '/(tabs)/Conversations', feature: 'manage_transactions' },
     { key: 'Votations', label: 'Votaciones', iconName: 'podium', route: '/(tabs)/Votations', feature: 'manage_users' },
     { key: 'Achievements', label: 'Logros', iconName: 'trophy', route: '/(tabs)/Achievements', feature: 'manage_users' },
     { key: 'Notifications', label: 'Notificaciones', iconName: 'notifications', route: '/(tabs)/Notifications' },

@@ -6,9 +6,9 @@ export const CommunityInsightsWelcome: WelcomeContent = {
   mission: 'Entiende senales colectivas para anticipar movimientos.',
   explanation: 'Entiende senales colectivas para anticipar movimientos. Usa este panel para avanzar con foco, contexto y accion clara.',
   actions: [
-    'Detecta conversaciones clave',
+    'Detecta chats clave',
     'Identifica intereses emergentes',
     'Alinea decisiones',
   ],
-  focusLabel: 'Detecta conversaciones clave',
+  focusLabel: 'Detecta chats clave',
 };

@@ -42,6 +42,13 @@ export class ClansController {
     return this.clansService.getPublicClans(Number(page ?? 1), Number(limit ?? 20));
   }
 
+  /** GET /social/clans/status  — Clan domain status */
+  @Get('status')
+  @ApiOperation({ summary: 'Clan domain status' })
+  getStatus() {
+    return this.clansService.getStatus();
+  }
+
   /** GET /social/clans/me  — My clan membership */
   @Get('me')
   @ApiOperation({ summary: 'Get my current clan membership' })

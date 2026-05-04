@@ -5,14 +5,15 @@ import { Request } from 'express';
 import { FeedService } from './feed.service';
 
 @ApiTags('Feed')
-@Controller('feed')
+@Controller(['social/feed', 'feed'])
 export class FeedController {
   private readonly logger = new Logger(FeedController.name);
 
   constructor(private readonly feedService: FeedService) {}
 
   /**
-   * GET /feed/composed
+  * GET /social/feed/composed
+  * (legacy-compatible alias: /feed/composed)
    * Composed home feed for mobile and web placements.
    * Merges user posts, system events, and sponsored cards with
    * placement-aware ad density and A/B variant assignment.

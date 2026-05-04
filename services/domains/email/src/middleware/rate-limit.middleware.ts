@@ -50,7 +50,27 @@ export class RateLimitMiddleware implements NestMiddleware, OnModuleDestroy {
 
   use(req: Request, res: Response, next: NextFunction) {
     const path = req.originalUrl || req.path || '';
-    if (path === '/health' || path === '/metrics' || path.startsWith('/docs')) {
+    if (
+      path === '/' ||
+      path === '/health' ||
+      path === '/metrics' ||
+      path.startsWith('/docs')
+    ) {
+      return next();
+    }
+
+    // Server-to-server calls authenticate via x-system-api-key / x-service-token /
+    // x-system-key (validated by EmailInternalAuthGuard). These share a single
+    // proxy egress IP across all internal services, so applying a per-IP rate
+    // limit would saturate the bucket and block legitimate inter-service traffic
+    // (signup -> email, password-reset -> email, etc.). The internal token IS
+    // the authorization signal; bypass rate limiting when it's present and let
+    // the guard reject it if invalid.
+    const hasInternalToken =
+      Boolean(req.headers['x-system-api-key']) ||
+      Boolean(req.headers['x-service-token']) ||
+      Boolean(req.headers['x-system-key']);
+    if (hasInternalToken) {
       return next();
     }
 

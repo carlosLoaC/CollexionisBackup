@@ -2,6 +2,7 @@ import { Fonts } from '@/constants/globals';
 import { useI18n } from '@/contexts/I18nContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -20,7 +21,6 @@ export function CollectorLayerHeader({ title, header }: Props) {
   const [rightWidth, setRightWidth] = useState(0);
 
   const activeColor = palette.accentGold;
-  const idleColor = `${palette.ivoryWhite}80`;
   const valueColor = palette.ivoryWhite;
 
   return (
@@ -50,17 +50,15 @@ export function CollectorLayerHeader({ title, header }: Props) {
             keyboardShouldPersistTaps="handled"
           >
             {chips.map((chip, idx) => {
-              const isActive = chip.tone === 'cta';
-              const labelColor = isActive ? activeColor : idleColor;
+              const isSelectable = Boolean(chip.onPress);
               const hasValue = chip.value !== undefined && chip.value !== null && chip.value !== '';
               const itemStyle = [styles.item, idx > 0 ? styles.itemSpacer : null];
+              const visualColor = isSelectable ? activeColor : valueColor;
               const content = (
                 <>
-                  <ThemedText style={[styles.label, { color: labelColor }]} numberOfLines={1}>
-                    {chip.label}
-                  </ThemedText>
+                  {chip.icon ? <Ionicons name={chip.icon} size={20} color={visualColor} style={styles.icon} /> : null}
                   {hasValue ? (
-                    <ThemedText style={[styles.value, { color: isActive ? activeColor : valueColor }]} numberOfLines={1}>
+                    <ThemedText style={[styles.value, { color: visualColor }]} numberOfLines={1}>
                       {String(chip.value)}
                     </ThemedText>
                   ) : null}
@@ -129,22 +127,20 @@ const styles = StyleSheet.create({
   },
   item: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
+    alignItems: 'center',
+    gap: 5,
+  },
+  icon: {
+    marginRight: 0,
+    marginBottom: 0,
   },
   itemSpacer: {
     marginLeft: 12,
   },
-  label: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    letterSpacing: 0.45,
-    textTransform: 'uppercase',
-  },
   value: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 0.25,
+    letterSpacing: 0.15,
     fontVariant: ['tabular-nums'],
   },
   rightSlot: {

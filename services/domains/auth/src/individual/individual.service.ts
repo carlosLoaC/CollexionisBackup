@@ -127,8 +127,14 @@ export class IndividualService {
   }
 
   private buildInternalServiceAuthHeader(): Record<string, string> {
+    const token = this.getInternalServiceToken();
+    // Cross-service auth: email/profile/etc. expect the raw SYSTEM_API_KEY in
+    // the `x-system-api-key` header (see EmailInternalAuthService). We also
+    // send the legacy `Authorization: Bearer` for any guard that still uses it.
     return {
-      authorization: `Bearer ${this.getInternalServiceToken()}`,
+      authorization: `Bearer ${token}`,
+      'x-system-api-key': token,
+      'x-service-token': token,
     };
   }
 

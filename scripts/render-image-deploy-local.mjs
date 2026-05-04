@@ -11,20 +11,20 @@ const IMAGE_REPO_PREFIX = process.env.RENDER_IMAGE_REPO_PREFIX || 'collexionis';
 const OWNER_ID = process.env.RENDER_OWNER_ID || 'tea-d6kj9lma2pns7390dcpg';
 
 const SERVICE_IDS = {
-  ads: process.env.RENDER_SERVICE_ID_ADS || '',
+  ads: process.env.RENDER_SERVICE_ID_ADS || 'srv-d7m5hvaqqhas73f69h0g',
   auth: 'srv-d7m5i0jeo5us73eki6o0',
-  automatics: 'srv-d6km2j7kijhs73fm29tg',
-  billing: process.env.RENDER_SERVICE_ID_BILLING || '',
-  email: 'srv-d6km2j7kijhs73fm29u0',
-  governance: 'srv-d6km2j7kijhs73fm29sg',
-  inventory: 'srv-d6km2j7kijhs73fm29s0',
-  notifications: 'srv-d6km2j7kijhs73fm2a1g',
-  profile: 'srv-d6km2j7kijhs73fm2a10',
-  search: 'srv-d6km2j7kijhs73fm29v0',
-  social: 'srv-d6km2j7kijhs73fm29rg',
-  storage: 'srv-d6km2j7kijhs73fm29vg',
-  trading: 'srv-d6km2j7kijhs73fm29t0',
-  wiki: 'srv-d6km2j7kijhs73fm2a00',
+  automatics: 'srv-d7m5i1cvikkc73fp6rfg',
+  billing: process.env.RENDER_SERVICE_ID_BILLING || 'srv-d7m5i23eo5us73eki7b0',
+  email: 'srv-d7m5i3jrjlhs739rrc7g',
+  governance: 'srv-d7m5i4gk1i2s738v7cug',
+  inventory: 'srv-d7m5i5apmmbs73bq5iqg',
+  notifications: 'srv-d7m5i6beo5us73eki91g',
+  profile: 'srv-d7m5i777f7vs73f17230',
+  search: 'srv-d7m5i8brjlhs739rrejg',
+  social: 'srv-d7m5i90sfn5c73dc189g',
+  storage: 'srv-d7m5iaf7f7vs73f1742g',
+  trading: 'srv-d7m5ib0g4nts73afslvg',
+  wiki: 'srv-d7m5ic3eo5us73ekibkg',
 };
 
 const argv = process.argv.slice(2);

@@ -3,6 +3,7 @@ import {
     ConflictException,
     ForbiddenException, Injectable, NotFoundException
 } from '@nestjs/common';
+import { Prisma } from '@collexionis/lib/prisma-client';
 import { ClanRole } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 import { RateLimiterService } from '../rate-limiter.service';
@@ -17,6 +18,14 @@ export class ClansService {
     private readonly rateLimiter: RateLimiterService,
   ) {}
 
+  private isMissingClanMemberTableError(error: unknown): boolean {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+    if (error.code !== 'P2021') return false;
+
+    const table = String((error.meta as Record<string, unknown> | undefined)?.table ?? '');
+    return table.includes('ClanMember');
+  }
+
   private slugify(name: string): string {
     return name
       .toLowerCase()
@@ -24,6 +33,15 @@ export class ClansService {
       .replace(/[^\w\s-]/g, '')
       .replace(/[\s_-]+/g, '-')
       .replace(/^-+|-+$/g, '');
+  }
+
+  getStatus() {
+    return {
+      domain: 'clans',
+      status: 'active',
+      service: 'social',
+      timestamp: new Date().toISOString(),
+    };
   }
 
   async createClan(ownerActorId: string, dto: CreateClanDto) {
@@ -158,10 +176,18 @@ export class ClansService {
   }
 
   async getMyClans(actorId: string) {
-    const member = await this.prisma.clanMember.findUnique({
-      where: { actorId },
-      include: { clan: true },
-    });
-    return member ?? null;
+    try {
+      const member = await this.prisma.clanMember.findUnique({
+        where: { actorId },
+        include: { clan: true },
+      });
+      return member ?? null;
+    } catch (error) {
+      if (this.isMissingClanMemberTableError(error)) {
+        // Degrade to "no clan membership" while DB migration is pending.
+        return null;
+      }
+      throw error;
+    }
   }
 }

@@ -160,7 +160,9 @@ export default function BrandLockup({
   // with real gravitas instead of "apretado".
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
   const horizontalPadding = clamp(Math.round(viewportWidth * 0.07), 16, 48);
-  const availableWordmarkWidth = Math.max(180, Math.round(viewportWidth - horizontalPadding * 2));
+  // Keep the lockup width aligned with auth form inputs for visual consistency.
+  const formAlignedWidth = clamp(Math.round(viewportWidth * 0.9), 300, 560);
+  const availableWordmarkWidth = Math.max(180, Math.min(formAlignedWidth, Math.round(viewportWidth - horizontalPadding * 2)));
   // Visual goal: the wordmark letters' cap-height equals the visible
   // height of the X glyph inside the mark. The logo PNG is now cropped
   // tight to its content (no transparent padding), so the X glyph
@@ -202,7 +204,7 @@ export default function BrandLockup({
   // wordmark height — that is roughly its visual cap-height ratio vs the
   // mark's visible cap. A small gap separates them.
   const WORDMARK_ASPECT = 646 / 50;
-  const HOME_TOTAL_AVAILABLE = Math.max(180, Math.round(viewportWidth - horizontalPadding * 2));
+  const HOME_TOTAL_AVAILABLE = Math.max(180, Math.min(formAlignedWidth, Math.round(viewportWidth - horizontalPadding * 2)));
   const HOME_MARK_BASE = effectiveMarkSize;
   const HOME_GAP_BASE = Math.max(8, Math.round(HOME_MARK_BASE * 0.12));
   const HOME_WORDMARK_H_BASE = Math.max(16, Math.round(HOME_MARK_BASE * 0.31));

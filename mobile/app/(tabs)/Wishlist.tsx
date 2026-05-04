@@ -110,36 +110,18 @@ export default function Screen() {
   const currentPlan = planInfo?.subscriptionPlan ?? 'FREE';
 
   const wishlistChips = useMemo(() => {
-    const advisorEnabled = planInfo?.config?.advisorEnabled ?? false;
-    const agentEnabled = planInfo?.config?.agentEnabled ?? false;
     const balance = tokenBalance?.balance ?? 0;
     return [
       {
         key: 'wallet',
         icon: 'wallet' as const,
-        label: 'Tokens',
+        label: '',
         value: balance,
         tone: 'cta' as const,
         onPress: () => router.navigate('/(tabs)/Wallet' as never),
       },
-      {
-        key: 'advisor',
-        icon: 'sparkles' as const,
-		label: 'Advisor',
-		value: advisorEnabled ? 'ON' : 'OFF',
-        tone: advisorEnabled ? 'success' : 'info',
-        onPress: advisorEnabled ? undefined : () => router.navigate('/(tabs)/Wallet' as never),
-      } as const,
-      {
-        key: 'agent',
-        icon: 'bulb' as const,
-		label: 'Agent',
-		value: agentEnabled ? 'ON' : 'OFF',
-        tone: agentEnabled ? 'success' : 'info',
-        onPress: agentEnabled ? undefined : () => router.navigate('/(tabs)/Wallet' as never),
-      } as const,
     ];
-  }, [planInfo?.config?.advisorEnabled, planInfo?.config?.agentEnabled, tokenBalance?.balance, router]);
+  }, [tokenBalance?.balance, router]);
 
   const wishlistHeaderOverlay = useMemo(
     () => <CollectorLayerHeader title="menu.items.Wishlist" header={{ chips: wishlistChips }} />,

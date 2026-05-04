@@ -184,9 +184,9 @@ export default function VotationsScreen() {
   const hasAnyVotes = grouped.pending.length > 0 || grouped.activeVoted.length > 0 || grouped.closed.length > 0;
 
   const votationsChips = [
-    { key: 'pending', icon: 'hand-left' as const, label: 'Por votar', value: grouped.pending.length, tone: (grouped.pending.length > 0 ? 'cta' : 'info') as 'cta' | 'info' },
-    { key: 'active', icon: 'pulse' as const, label: 'En curso', value: grouped.activeVoted.length, tone: 'info' as const },
-    { key: 'closed', icon: 'archive' as const, label: 'Cerradas', value: grouped.closed.length, tone: 'success' as const },
+    { key: 'pending', icon: 'hand-left' as const, label: '', value: grouped.pending.length, tone: (grouped.pending.length > 0 ? 'cta' : 'info') as 'cta' | 'info' },
+    { key: 'active', icon: 'pulse' as const, label: '', value: grouped.activeVoted.length, tone: 'info' as const },
+    { key: 'closed', icon: 'archive' as const, label: '', value: grouped.closed.length, tone: 'success' as const },
   ];
 
   return (
