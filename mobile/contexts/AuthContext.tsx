@@ -245,6 +245,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 				trading: `${devBaseUrl}:3008`,
 				social: `${devBaseUrl}:3009`,
 				notifications: `${devBaseUrl}:3010`,
+				content: `${devBaseUrl}:3011`,
+				automatics: `${devBaseUrl}:3012`,
+				billing: `${devBaseUrl}:3013`,
+				ads: `${devBaseUrl}:3014`,
 			}
 			: {};
 		const renderUrls = {
@@ -258,6 +262,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			trading: API_URLS.trading,
 			social: API_URLS.social,
 			notifications: API_URLS.notifications,
+			content: API_URLS.content,
+			automatics: API_URLS.automatics,
+			billing: API_URLS.billing,
+			ads: API_URLS.ads,
 		};
 		const pickServiceUrl = (envValue: string | undefined, localValue: string | undefined, renderValue: string) => {
 			if (isDevRuntime && !useRemoteServicesInDev) {
@@ -283,6 +291,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 				devUrls.notifications,
 				renderUrls.notifications
 			),
+			content: pickServiceUrl(process.env.EXPO_PUBLIC_CONTENT_API, devUrls.content, renderUrls.content),
+			automatics: pickServiceUrl(process.env.EXPO_PUBLIC_AUTOMATICS_API, devUrls.automatics, renderUrls.automatics),
+			billing: pickServiceUrl(process.env.EXPO_PUBLIC_BILLING_API, devUrls.billing, renderUrls.billing),
+			ads: pickServiceUrl(process.env.EXPO_PUBLIC_ADS_API, devUrls.ads, renderUrls.ads),
 		};
 		const normalizeReleaseUrl = (value: string | undefined, fallback: string) => {
 			if (!value) return fallback;
@@ -305,6 +317,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 				trading: normalizeReleaseUrl(apiOverrides.trading, renderUrls.trading),
 				social: normalizeReleaseUrl(apiOverrides.social, renderUrls.social),
 				notifications: normalizeReleaseUrl(apiOverrides.notifications, renderUrls.notifications),
+				content: normalizeReleaseUrl(apiOverrides.content, renderUrls.content),
+				automatics: normalizeReleaseUrl(apiOverrides.automatics, renderUrls.automatics),
+				billing: normalizeReleaseUrl(apiOverrides.billing, renderUrls.billing),
+				ads: normalizeReleaseUrl(apiOverrides.ads, renderUrls.ads),
 			};
 		// Never log endpoints in production; in dev, avoid noisy logs unless debugging.
 		const sanitizedOverrides = Object.fromEntries(

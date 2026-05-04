@@ -32,7 +32,7 @@ export interface TabLayerMetrics {
 
 const HEADER_RATIO = 0.175;
 const MENU_RATIO = 0.15;
-const CONTENT_TOP_OFFSET = 32;
+const CONTENT_SAFE_RATIO = 0.10;
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -50,8 +50,10 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
     const headerHeight = clamp(safeHeight * HEADER_RATIO, 88, 168);
     const menuHeight = clamp(safeHeight * MENU_RATIO, 64, 132);
     const explorerHeight = Math.max(0, safeHeight - headerHeight - menuHeight);
-    const contentTopOffset = clamp(safeHeight * (CONTENT_TOP_OFFSET / 844), 24, 40);
-    const contentTopInset = Math.max(0, headerHeight - contentTopOffset);
+    // The transparent top safe zone for content is fixed to ~10% so
+    // cards don't start too low and remains visually balanced with the
+    // lower transparent zone.
+    const contentTopInset = clamp(safeHeight * CONTENT_SAFE_RATIO, 56, 110);
     const explorerStartRatio = headerHeight / safeHeight;
     const explorerEndRatio = (headerHeight + explorerHeight) / safeHeight;
 

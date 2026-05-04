@@ -49,9 +49,13 @@ export default function Screen() {
 		void load('initial');
 	}, [load]);
 
+	const resolvedPlan = plan?.subscriptionPlan ?? 'FREE';
+	const planChipIcon: 'rocket' | 'diamond' | 'planet' = resolvedPlan === 'PRO' ? 'rocket' : resolvedPlan === 'PLUS' ? 'diamond' : 'planet';
+	const planChipTone = resolvedPlan === 'PRO' ? 'success' : resolvedPlan === 'PLUS' ? 'cta' : 'info';
+
 	const walletChips = [
 		{ key: 'balance', icon: 'wallet' as const, label: 'Tokens', value: balance?.balance ?? 0, tone: 'cta' as const },
-		{ key: 'plan', icon: 'star' as const, label: 'Plan', value: plan?.subscriptionPlan ?? 'FREE', tone: (plan?.subscriptionPlan && plan.subscriptionPlan !== 'FREE' ? 'success' : 'info') as 'info' | 'success' },
+		{ key: 'plan', icon: planChipIcon, label: 'Plan', value: resolvedPlan, tone: planChipTone as 'info' | 'cta' | 'success' },
 		{ key: 'history', icon: 'time' as const, label: 'Movs.', value: history.length, tone: 'info' as const },
 	];
 

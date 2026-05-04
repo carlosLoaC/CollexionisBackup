@@ -1,14 +1,19 @@
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { Role } from '@collexionis/lib';
-import { MaterialIcons } from '@expo/vector-icons';
+import { withAlpha } from '@/constants/globals';
 import { getMenuItemsForRole, groupMenuItemsInRows } from '@/constants/menuConfig';
 import { useAuth } from '@/contexts/AuthContext';
+import { useI18n } from '@/contexts/I18nContext';
 import { useNotifications } from '@/contexts/NotificationsContext';
 import { usePathname, useRouter } from 'expo-router';
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import { Ionicons } from '@expo/vector-icons';
+import { MOTION } from '../../common/motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import MaskedView from '@react-native-masked-view/masked-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from './AppLinearGradient';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -20,61 +25,22 @@ function resolveSnapTarget(currentProgress: number, velocityY: number): number {
   return currentProgress >= 0.5 ? 1 : 0;
 }
 
-function resolveMaterialIconName(key: string): keyof typeof MaterialIcons.glyphMap {
-  const map: Record<string, keyof typeof MaterialIcons.glyphMap> = {
-    Home: 'home',
-    Search: 'search',
-    Discover: 'explore',
-    Notifications: 'notifications',
-    Suggest: 'edit-note',
-    Wiki: 'menu-book',
-    Votations: 'how-to-vote',
-    Wishlist: 'favorite-border',
-    MyCollections: 'collections-bookmark',
-    MyItems: 'inventory-2',
-    MyShowcase: 'grid-view',
-    PublicShowcase: 'storefront',
-    Preferences: 'tune',
-    Settings: 'settings',
-    Profile: 'person-outline',
-    Clans: 'groups',
-    Transactions: 'receipt-long',
-    Conversations: 'forum',
-    Offers: 'local-offer',
-    Dashboard: 'dashboard',
-    Items: 'inventory-2',
-    Reputation: 'workspace-premium',
-    Trades: 'swap-horiz',
-    CommerceProfile: 'store',
-    Products: 'category',
-    Orders: 'shopping-bag',
-    Analytics: 'insights',
-    Customers: 'groups',
-    Promotions: 'campaign',
-    CompanyProfile: 'business',
-    Employees: 'badge',
-    Licenses: 'vpn-key',
-    Metrics: 'query-stats',
-    CommunityInsights: 'analytics',
-    Releases: 'rocket-launch',
-    Reports: 'description',
-    Validations: 'verified',
-    Variants: 'tune',
-    Users: 'group',
-    Collections: 'layers',
-    Achievements: 'emoji-events',
-    Audit: 'fact-check',
-    Roles: 'admin-panel-settings',
-    Permissions: 'lock',
-    Health: 'monitor-heart',
-  };
-
-  return map[key] || 'apps';
-}
+const SHORT_MENU_LABEL_FALLBACK: Record<string, string> = {
+  Wishlist: 'Deseos',
+  Notifications: 'Avisos',
+  Transactions: 'Movs',
+  Reputation: 'Reputa',
+  Settings: 'Ajustes',
+  Votations: 'Votos',
+  Discover: 'Explorar',
+  Trades: 'Tratos',
+  MyShowcase: 'Vitrina',
+};
 
 export function AppTabMenu() {
   const palette = useThemePalette();
   const { user } = useAuth();
+  const { t } = useI18n();
   const { unreadCount } = useNotifications();
   const router = useRouter();
   const pathname = usePathname();
@@ -94,6 +60,8 @@ export function AppTabMenu() {
   const liveProgressRef = useRef(0);
   const snapProgressRef = useRef<(toValue: number) => void>(() => {});
   const [baseRowMeasuredHeight, setBaseRowMeasuredHeight] = useState(56);
+  const homeGlow = useRef(new Animated.Value(0)).current;
+  const homeShimmer = useRef(new Animated.Value(-1)).current;
 
   const role = user?.role ?? Role.COLLECTOR;
   const activeTab = useMemo(() => {
@@ -113,11 +81,12 @@ export function AppTabMenu() {
   const sizeScale = clamp(width / 390, 0.9, 1.18);
   const activeTint = palette.accentGold;
   const inactiveTint = palette.ivoryWhite;
-  const rowHeight = Math.round(clamp(56 * sizeScale, 50, 64));
+  const shimmerIntensity = MOTION.SHIMMER_INTENSITY;
+  const rowHeight = Math.round(clamp(60 * sizeScale, 54, 68));
   const extraGap = Math.round(clamp(4 * sizeScale, 2, 8));
-  const rowHorizontalPadding = Math.round(clamp(8 * sizeScale, 6, 14));
-  const itemVerticalPadding = Math.round(clamp(8 * sizeScale, 6, 12));
-  const itemGap = Math.round(clamp(3 * sizeScale, 2, 6));
+  const rowHorizontalPadding = Math.round(clamp(10 * sizeScale, 8, 14));
+  const itemVerticalPadding = Math.round(clamp(5 * sizeScale, 4, 8));
+  const itemGap = Math.round(clamp(3 * sizeScale, 2, 5));
   const notificationWrapSize = Math.round(clamp(24 * sizeScale, 22, 30));
   const notificationBadgeMin = Math.round(clamp(18 * sizeScale, 14, 22));
   const notificationBadgeHeight = Math.round(clamp(18 * sizeScale, 14, 22));
@@ -127,10 +96,51 @@ export function AppTabMenu() {
   const extraHeight = extraRows.length * rowHeight + Math.max(0, extraRows.length - 1) * extraGap;
   const expandDistance = Math.max(rowHeight + 16, extraHeight || rowHeight + 16);
 
-  const homeIconSize = Math.round(clamp(27 * sizeScale, 24, 32));
-  const menuIconSize = Math.round(clamp(20 * sizeScale, 18, 23));
-  const menuLabelSize = clamp(11 * sizeScale, 10, 13);
+  const homeIconSize = Math.round(clamp(26 * sizeScale, 24, 32));
+  const menuIconSize = Math.round(clamp(18 * sizeScale, 16, 22));
+  const menuLabelSize = clamp(10.6 * sizeScale, 9.6, 12.2);
   const collapsedVisibleHeight = baseRowMeasuredHeight + Math.max(Math.round(clamp(6 * sizeScale, 4, 10)), insets.bottom);
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(homeGlow, { toValue: 1, duration: 900, useNativeDriver: false }),
+        Animated.timing(homeGlow, { toValue: 0, duration: 2400, useNativeDriver: false }),
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [homeGlow]);
+
+  useEffect(() => {
+    const animation = Animated.loop(Animated.sequence([
+      Animated.delay(2100),
+      Animated.timing(homeShimmer, {
+        toValue: 2,
+        duration: 1180,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(homeShimmer, {
+        toValue: -1,
+        duration: 0,
+        useNativeDriver: true,
+      }),
+      Animated.delay(1500),
+    ]));
+    animation.start();
+    return () => {
+      animation.stop();
+      homeShimmer.setValue(-1);
+    };
+  }, [homeShimmer]);
+
+  const resolveMenuLabel = useCallback((key: string, fallbackLabel: string) => {
+    const translated = t(`menu.items.${key}`);
+    if (translated && translated !== `menu.items.${key}`) return translated;
+    if (SHORT_MENU_LABEL_FALLBACK[key]) return SHORT_MENU_LABEL_FALLBACK[key];
+    return fallbackLabel;
+  }, [t]);
 
   useEffect(() => {
     const listenerId = menuProgressValue.addListener(({ value }) => {
@@ -188,30 +198,101 @@ export function AppTabMenu() {
     snapProgressRef.current = snapProgress;
   }, [snapProgress]);
 
-  const renderMenuIcon = (item: { key: string }, tint: string, focused: boolean) => {
+  const renderMenuIcon = (item: { key: string; iconName?: string }, tint: string, focused: boolean) => {
     if (item.key === 'Home') {
-      const resolvedHomeSize = focused ? Math.round(homeIconSize * 1.09) : homeIconSize;
+      const resolvedHomeSize = focused ? Math.round(homeIconSize * 1.08) : homeIconSize;
+      const shimmerMid = focused
+        ? withAlpha('#FFFFFF', Math.min(0.95, 0.62 * shimmerIntensity))
+        : withAlpha(activeTint, Math.min(0.95, 0.92 * shimmerIntensity));
+      const shimmerSoft = focused
+        ? withAlpha('#FFFFFF', Math.min(0.9, 0.28 * shimmerIntensity))
+        : withAlpha(activeTint, Math.min(0.9, 0.36 * shimmerIntensity));
       return (
-        <Image
-          source={require('../../assets/images/logo-cx.transparent.png')}
-          resizeMode="contain"
-          style={{
-            width: resolvedHomeSize,
-            height: resolvedHomeSize,
-            tintColor: tint,
-            opacity: focused ? 1 : 0.88,
-          }}
-        />
+        <View style={{ width: resolvedHomeSize, height: resolvedHomeSize }}>
+          <Image
+            source={require('../../assets/images/logo-cx.transparent.png')}
+            resizeMode="contain"
+            style={{
+              width: resolvedHomeSize,
+              height: resolvedHomeSize,
+              tintColor: tint,
+              opacity: 1,
+            }}
+          />
+          <MaskedView
+            pointerEvents="none"
+            style={StyleSheet.absoluteFillObject}
+            maskElement={
+              <Image
+                source={require('../../assets/images/logo-cx.transparent.png')}
+                resizeMode="contain"
+                style={{ width: resolvedHomeSize, height: resolvedHomeSize }}
+              />
+            }
+          >
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFillObject,
+                {
+                  transform: [{
+                    translateX: homeShimmer.interpolate({
+                      inputRange: [-1, 2],
+                      outputRange: [-resolvedHomeSize, resolvedHomeSize * 2],
+                    }),
+                  }],
+                },
+              ]}
+            >
+              <LinearGradient
+                colors={[
+                  'transparent',
+                  shimmerSoft,
+                  shimmerMid,
+                  shimmerSoft,
+                  'transparent',
+                ]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ width: Math.round(resolvedHomeSize * 0.7), height: resolvedHomeSize }}
+              />
+            </Animated.View>
+          </MaskedView>
+        </View>
       );
     }
 
-    const iconName = resolveMaterialIconName(item.key);
     const resolvedSize = focused ? Math.round(menuIconSize * 1.09) : menuIconSize;
+    const outlinedIconMap: Record<string, string> = {
+      MyCollections: 'library-outline',
+      Wishlist: 'heart-outline',
+      Search: 'search-outline',
+      PublicShowcase: 'storefront-outline',
+      Wiki: 'book-outline',
+      Clans: 'people-outline',
+      Discover: 'compass-outline',
+      Notifications: 'notifications-outline',
+      Votations: 'podium-outline',
+      Wallet: 'wallet-outline',
+      Offers: 'checkmark-done-outline',
+      Profile: 'person-outline',
+      Conversations: 'chatbubbles-outline',
+      Reputation: 'star-outline',
+      Items: 'cube-outline',
+      MyShowcase: 'grid-outline',
+      Dashboard: 'stats-chart-outline',
+      Trades: 'swap-horizontal-outline',
+      Transactions: 'receipt-outline',
+      Settings: 'settings-outline',
+      Products: 'pricetag-outline',
+      Orders: 'receipt-outline',
+      Promotions: 'megaphone-outline',
+    };
+    const resolvedIcon = (outlinedIconMap[item.key] || item.iconName || 'apps-outline') as any;
 
     if (item.key === 'Notifications') {
       return (
         <View style={[styles.notificationIconWrap, { width: notificationWrapSize, height: notificationWrapSize }]}>
-          <MaterialIcons name={iconName as any} size={resolvedSize} color={tint} />
+          <Ionicons name={resolvedIcon} size={resolvedSize} color={tint} />
           {unreadCount > 0 ? (
             <View
               style={[
@@ -232,7 +313,7 @@ export function AppTabMenu() {
       );
     }
 
-    return <MaterialIcons name={iconName as any} size={resolvedSize} color={tint} />;
+    return <Ionicons name={resolvedIcon} size={resolvedSize} color={tint} />;
   };
 
   const panResponder = useMemo(
@@ -306,7 +387,14 @@ export function AppTabMenu() {
       ]}
       pointerEvents="box-none"
     >
-      <View style={styles.menuStack}>
+      <View
+        style={[
+          styles.menuStack,
+          {
+            marginHorizontal: Math.round(clamp(10 * sizeScale, 8, 14)),
+          },
+        ]}
+      >
       <View
         style={[styles.row, styles.baseRow, { minHeight: rowHeight, paddingHorizontal: rowHorizontalPadding }]}
         onLayout={(event) => {
@@ -320,6 +408,24 @@ export function AppTabMenu() {
         {firstRow.map((item) => {
           const focused = item.key === activeTab;
           const tint = focused ? activeTint : inactiveTint;
+          const isHome = item.key === 'Home';
+          const resolvedLabel = isHome ? '' : resolveMenuLabel(item.key, item.label);
+          const iconFrameStyle = isHome
+            ? [
+                styles.homeIconFrame,
+                {
+                  backgroundColor: 'transparent',
+                  borderColor: withAlpha(activeTint, focused ? 0.9 : 0.56),
+                  shadowColor: activeTint,
+                },
+              ]
+            : [
+                styles.iconFrame,
+                {
+                  backgroundColor: focused ? withAlpha(activeTint, 0.10) : 'transparent',
+                  borderColor: focused ? withAlpha(activeTint, 0.44) : withAlpha(palette.ivoryWhite, 0.10),
+                },
+              ];
 
           return (
             <Pressable
@@ -328,20 +434,49 @@ export function AppTabMenu() {
                 router.navigate(`/(tabs)/${item.key}` as never);
                 snapProgress(0);
               }}
-              style={[styles.item, { paddingVertical: itemVerticalPadding, gap: itemGap }]}
+              style={[styles.item, isHome ? styles.homeItem : null, { paddingVertical: itemVerticalPadding, gap: itemGap }]}
             >
-              {renderMenuIcon(item, tint, focused)}
-              <Animated.View
-                style={[
-                  styles.labelWrap,
-                  { transform: [{ translateY: labelTranslate }] },
-                ]}
-              >
-                <Text style={[styles.label, { color: tint, fontSize: menuLabelSize, fontWeight: focused ? '700' : '600' }]} numberOfLines={1}>
-                  {item.label}
-                </Text>
-              </Animated.View>
-              {focused ? <View style={[styles.activeDot, { backgroundColor: activeTint }]} /> : null}
+              {isHome ? (
+                <Animated.View
+                  style={[
+                    iconFrameStyle,
+                    {
+                      shadowOpacity: homeGlow.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.12, 0.42],
+                      }),
+                      transform: [{
+                        scale: homeGlow.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [1, 1.03],
+                        }),
+                      }],
+                    },
+                  ]}
+                >
+                  {renderMenuIcon(item, tint, focused)}
+                </Animated.View>
+              ) : (
+                <View style={iconFrameStyle}>
+                  {renderMenuIcon(item, tint, focused)}
+                </View>
+              )}
+              {!isHome ? (
+                <Animated.View
+                  style={[
+                    styles.labelWrap,
+                    { transform: [{ translateY: labelTranslate }] },
+                  ]}
+                >
+                  <Text
+                    style={[styles.label, { color: tint, fontSize: menuLabelSize, fontWeight: focused ? '700' : '600', lineHeight: Math.round(menuLabelSize * 1.15) }]}
+                    numberOfLines={1}
+                    ellipsizeMode="clip"
+                  >
+                    {resolvedLabel}
+                  </Text>
+                </Animated.View>
+              ) : null}
             </Pressable>
           );
         })}
@@ -380,6 +515,23 @@ export function AppTabMenu() {
               {row.map((item) => {
                 const focused = item.key === activeTab;
                 const tint = focused ? activeTint : inactiveTint;
+                const isHome = item.key === 'Home';
+                const resolvedLabel = isHome ? '' : resolveMenuLabel(item.key, item.label);
+                const iconFrameStyle = isHome
+                  ? [
+                      styles.homeIconFrame,
+                      {
+                        backgroundColor: 'transparent',
+                        borderColor: withAlpha(activeTint, focused ? 0.9 : 0.56),
+                      },
+                    ]
+                  : [
+                      styles.iconFrame,
+                      {
+                        backgroundColor: focused ? withAlpha(activeTint, 0.10) : 'transparent',
+                        borderColor: focused ? withAlpha(activeTint, 0.44) : withAlpha(palette.ivoryWhite, 0.10),
+                      },
+                    ];
 
                 return (
                   <Pressable
@@ -388,13 +540,38 @@ export function AppTabMenu() {
                       router.navigate(`/(tabs)/${item.key}` as never);
                       snapProgress(0);
                     }}
-                    style={[styles.item, { paddingVertical: itemVerticalPadding, gap: itemGap }]}
+                    style={[styles.item, isHome ? styles.homeItem : null, { paddingVertical: itemVerticalPadding, gap: itemGap }]}
                   >
-                    {renderMenuIcon(item, tint, focused)}
-                    <Text style={[styles.label, { color: tint, fontSize: menuLabelSize, fontWeight: focused ? '700' : '600' }]} numberOfLines={1}>
-                      {item.label}
-                    </Text>
-                    {focused ? <View style={[styles.activeDot, { backgroundColor: activeTint }]} /> : null}
+                    {isHome ? (
+                      <Animated.View
+                        style={[
+                          iconFrameStyle,
+                          {
+                            shadowOpacity: homeGlow.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0.12, 0.42],
+                            }),
+                          },
+                        ]}
+                      >
+                        {renderMenuIcon(item, tint, focused)}
+                      </Animated.View>
+                    ) : (
+                      <View style={iconFrameStyle}>
+                        {renderMenuIcon(item, tint, focused)}
+                      </View>
+                    )}
+                    {!isHome ? (
+                      <View style={styles.labelWrap}>
+                        <Text
+                          style={[styles.label, { color: tint, fontSize: menuLabelSize, fontWeight: focused ? '700' : '600', lineHeight: Math.round(menuLabelSize * 1.15) }]}
+                          numberOfLines={1}
+                          ellipsizeMode="clip"
+                        >
+                          {resolvedLabel}
+                        </Text>
+                      </View>
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -421,9 +598,10 @@ const styles = StyleSheet.create({
   },
   menuStack: {
     justifyContent: 'flex-end',
+    overflow: 'hidden',
   },
   expandedPanel: {
-    marginTop: 4,
+    marginTop: 0,
     gap: 4,
     overflow: 'hidden',
   },
@@ -440,22 +618,43 @@ const styles = StyleSheet.create({
   item: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
+    justifyContent: 'flex-start',
+    gap: 6,
     paddingVertical: 8,
+    minWidth: 0,
+  },
+  homeItem: {
+    transform: [{ translateY: -1 }],
+  },
+  iconFrame: {
+    width: 32,
+    height: 32,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  homeIconFrame: {
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 10,
+    overflow: 'visible',
   },
   label: {
     fontWeight: '600',
-    letterSpacing: 0.35,
-  },
-  activeDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    marginTop: 3,
+    letterSpacing: 0.1,
+    textAlign: 'center',
   },
   labelWrap: {
     minHeight: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+    paddingHorizontal: 2,
   },
   notificationIconWrap: {
     position: 'relative',

@@ -29,7 +29,9 @@ function clearPath(relativePath) {
 }
 
 function hasAdb() {
-  const probe = spawnSync('adb', ['version'], {
+  const adb = resolveAdbCommand();
+  if (!adb) return false;
+  const probe = spawnSync(adb, ['version'], {
     cwd: root,
     stdio: 'ignore',
     env: process.env,
@@ -37,7 +39,29 @@ function hasAdb() {
   return probe.status === 0;
 }
 
+function resolveAdbCommand() {
+  const home = process.env.HOME || '';
+  const sdkCandidates = [
+    process.env.ANDROID_SDK_ROOT || '',
+    process.env.ANDROID_HOME || '',
+    home ? path.join(home, 'Android', 'Sdk') : '',
+    '/opt/android-sdk',
+    '/usr/lib/android-sdk',
+  ].filter(Boolean);
+
+  for (const sdkRoot of sdkCandidates) {
+    const adbPath = path.join(sdkRoot, 'platform-tools', 'adb');
+    if (fs.existsSync(adbPath)) {
+      return adbPath;
+    }
+  }
+
+  // Fall back to PATH for environments where adb is globally available.
+  return 'adb';
+}
+
 function uninstallPackages() {
+  const adb = resolveAdbCommand();
   if (!hasAdb()) {
     log('[android:reset] adb not found; skipping device uninstall step.');
     return;
@@ -46,7 +70,7 @@ function uninstallPackages() {
   log('[android:reset] uninstalling Android packages (if installed)...');
   const packages = ['com.collexionis.app.dev', 'com.collexionis.app'];
   for (const pkg of packages) {
-    run('adb', ['uninstall', pkg], { allowFail: true });
+    run(adb, ['uninstall', pkg], { allowFail: true });
   }
 }
 

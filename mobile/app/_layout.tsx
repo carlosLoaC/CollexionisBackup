@@ -18,15 +18,9 @@ import { SearchProvider } from '../contexts/SearchContext';
 import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
 import { ReactQueryProvider } from '../contexts/ReactQueryProvider';
 import { usePushNotifications } from '../hooks/use-push-notifications';
-import { useThemePalette } from '../hooks/use-theme-palette';
 import { computeBrandAnchor } from '../common/brand-anchor';
 
 SplashScreen.preventAutoHideAsync();
-
-// How long the splash overlay lingers after the morph ends, fading to
-// transparent — gives the Main screen lockup time to appear underneath
-// before the overlay is removed. Keep ≤ 250 ms to feel instant.
-const SPLASH_FADEOUT_MS = 220;
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -50,7 +44,6 @@ export default function RootLayout() {
 }
 
 function RootLayoutContent({ fontsLoaded }: { fontsLoaded: boolean }) {
-  const palette = useThemePalette();
   const { user, actorId, loading } = useAuth();
   const authReady = !loading && (!user || !!actorId);
   const [nativeSplashHidden, setNativeSplashHidden] = useState(false);

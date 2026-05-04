@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
 import { BadRequestException, Body, Controller, Get, Headers, Post, Query } from '@nestjs/common';
+import { Param } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { BillingService } from './billing.service';
 
@@ -55,6 +56,12 @@ class CommissionEstimateDto {
   rail?: 'wallet_bundle' | 'direct_charge';
 }
 
+class ChargeTokensDto {
+  kind!: string;
+  referenceId?: string;
+  description?: string;
+}
+
 @ApiTags('Billing')
 @Controller('billing')
 export class BillingController {
@@ -83,6 +90,60 @@ export class BillingController {
   @ApiResponse({ status: 200, description: 'Plans listed successfully' })
   getPlans() {
     return this.billingService.getPlans();
+  }
+
+  @Get('subscription/plan/:actorId')
+  @ApiOperation({ summary: 'Resolve current plan info for a mobile/web actor' })
+  getPlanInfo(@Param('actorId') actorId: string) {
+    return this.billingService.getPlanInfo(actorId);
+  }
+
+  @Get('subscription/current/:actorId')
+  @ApiOperation({ summary: 'Resolve current subscription snapshot for an actor' })
+  getCurrentSubscription(@Param('actorId') actorId: string) {
+    return this.billingService.getCurrentSubscription(actorId);
+  }
+
+  @Post('subscription/provision/:actorId/:profileId')
+  @ApiOperation({ summary: 'Provision billing state for a newly created actor' })
+  provisionNewActor(
+    @Param('actorId') actorId: string,
+    @Param('profileId') profileId: string,
+  ) {
+    return this.billingService.provisionNewActor(actorId, profileId);
+  }
+
+  @Post('subscription/checkout')
+  @ApiOperation({ summary: 'Create a checkout session placeholder for beta' })
+  createCheckout() {
+    return { url: '/wallet/checkout-disabled-beta' };
+  }
+
+  @Post('subscription/portal')
+  @ApiOperation({ summary: 'Create a billing portal placeholder for beta' })
+  createPortal() {
+    return { url: '/wallet/portal-disabled-beta' };
+  }
+
+  @Get('tokens/balance/:actorId')
+  @ApiOperation({ summary: 'Get current token balance for an actor' })
+  getTokenBalance(@Param('actorId') actorId: string) {
+    return this.billingService.getTokenBalance(actorId);
+  }
+
+  @Get('tokens/history/:actorId')
+  @ApiOperation({ summary: 'Get token ledger history for an actor' })
+  getTokenHistory(@Param('actorId') actorId: string) {
+    return this.billingService.getTokenHistory(actorId);
+  }
+
+  @Post('tokens/charge')
+  @ApiOperation({ summary: 'Charge tokens against the current actor ledger' })
+  chargeTokens(
+    @Headers('x-actor-id') actorId: string,
+    @Body() body: ChargeTokensDto,
+  ) {
+    return this.billingService.chargeTokens(actorId, body);
   }
 
   @Get('quote')

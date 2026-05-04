@@ -14,23 +14,23 @@ export const MOTION = {
 	/** Black → theme background reveal during splash exit. Long, gentle
 	 *  sinus curve so no edge is visible. Runs in parallel with the morph
 	 *  but extends slightly past its end. */
-	THEME_REVEAL_MS: 1600,
+	THEME_REVEAL_MS: 1700,
 
 	/** Logo + wordmark continuous scale/translate to BrandLockup anchor. */
-	MORPH_MS: 900,
+	MORPH_MS: 980,
 
 	/** Root overlay crossfade after morph (splash → live BrandLockup). */
 	OVERLAY_FADE_MS: 360,
 
 	/** Stagger step between each splash element (logo → title → tagline). */
-	STAGGER_STEP_MS: 320,
+	STAGGER_STEP_MS: 240,
 
 	/** Splash intro — logo fade/scale. */
-	INTRO_MARK_MS: 560,
+	INTRO_MARK_MS: 720,
 	/** Splash intro — title fade + translateY. */
-	INTRO_TITLE_MS: 560,
+	INTRO_TITLE_MS: 700,
 	/** Splash intro — tagline wipe + translateX. */
-	INTRO_TAGLINE_MS: 720,
+	INTRO_TAGLINE_MS: 920,
 
 	/** Legacy compat (kept so other files keep compiling). */
 	INTRO_LOCKUP_DELAY_MS: 80,
@@ -55,4 +55,10 @@ export const MOTION = {
 	/** One-shot shimmer sweep across the wordmark after the intro. */
 	SHIMMER_DELAY_MS: 2400,
 	SHIMMER_MS: 1100,
+
+	/**
+	 * Global shimmer intensity multiplier.
+	 * 1.0 = current reference, <1 subtler, >1 stronger.
+	 */
+	SHIMMER_INTENSITY: 0.75,
 } as const;

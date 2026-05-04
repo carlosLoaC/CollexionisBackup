@@ -20,10 +20,10 @@ const base = () => getApiBase('billing');
  */
 export const billingApi = {
   getPlanInfo: (actorId: string): Promise<BillingPlanInfo> =>
-    httpClient.get<BillingPlanInfo>(`${base()}/api/subscription/plan/${actorId}`),
+    httpClient.get<BillingPlanInfo>(`${base()}/billing/subscription/plan/${actorId}`),
 
   getCurrentSubscription: (actorId: string): Promise<BillingCurrentSubscription> =>
-    httpClient.get<BillingCurrentSubscription>(`${base()}/api/subscription/current/${actorId}`),
+    httpClient.get<BillingCurrentSubscription>(`${base()}/billing/subscription/current/${actorId}`),
 
   createCheckout: (
     plan: SubscriptionPlan,
@@ -31,7 +31,7 @@ export const billingApi = {
     successUrl: string,
     cancelUrl: string,
   ): Promise<BillingCheckoutSession> =>
-    httpClient.post<BillingCheckoutSession>(`${base()}/api/subscription/checkout`, {
+    httpClient.post<BillingCheckoutSession>(`${base()}/billing/subscription/checkout`, {
       plan,
       interval,
       successUrl,
@@ -39,20 +39,20 @@ export const billingApi = {
     } satisfies BillingCreateCheckoutRequest),
 
   createBillingPortal: (returnUrl: string): Promise<{ url: string }> =>
-    httpClient.post<{ url: string }>(`${base()}/api/subscription/portal`, { returnUrl } satisfies BillingPortalRequest),
+    httpClient.post<{ url: string }>(`${base()}/billing/subscription/portal`, { returnUrl } satisfies BillingPortalRequest),
 
   getTokenBalance: (actorId: string): Promise<BillingTokenBalance> =>
-    httpClient.get<BillingTokenBalance>(`${base()}/api/tokens/balance/${actorId}`),
+    httpClient.get<BillingTokenBalance>(`${base()}/billing/tokens/balance/${actorId}`),
 
   getTokenHistory: (actorId: string): Promise<BillingTokenTransaction[]> =>
-    httpClient.get<BillingTokenTransaction[]>(`${base()}/api/tokens/history/${actorId}`),
+    httpClient.get<BillingTokenTransaction[]>(`${base()}/billing/tokens/history/${actorId}`),
 
   chargeTokens: (
     kind: string,
     referenceId?: string,
     description?: string,
   ): Promise<BillingChargeTokensResponse> =>
-    httpClient.post<BillingChargeTokensResponse>(`${base()}/api/tokens/charge`, {
+    httpClient.post<BillingChargeTokensResponse>(`${base()}/billing/tokens/charge`, {
       kind,
       referenceId,
       description,
@@ -60,7 +60,7 @@ export const billingApi = {
 
   provisionNewActor: (actorId: string, profileId: string): Promise<BillingProvisionActorResponse> =>
     httpClient.post<BillingProvisionActorResponse>(
-      `${base()}/api/subscription/provision/${actorId}/${profileId}`,
+      `${base()}/billing/subscription/provision/${actorId}/${profileId}`,
       {},
     ),
 };

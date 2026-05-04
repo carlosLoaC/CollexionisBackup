@@ -5,7 +5,6 @@ import { Animated, Dimensions, Easing, StyleSheet, View } from 'react-native';
 import type { BrandAnchor } from '../../common/brand-anchor';
 import { MOTION } from '../../common/motion';
 import BrandLockup from './BrandLockup';
-import BrandOutro from './BrandOutro';
 
 type BrandLaunchScreenProps = {
   readyToExit: boolean;
@@ -18,25 +17,13 @@ type BrandLaunchScreenProps = {
    * intermediate frame exposing one layer without the other.
    */
   onRevealStart?: () => void;
-  /**
-   * When true, the splash-owned lockup is handed off to the post-login
-   * outro choreography (OLLE→C, IONIS→X, drop to menu). The parent
-   * keeps this component mounted until `onOutroComplete` fires.
-   */
-  outroActive?: boolean;
-  /** Screen-space X of the tab bar Home-slot center (drop target). */
-  tabBarCenterX?: number;
-  /** Screen-space Y of the tab bar center (drop target). */
-  tabBarCenterY?: number;
-  /** Size of the Home tab monogram icon — outro lands at this exact scale. */
-  tabHomeIconSize?: number;
   /** Fires when the outro timeline finishes. */
   onOutroComplete?: () => void;
 };
 
-const LAUNCH_SCALE_RATIO = 1.18;
-const MAX_LAUNCH_WIDTH_FACTOR = 0.38;
-const ABSOLUTE_MAX_MARK = 160;
+const LAUNCH_SCALE_RATIO = 1.12;
+const MAX_LAUNCH_WIDTH_FACTOR = 0.26;
+const ABSOLUTE_MAX_MARK = 104;
 
 /**
  * Collexionis cold-start choreography — single shared lockup.
@@ -60,10 +47,6 @@ export function BrandLaunchScreen({
   readyToExit,
   targetAnchor,
   onRevealStart,
-  outroActive = false,
-  tabBarCenterX,
-  tabBarCenterY,
-  tabHomeIconSize,
   onOutroComplete,
 }: BrandLaunchScreenProps) {
   const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -78,7 +61,7 @@ export function BrandLaunchScreen({
 
   const morphScale = targetMarkSize / launchMarkSize;
 
-  const splashMarkCenterY = Math.round(screenHeight * 0.42);
+  const splashMarkCenterY = Math.round(screenHeight * 0.39);
   const targetMarkCenterY = targetAnchor?.centerY ?? splashMarkCenterY;
   const translateYDelta = targetMarkCenterY - splashMarkCenterY;
   const wrapTop = splashMarkCenterY - launchMarkSize / 2;
@@ -86,9 +69,9 @@ export function BrandLaunchScreen({
   const blackCoverOpacity = useRef(new Animated.Value(1)).current;
   const lockupTranslateY = useRef(new Animated.Value(0)).current;
   const lockupScale = useRef(new Animated.Value(1)).current;
-  const lockupOpacity = useRef(new Animated.Value(1)).current;
 
   const [introDone, setIntroDone] = useState(false);
+  const [enableLaunchShimmer, setEnableLaunchShimmer] = useState(false);
   const paintedRef = useRef(false);
   const morphStartedRef = useRef(false);
 
@@ -122,42 +105,27 @@ export function BrandLaunchScreen({
     Animated.parallel([
       Animated.timing(blackCoverOpacity, {
         toValue: 0,
-        duration: MOTION.THEME_REVEAL_MS,
+        duration: Math.round(MOTION.THEME_REVEAL_MS * 1.25),
         easing: Easing.inOut(Easing.sin),
         useNativeDriver: true,
       }),
       Animated.timing(lockupTranslateY, {
         toValue: translateYDelta,
-        duration: MOTION.MORPH_MS,
+        duration: Math.round(MOTION.MORPH_MS * 1.2),
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(lockupScale, {
         toValue: morphScale,
-        duration: MOTION.MORPH_MS,
+        duration: Math.round(MOTION.MORPH_MS * 1.2),
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start(() => {
+      setEnableLaunchShimmer(true);
       onOutroComplete?.();
     });
   }, [blackCoverOpacity, introDone, lockupScale, lockupTranslateY, morphScale, readyToExit, translateYDelta]);
-
-  // Hand-off: when outro starts, fade the splash-owned BrandLockup out
-  // very fast (80 ms) while BrandOutro mounts at the same anchor. The
-  // fade covers any sub-pixel mismatch between the one-Text wordmark
-  // (BrandLockup) and the per-letter cell layout (BrandOutro).
-  useEffect(() => {
-    if (!outroActive) return;
-    const anim = Animated.timing(lockupOpacity, {
-      toValue: 0,
-      duration: 80,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [lockupOpacity, outroActive]);
 
   return (
     <View style={styles.root} pointerEvents="box-none" onLayout={onFirstLayout}>
@@ -173,23 +141,17 @@ export function BrandLaunchScreen({
           {
             top: wrapTop,
             transformOrigin: `50% ${launchMarkSize / 2}px`,
-            opacity: lockupOpacity,
             transform: [{ translateY: lockupTranslateY }, { scale: lockupScale }],
           },
         ]}
       >
-        <BrandLockup markSize={launchMarkSize} variant="launch" staggered />
-      </Animated.View>
-
-      {outroActive && targetAnchor ? (
-        <BrandOutro
-          anchor={targetAnchor}
-          tabBarCenterX={tabBarCenterX ?? targetAnchor.centerX}
-          tabBarCenterY={tabBarCenterY ?? targetAnchor.centerY}
-          tabHomeIconSize={tabHomeIconSize ?? Math.round(targetAnchor.markSize * 0.45)}
-          onComplete={onOutroComplete ?? (() => undefined)}
+        <BrandLockup
+          markSize={launchMarkSize}
+          variant="launch"
+          staggered
+          enableShimmer={enableLaunchShimmer}
         />
-      ) : null}
+      </Animated.View>
     </View>
   );
 }

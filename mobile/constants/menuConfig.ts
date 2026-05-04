@@ -21,7 +21,7 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
   [Role.COLLECTOR]: [
     // Row 1 — Núcleo diario (Inicio centrado)
     { key: 'MyCollections', label: 'Colección', iconName: 'library', route: '/(tabs)/MyCollections' },
-    { key: 'Wishlist', label: 'Wishlist', iconName: 'heart', route: '/(tabs)/Wishlist' },
+    { key: 'Wishlist', label: 'Deseos', iconName: 'heart', route: '/(tabs)/Wishlist' },
     { key: 'Home', label: 'Inicio', iconName: 'home', route: '/(tabs)/Home' },
     { key: 'Search', label: 'Buscar', iconName: 'search', route: '/(tabs)/Search' },
     { key: 'PublicShowcase', label: 'Vitrina', iconName: 'storefront', route: '/(tabs)/PublicShowcase' },
@@ -29,8 +29,8 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     // Row 2 — Comunidad y descubrimiento
     { key: 'Wiki', label: 'Wiki', iconName: 'book', route: '/(tabs)/Wiki' },
     { key: 'Clans', label: 'Clan', iconName: 'people', route: '/(tabs)/Clans' },
-    { key: 'Discover', label: 'Exploración', iconName: 'map', route: '/(tabs)/Discover' },
-    { key: 'Notifications', label: 'Notificaciones', iconName: 'notifications', route: '/(tabs)/Notifications' },
+    { key: 'Discover', label: 'Explorar', iconName: 'map', route: '/(tabs)/Discover' },
+    { key: 'Notifications', label: 'Avisos', iconName: 'notifications', route: '/(tabs)/Notifications' },
     { key: 'Votations', label: 'Votaciones', iconName: 'podium', route: '/(tabs)/Votations' },
 
     // Row 3 — Transaccional y personal
@@ -38,7 +38,7 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Offers', label: 'Ofertas', iconName: 'checkmark-done', route: '/(tabs)/Offers' },
     { key: 'Profile', label: 'Perfil', iconName: 'person', route: '/(tabs)/Profile' },
     { key: 'Conversations', label: 'Chat', iconName: 'chatbubbles', route: '/(tabs)/Conversations' },
-    { key: 'Reputation', label: 'Reputación', iconName: 'star', route: '/(tabs)/Reputation' },
+    { key: 'Reputation', label: 'Reputa', iconName: 'star', route: '/(tabs)/Reputation' },
   ],
 
   [Role.SELLER]: [
@@ -50,18 +50,18 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Dashboard', label: 'Dashboard', iconName: 'bar-chart', route: '/(tabs)/Dashboard', feature: 'view_analytics' },
 
     // Row 2 — Comercial y transaccional (Vitrina pública centrada)
-    { key: 'Trades', label: 'Intercambios', iconName: 'swap-horizontal', route: '/(tabs)/Trades', feature: 'trading' },
+    { key: 'Trades', label: 'Tratos', iconName: 'swap-horizontal', route: '/(tabs)/Trades', feature: 'trading' },
     { key: 'Offers', label: 'Ofertas', iconName: 'checkmark-done', route: '/(tabs)/Offers' },
     { key: 'PublicShowcase', label: 'Vitrina', iconName: 'storefront', route: '/(tabs)/PublicShowcase' },
-    { key: 'Transactions', label: 'Transacciones', iconName: 'receipt', route: '/(tabs)/Transactions' },
+    { key: 'Transactions', label: 'Movs', iconName: 'receipt', route: '/(tabs)/Transactions' },
     { key: 'Conversations', label: 'Chat', iconName: 'chatbubbles', route: '/(tabs)/Conversations' },
 
     // Row 3 — Personal y sistema (Perfil centrado)
-    { key: 'Discover', label: 'Exploración', iconName: 'map', route: '/(tabs)/Discover' },
-    { key: 'Notifications', label: 'Notificaciones', iconName: 'notifications', route: '/(tabs)/Notifications' },
+    { key: 'Discover', label: 'Explorar', iconName: 'map', route: '/(tabs)/Discover' },
+    { key: 'Notifications', label: 'Avisos', iconName: 'notifications', route: '/(tabs)/Notifications' },
     { key: 'Profile', label: 'Perfil', iconName: 'person', route: '/(tabs)/Profile' },
-    { key: 'Reputation', label: 'Reputación', iconName: 'star', route: '/(tabs)/Reputation', feature: 'view_reputation' },
-    { key: 'Settings', label: 'Configuración', iconName: 'settings', route: '/(tabs)/Settings' },
+    { key: 'Reputation', label: 'Reputa', iconName: 'star', route: '/(tabs)/Reputation', feature: 'view_reputation' },
+    { key: 'Settings', label: 'Ajustes', iconName: 'settings', route: '/(tabs)/Settings' },
   ],
 
   [Role.COMMERCE]: [
@@ -74,7 +74,7 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
 
     // Row 2 — Comercial (Vitrina pública centrada)
     { key: 'Products', label: 'Productos', iconName: 'pricetag', route: '/(tabs)/Products', feature: 'manage_store' },
-    { key: 'Trades', label: 'Intercambios', iconName: 'swap-horizontal', route: '/(tabs)/Trades', feature: 'trading' },
+    { key: 'Trades', label: 'Tratos', iconName: 'swap-horizontal', route: '/(tabs)/Trades', feature: 'trading' },
     { key: 'PublicShowcase', label: 'Vitrina', iconName: 'storefront', route: '/(tabs)/PublicShowcase' },
     { key: 'Orders', label: 'Pedidos', iconName: 'receipt', route: '/(tabs)/Orders', feature: 'manage_store' },
     { key: 'Promotions', label: 'Promociones', iconName: 'megaphone', route: '/(tabs)/Promotions', feature: 'manage_store' },
@@ -84,8 +84,8 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Analytics', label: 'Análisis', iconName: 'analytics', route: '/(tabs)/Analytics', feature: 'view_analytics' },
     { key: 'Profile', label: 'Perfil', iconName: 'person', route: '/(tabs)/Profile' },
     { key: 'CommerceProfile', label: 'Perfil Comercio', iconName: 'business', route: '/(tabs)/CommerceProfile', feature: 'manage_store' },
-    { key: 'Discover', label: 'Exploración', iconName: 'map', route: '/(tabs)/Discover' },
-    { key: 'Settings', label: 'Configuración', iconName: 'settings', route: '/(tabs)/Settings' },
+    { key: 'Discover', label: 'Explorar', iconName: 'map', route: '/(tabs)/Discover' },
+    { key: 'Settings', label: 'Ajustes', iconName: 'settings', route: '/(tabs)/Settings' },
   ],
 
   [Role.COMPANY]: [
@@ -108,8 +108,8 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Reports', label: 'Reportes', iconName: 'document-text', route: '/(tabs)/Reports', feature: 'view_analytics' },
     { key: 'Metrics', label: 'Métricas', iconName: 'stats-chart', route: '/(tabs)/Metrics', feature: 'view_analytics' },
     { key: 'Licenses', label: 'Licencias', iconName: 'key', route: '/(tabs)/Licenses', feature: 'manage_team' },
-    { key: 'Notifications', label: 'Notificaciones', iconName: 'notifications', route: '/(tabs)/Notifications' },
-    { key: 'Discover', label: 'Exploración', iconName: 'map', route: '/(tabs)/Discover' },
+    { key: 'Notifications', label: 'Avisos', iconName: 'notifications', route: '/(tabs)/Notifications' },
+    { key: 'Discover', label: 'Explorar', iconName: 'map', route: '/(tabs)/Discover' },
   ],
 
   [Role.SYSTEM]: [
@@ -118,13 +118,13 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Collections', label: 'Colecciones', iconName: 'layers', route: '/(tabs)/Collections', feature: 'manage_users' },
     { key: 'Home', label: 'Inicio', iconName: 'home', route: '/(tabs)/Home' },
     { key: 'Items', label: 'Items', iconName: 'cube', route: '/(tabs)/Items', feature: 'manage_users' },
-    { key: 'Transactions', label: 'Transacciones', iconName: 'receipt', route: '/(tabs)/Transactions', feature: 'manage_transactions' },
+    { key: 'Transactions', label: 'Movs', iconName: 'receipt', route: '/(tabs)/Transactions', feature: 'manage_transactions' },
 
     // Row 2 — Comunidad y mensajería (Logros centrados)
     { key: 'Conversations', label: 'Chat', iconName: 'chatbubbles', route: '/(tabs)/Conversations', feature: 'manage_transactions' },
     { key: 'Votations', label: 'Votaciones', iconName: 'podium', route: '/(tabs)/Votations', feature: 'manage_users' },
     { key: 'Achievements', label: 'Logros', iconName: 'trophy', route: '/(tabs)/Achievements', feature: 'manage_users' },
-    { key: 'Notifications', label: 'Notificaciones', iconName: 'notifications', route: '/(tabs)/Notifications' },
+    { key: 'Notifications', label: 'Avisos', iconName: 'notifications', route: '/(tabs)/Notifications' },
     { key: 'Reports', label: 'Reportes', iconName: 'document-text', route: '/(tabs)/Reports', feature: 'view_analytics' },
 
     // Row 3 — Gobernanza y operación (Auditoría centrada)
@@ -133,7 +133,7 @@ export const ROLE_MENUS: Record<Role, MenuItem[]> = {
     { key: 'Audit', label: 'Auditoría', iconName: 'list', route: '/(tabs)/Audit', feature: 'manage_users' },
     { key: 'Metrics', label: 'Métricas', iconName: 'stats-chart', route: '/(tabs)/Metrics', feature: 'view_analytics' },
     { key: 'Health', label: 'Salud del Sistema', iconName: 'pulse', route: '/(tabs)/Health', feature: 'manage_users' },
-    { key: 'Discover', label: 'Exploración', iconName: 'map', route: '/(tabs)/Discover' },
+    { key: 'Discover', label: 'Explorar', iconName: 'map', route: '/(tabs)/Discover' },
   ],
 };
 

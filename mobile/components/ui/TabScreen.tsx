@@ -11,16 +11,17 @@ export function TabScreen({
   children,
   respectLayerSpacing = true,
   disableMask = false,
+  disableTopMask = false,
 }: {
   children: React.ReactNode;
   respectLayerSpacing?: boolean;
   disableMask?: boolean;
+  disableTopMask?: boolean;
 }) {
   const palette = useThemePalette();
   const opacity = useRef(new Animated.Value(0)).current;
   const {
-    explorerStartRatio,
-    explorerEndRatio,
+    contentTopInset,
     menuCollapsedVisualHeight,
     menuVisualHeightValue,
     screenHeight,
@@ -28,11 +29,12 @@ export function TabScreen({
   const fadeAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
   const fadeFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const topFadeBefore = 0.14;
-  const topFadeAfter = 0.04;
-
-  const startFadeFrom = Math.max(0, explorerStartRatio - topFadeBefore);
-  const startFadeTo = Math.min(explorerEndRatio, explorerStartRatio + topFadeAfter);
+  const resolvedTopMaskBaseHeight = disableTopMask ? 0 : Math.max(0, contentTopInset);
+  const topFadeBandHeight = disableTopMask
+    ? 0
+    : Math.max(16, Math.min(32, Math.round(screenHeight * 0.032)));
+  const startFadeFrom = Math.max(0, resolvedTopMaskBaseHeight / Math.max(1, screenHeight));
+  const startFadeTo = Math.min(1, (resolvedTopMaskBaseHeight + topFadeBandHeight) / Math.max(1, screenHeight));
 
   // Responsive top dead-space: ~25% lower, minus a tiny ratio where transparency is near zero.
   const topDeadSpaceRatio = Math.max(0, startFadeFrom * 0.75 - 0.006);
@@ -46,8 +48,10 @@ export function TabScreen({
   ];
 
   // True zero-state symmetry: mirror the top mask's percentage height.
-  const topMaskBaseHeight = Math.max(0, startFadeFrom * screenHeight);
-  const bottomFadeBaseHeight = topMaskBaseHeight;
+  const topMaskBaseHeight = resolvedTopMaskBaseHeight;
+  const bottomFadeBaseHeight = disableTopMask
+    ? Math.max(56, Math.round(menuCollapsedVisualHeight * 0.9))
+    : topMaskBaseHeight;
 
   // Visible portion of bottom overlay = overlayTotal - menuRenderedHeight.
   // We want: visible = base at rest, visible = base + Δ when menu expands by Δ.

@@ -14,8 +14,8 @@ import LoginForm from '../components/forms/Login.form';
 import RecoverForm from '../components/forms/Recover.form';
 import RegisterForm, { type RegisterData } from '../components/forms/Register.form';
 import VerifyForm from '../components/forms/Verify.form';
-import BrandLockup from '../components/ui/BrandLockup';
 import { computeBrandAnchor } from '../common/brand-anchor';
+import { computeLaunchBrandLockupMetrics } from '../common/brand-lockup-metrics';
 import { withAlpha } from '../constants/globals';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../contexts/I18nContext';
@@ -512,39 +512,32 @@ export default function MainScreen() {
 
   const ui = useMemo(() => {
     const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-    const modeCompression = mode === 'register' ? 0.8 : mode === 'verify' ? 0.88 : mode === 'recover' ? 0.94 : 1;
     const safeViewportHeight = Math.max(height - insets.top - insets.bottom, 0);
     const isCompactHeight = safeViewportHeight < 770;
-    const verticalScale = clamp(safeViewportHeight / 820, 0.8, 1.18);
+    const verticalScale = clamp(safeViewportHeight / 820, 0.84, 1.12);
     const shortestSide = Math.min(width, height);
-    const baseScale = clamp((shortestSide / 390) * verticalScale * modeCompression, 0.72, 1.24);
+    const baseScale = clamp((shortestSide / 390) * verticalScale, 0.78, 1.18);
+    const deviceYOffset = width <= 360 ? 24 : width <= 390 ? 18 : width <= 430 ? 12 : 8;
 
     const horizontalPadding = clamp(Math.round(width * 0.07), 16, 48);
-    const contentTopInset = clamp(Math.round(insets.top * 0.78 + safeViewportHeight * 0.065), 30, 96);
-    const topPadding = clamp(
-      Math.round(contentTopInset * (
-        mode === 'register' ? 0.68 : mode === 'verify' ? 0.78 : mode === 'recover' ? 0.84 : 0.9
-      )),
-      14,
-      78,
-    );
-    const bottomPadding = clamp(Math.round(safeViewportHeight * 0.015), 8, 24);
+    const contentTopInset = clamp(Math.round(insets.top * 0.45 + safeViewportHeight * 0.062) + deviceYOffset, 52, 122);
+    const topPadding = contentTopInset;
+    const bottomPadding = 0;
     const bottomDockInset = Math.max(insets.bottom, 10);
-    const bottomDockPadding = clamp(Math.round(12 * baseScale), 10, 18);
+    const bottomDockPadding = 12;
     const bottomDockReserve = bottomDockHeight + bottomPadding;
-    const brandReserveBase = Math.round(
-      anchor.markSize * (
-        mode === 'register' ? 1.1 : mode === 'verify' ? 1.2 : mode === 'recover' ? 1.28 : 1.36
-      )
-    );
+    const launchLockup = computeLaunchBrandLockupMetrics(width, anchor.markSize);
     const brandReserve = clamp(
-      hasAnyError ? Math.round(brandReserveBase * 0.8) : brandReserveBase,
-      102,
-      212,
+      Math.round(launchLockup.totalHeight + 20),
+      164,
+      238,
     );
-    const formTopInset = hasAnyError
-      ? 0
-      : clamp(Math.round((mode === 'login' ? 8 : mode === 'recover' ? 4 : 0) * baseScale), 0, 10);
+    const formTopInset = 0;
+    const formStageMinHeight = clamp(
+      Math.min(Math.round(378 * baseScale), Math.round(safeViewportHeight - topPadding - bottomDockReserve - brandReserve - 6)),
+      286,
+      422,
+    );
 
     return {
       isCompactHeight,
@@ -555,16 +548,17 @@ export default function MainScreen() {
       contentMinHeight: safeViewportHeight,
       contentMaxWidth: clamp(Math.round(width * 0.92), 320, 920),
       formMaxWidth: clamp(Math.round(width * 0.9), 300, 560),
-      sectionGap: clamp(Math.round(17 * baseScale), 10, 28),
-      footerGapTop: clamp(Math.round(20 * baseScale), 14, 26),
+      sectionGap: clamp(Math.round(14 * baseScale), 8, 22),
+      footerGapTop: clamp(Math.round(16 * baseScale), 10, 22),
       footerTextSize: clamp(Math.round(9.5 * baseScale), 9, 11),
       bottomDockInset,
       bottomDockPadding,
       bottomDockReserve,
       brandReserve,
+      formStageMinHeight,
       formTopInset,
     };
-  }, [anchor.markSize, bottomDockHeight, hasAnyError, height, insets.bottom, insets.top, mode, width]);
+  }, [anchor.markSize, bottomDockHeight, height, insets.bottom, insets.top, width]);
 
   if (user && actorId) {
     return <View style={styles.container} />;
@@ -591,10 +585,8 @@ export default function MainScreen() {
                 space so the form below sits where it always did. */}
             <Animated.View
               style={{
-                marginBottom: Math.max(8, ui.sectionGap - 4),
+                marginBottom: 16,
                 width: '100%',
-                // Adaptive reserve: prevents overflow on register/error while
-                // keeping the lockup breathing room on taller viewports.
                 height: ui.brandReserve,
                 opacity: exitBrandFade,
                 transform: [{ scale: exitBrandScale }],
@@ -612,7 +604,7 @@ export default function MainScreen() {
               }}
             >
             <View style={styles.formViewport}>
-              {/* FORM */}
+              <View style={[styles.formStage, { minHeight: ui.formStageMinHeight }]}>
               <View style={[styles.formSection, { maxWidth: ui.formMaxWidth, paddingTop: ui.formTopInset }]}>
                 {mode === 'login' && (
                   <LoginForm
@@ -714,6 +706,7 @@ export default function MainScreen() {
                   />
                 )}
               </View>
+              </View>
             </View>
             </Animated.View>
           </Animated.View>
@@ -747,7 +740,7 @@ export default function MainScreen() {
               ]}
             >
               <Text
-                style={[styles.footerText, { color: `${ivory}99`, fontSize: ui.footerTextSize }]}
+                style={[styles.footerText, { color: `${ivory}99`, fontSize: 10 }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
@@ -789,8 +782,12 @@ const styles = StyleSheet.create({
   formViewport: {
     flex: 1,
     width: '100%',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
     alignItems: 'center',
+  },
+  formStage: {
+    width: '100%',
+    justifyContent: 'center',
   },
   footer: {
     width: '100%',

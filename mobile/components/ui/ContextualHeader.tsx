@@ -16,6 +16,7 @@ export interface ContextualChip {
 	label: string;
 	value?: string | number;
 	tone?: ContextualChipTone;
+	active?: boolean;
 	onPress?: () => void;
 }
 

@@ -33,9 +33,9 @@ function resolveTabTitle(
 }
 
 function resolveSuggestTitle(suggestType: 'collection' | 'item' | 'itemVersion'): string {
-  if (suggestType === 'item') return 'Sugerir item';
-  if (suggestType === 'itemVersion') return 'Sugerir version';
-  return 'Sugerir coleccion';
+  if (suggestType === 'item') return 'suggest.titleItem';
+  if (suggestType === 'itemVersion') return 'suggest.titleItemVersion';
+  return 'suggest.titleCollection';
 }
 
 export function AppTabHeader() {
@@ -52,6 +52,7 @@ export function AppTabHeader() {
   const sizeScale = clamp(width / 390, 0.9, 1.18);
   const headerHorizontalPadding = Math.round(clamp(14 * sizeScale, 10, 22));
   const headerBottomPadding = Math.round(clamp(6 * sizeScale, 4, 10));
+  const headerTopOffset = Math.round(clamp(2 * sizeScale, 1, 4));
   const menuItems = useMemo(() => getMenuItemsForRole(role), [role]);
   const activeTab = useMemo(() => resolveTabKey(pathname), [pathname]);
 
@@ -75,7 +76,7 @@ export function AppTabHeader() {
         styles.wrapper,
         {
           height: headerHeight,
-          paddingTop: Math.max(insets.top + 8, 12),
+          paddingTop: Math.max(insets.top + 8, 12) + headerTopOffset,
         },
       ]}
       pointerEvents="box-none"

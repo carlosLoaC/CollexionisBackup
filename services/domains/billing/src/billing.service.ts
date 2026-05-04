@@ -1,8 +1,55 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import type {
+  BillingChargeTokensResponse,
+  BillingCurrentSubscription,
+  BillingPlanInfo,
+  BillingProvisionActorResponse,
+  BillingTokenBalance,
+  BillingTokenTransaction,
+  SubscriptionPlan,
+} from '@collexionis/lib';
 
 type Plan = 'starter' | 'pro' | 'enterprise';
 type Country = 'CO' | 'MX' | 'BR' | 'AR' | 'CL';
 type Rail = 'wallet_bundle' | 'direct_charge';
+
+type BetaLedgerState = {
+  balance: number;
+  history: BillingTokenTransaction[];
+};
+
+const DEFAULT_SUBSCRIPTION_PLAN: SubscriptionPlan = 'FREE';
+const betaLedgerByActor = new Map<string, BetaLedgerState>();
+
+function getPlanConfig(plan: SubscriptionPlan): BillingPlanInfo['config'] {
+  switch (plan) {
+    case 'PLUS':
+      return {
+        wishlistSlotsLimit: 250,
+        monthlyTokenGrant: 120,
+        advisorEnabled: true,
+        agentEnabled: false,
+        amountMonthlyUSD: 9,
+      };
+    case 'PRO':
+      return {
+        wishlistSlotsLimit: 1000,
+        monthlyTokenGrant: 320,
+        advisorEnabled: true,
+        agentEnabled: true,
+        amountMonthlyUSD: 19,
+      };
+    case 'FREE':
+    default:
+      return {
+        wishlistSlotsLimit: 50,
+        monthlyTokenGrant: 0,
+        advisorEnabled: false,
+        agentEnabled: false,
+        amountMonthlyUSD: 0,
+      };
+  }
+}
 
 @Injectable()
 export class BillingService {
@@ -27,6 +74,92 @@ export class BillingService {
   private quotesCounter = 0;
   private commissionEstimatesCounter = 0;
   private lastQuoteNetMarginUsd = 0;
+
+  private ensureLedger(actorId: string): BetaLedgerState {
+    const normalizedActorId = String(actorId || '').trim();
+    if (!normalizedActorId) {
+      throw new BadRequestException('actorId is required');
+    }
+    const existing = betaLedgerByActor.get(normalizedActorId);
+    if (existing) return existing;
+    const created: BetaLedgerState = { balance: 0, history: [] };
+    betaLedgerByActor.set(normalizedActorId, created);
+    return created;
+  }
+
+  getPlanInfo(actorId: string): BillingPlanInfo {
+    const state = this.ensureLedger(actorId);
+    const subscriptionPlan = DEFAULT_SUBSCRIPTION_PLAN;
+    const config = getPlanConfig(subscriptionPlan);
+    return {
+      subscriptionPlan,
+      subscriptionStatus: subscriptionPlan === 'FREE' ? null : 'ACTIVE',
+      trialEndsAt: null,
+      subscriptionEndsAt: null,
+      stripeCustomerId: null,
+      wishlistSlotsLimit: config.wishlistSlotsLimit,
+      wishlistSlotsUsed: 0,
+      isInTrial: false,
+      config,
+    };
+  }
+
+  getCurrentSubscription(actorId: string): BillingCurrentSubscription {
+    const planInfo = this.getPlanInfo(actorId);
+    return {
+      actorId,
+      plan: planInfo.subscriptionPlan,
+      status: planInfo.subscriptionStatus ?? 'ACTIVE',
+      trialEndsAt: planInfo.trialEndsAt,
+      currentPeriodEnd: planInfo.subscriptionEndsAt,
+      cancelAtPeriodEnd: false,
+    };
+  }
+
+  getTokenBalance(actorId: string): BillingTokenBalance {
+    const state = this.ensureLedger(actorId);
+    return {
+      actorId,
+      balance: state.balance,
+    };
+  }
+
+  getTokenHistory(actorId: string): BillingTokenTransaction[] {
+    const state = this.ensureLedger(actorId);
+    return [...state.history];
+  }
+
+  chargeTokens(actorId: string, input: { kind: string; referenceId?: string; description?: string }): BillingChargeTokensResponse {
+    const state = this.ensureLedger(actorId);
+    const delta = -1;
+    const balanceAfter = state.balance + delta;
+
+    if (balanceAfter < 0) {
+      throw new BadRequestException('Insufficient tokens');
+    }
+
+    state.balance = balanceAfter;
+    state.history.unshift({
+      id: `tok_${Date.now()}`,
+      actorId,
+      kind: input.kind,
+      delta,
+      balanceAfter,
+      description: input.description ?? null,
+      createdAt: new Date().toISOString(),
+    });
+
+    return { balanceAfter };
+  }
+
+  provisionNewActor(actorId: string, profileId: string): BillingProvisionActorResponse {
+    this.ensureLedger(actorId);
+    return {
+      actorId,
+      profileId,
+      success: true,
+    };
+  }
 
   getPlans() {
     return {

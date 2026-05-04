@@ -1,32 +1,147 @@
-import { AdSlotBanner } from '@/components/ads/AdSlotBanner';
-import { ApiDataTab } from '@/components/ui/ApiDataTab';
+import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
+import { TabScreen } from '@/components/ui/TabScreen';
+import { TabLoadingState } from '@/components/ui/TabLoadingState';
+import { ServiceErrorCard } from '@/components/ui/ServiceErrorCard';
 import { withAlpha } from '@/constants/globals';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
-import { useNotifications } from '@/contexts/NotificationsContext';
+import { useTabLayer } from '@/contexts/TabLayerContext';
+import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { billingApi, socialApi } from '@collexionis/lib';
 import type { HomeFeedCard, PlanInfo, TokenBalance } from '@collexionis/lib';
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+	FlatList,
+	Image,
 	Pressable,
+	RefreshControl,
 	StyleSheet,
 	Text,
 	View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-function daysUntil(isoDate: string | null | undefined): number {
-	if (!isoDate) return 0;
-	const diff = new Date(isoDate).getTime() - Date.now();
-	return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+type IoniconsName = ComponentProps<typeof Ionicons>['name'];
+
+function clamp(value: number, min: number, max: number) {
+	return Math.max(min, Math.min(max, value));
+}
+
+function resolveSubscriptionBadge(plan: string, t: (key: string) => string): {
+	icon: IoniconsName;
+	label: string;
+	tone: 'info' | 'cta' | 'success';
+} {
+	if (plan === 'PLUS') {
+		return { icon: 'diamond-outline', label: t('home.plusPlan'), tone: 'cta' };
+	}
+	if (plan === 'PRO') {
+		return { icon: 'rocket-outline', label: t('home.proPlan'), tone: 'success' };
+	}
+	return { icon: 'planet-outline', label: t('home.freePlan'), tone: 'info' };
+}
+
+function resolvePublisherName(card: HomeFeedCard, t: (key: string) => string): string {
+	const p = card.payload as any;
+	return String(
+		p.authorName ??
+		p.publisherName ??
+		p.username ??
+		p.displayName ??
+		p.author ??
+		t('home.feedUnknownPublisher'),
+	);
+}
+
+function resolveMediaUrl(card: HomeFeedCard): string | null {
+	const p = card.payload as any;
+	const value = p.imageUrl ?? p.mediaUrl ?? p.coverUrl ?? p.thumbnailUrl ?? null;
+	if (!value) return null;
+	const asString = String(value).trim();
+	return asString.length > 0 ? asString : null;
+}
+
+type FeedCardProps = {
+	item: HomeFeedCard;
+	palette: ReturnType<typeof useThemePalette>;
+	t: (key: string) => string;
+	pageHeight: number;
+	topInset: number;
+	bottomInset: number;
+	typeLabel: string;
+};
+
+function FeedCard({ item, palette, t, pageHeight, topInset, bottomInset, typeLabel }: FeedCardProps) {
+	const [expanded, setExpanded] = useState(false);
+	const p = item.payload as any;
+	const publisher = resolvePublisherName(item, t);
+	const mediaUrl = resolveMediaUrl(item);
+	const avatarUrl = String(p.avatarUrl ?? p.authorAvatarUrl ?? p.publisherAvatarUrl ?? '').trim();
+	const body = String(
+		item.type === 'SYSTEM_EVENT'
+			? (p.renderedBody ?? p.body ?? p.content ?? '')
+			: item.type === 'SPONSORED_AD'
+				? (p.body ?? p.content ?? '')
+				: (p.content ?? p.body ?? ''),
+	);
+	const title = String(p.title ?? '').trim();
+	const caption = [title, body].filter(Boolean).join('\n\n').trim();
+	const isLong = caption.length > 180;
+
+	return (
+		<View style={[styles.page, { height: pageHeight, paddingTop: topInset, paddingBottom: bottomInset }]}>
+			<View style={styles.card}>
+				<View style={styles.publisherRow}>
+					{avatarUrl ? (
+						<Image source={{ uri: avatarUrl }} style={styles.avatar} resizeMode="cover" />
+					) : (
+						<View style={[styles.avatar, styles.avatarFallback, { backgroundColor: withAlpha(palette.ivoryWhite, 0.16) }]}>
+							<Ionicons name="person-outline" size={14} color={withAlpha(palette.ivoryWhite, 0.9)} />
+						</View>
+					)}
+					<View style={styles.publisherMeta}>
+						<Text style={[styles.publisherName, { color: palette.ivoryWhite }]} numberOfLines={1}>{publisher}</Text>
+						<Text style={[styles.publisherType, { color: withAlpha(palette.ivoryWhite, 0.72) }]} numberOfLines={1}>{typeLabel}</Text>
+					</View>
+				</View>
+
+				<View style={styles.mediaWrap}>
+					{mediaUrl ? (
+						<Image source={{ uri: mediaUrl }} style={styles.media} resizeMode="cover" />
+					) : (
+						<View style={[styles.media, styles.mediaFallback, { backgroundColor: withAlpha(palette.ivoryWhite, 0.07) }]}>
+							<Ionicons name="image-outline" size={24} color={withAlpha(palette.ivoryWhite, 0.64)} />
+						</View>
+					)}
+				</View>
+
+				<View style={styles.captionBlock}>
+					<Text
+						style={[styles.captionText, { color: withAlpha(palette.ivoryWhite, 0.92) }]}
+						numberOfLines={expanded ? 10 : 2}
+					>
+						{caption}
+					</Text>
+					{isLong ? (
+						<Pressable onPress={() => setExpanded((prev) => !prev)} hitSlop={6}>
+							<Text style={[styles.readMoreText, { color: palette.accentGold }]}>
+								{expanded ? t('home.feedReadLess') : t('home.feedReadMore')}
+							</Text>
+						</Pressable>
+					) : null}
+				</View>
+			</View>
+		</View>
+	);
 }
 
 export default function HomeScreen() {
 	const { actorId, user } = useAuth();
 	const { t } = useI18n();
 	const palette = useThemePalette();
-	const router = useRouter();
+	const { contentTopInset, menuCollapsedVisualHeight, screenHeight } = useTabLayer();
 
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
@@ -34,11 +149,11 @@ export default function HomeScreen() {
 	const [planInfo, setPlanInfo] = useState<PlanInfo | null>(null);
 	const [tokenBalance, setTokenBalance] = useState<TokenBalance | null>(null);
 	const [homeFeedCards, setHomeFeedCards] = useState<HomeFeedCard[]>([]);
-	const [feedVariant, setFeedVariant] = useState<'A' | 'B' | null>(null);
-	const [adLoadRatio, setAdLoadRatio] = useState(0);
-	const [sessionDepth, setSessionDepth] = useState(0);
+	const sessionDepthRef = useRef(0);
+	const listRef = useRef<FlatList<HomeFeedCard> | null>(null);
+	const settledIndexRef = useRef(0);
 
-	const load = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
+	const load = useCallback(async (mode: 'initial' | 'refresh' = 'initial', requestedSessionDepth?: number) => {
 		if (!actorId) {
 			setLoading(false);
 			return;
@@ -46,11 +161,12 @@ export default function HomeScreen() {
 		try {
 			if (mode === 'initial') setLoading(true); else setRefreshing(true);
 			setError(null);
+			const nextSessionDepth = requestedSessionDepth ?? sessionDepthRef.current;
 			const nextInteractionScore = mode === 'refresh' ? 0.78 : 0.72;
 			const nextFatigueScore = mode === 'refresh' ? 0.34 : 0.26;
 			const nextNoveltyPreference = 0.82;
 
-			const [plan, tokens, homeFeed] = await Promise.all([
+			const [planResult, tokenResult, homeFeedResult] = await Promise.allSettled([
 				billingApi.getPlanInfo(actorId),
 				billingApi.getTokenBalance(actorId),
 				socialApi.getComposedHomeFeed({
@@ -59,350 +175,232 @@ export default function HomeScreen() {
 					placement: 'MOBILE_HOME',
 					countryCode: ((user as any)?.countryCode as string | undefined) || undefined,
 					language: ((user as any)?.language as string | undefined) || 'es',
-					sessionDepth,
+					sessionDepth: nextSessionDepth,
 					interactionScore: nextInteractionScore,
 					fatigueScore: nextFatigueScore,
 					noveltyPreference: nextNoveltyPreference,
 				}),
 			]);
-			setPlanInfo(plan);
-			setTokenBalance(tokens);
+
+			if (planResult.status === 'fulfilled') {
+				setPlanInfo(planResult.value);
+			} else {
+				setPlanInfo(null);
+			}
+
+			if (tokenResult.status === 'fulfilled') {
+				setTokenBalance(tokenResult.value);
+			} else {
+				setTokenBalance(null);
+			}
+
+			if (homeFeedResult.status !== 'fulfilled') {
+				throw homeFeedResult.reason;
+			}
+
+			const homeFeed = homeFeedResult.value;
 			setHomeFeedCards(homeFeed.data || []);
-			setFeedVariant(homeFeed.meta?.policy?.variant || null);
-			setAdLoadRatio(homeFeed.meta?.adLoadRatio || 0);
-			setSessionDepth((prev) => prev + (homeFeed.data?.length || 0));
+			const resolvedSessionDepth = nextSessionDepth + (homeFeed.data?.length || 0);
+			sessionDepthRef.current = resolvedSessionDepth;
 		} catch (e: any) {
-			setError(e?.message ?? 'Error');
+			setError(e?.message ?? t('common.errorUnknown'));
 		} finally {
 			setLoading(false);
 			setRefreshing(false);
 		}
-	}, [actorId, sessionDepth, user]);
+	}, [actorId, t, user]);
 
-	useEffect(() => { load('initial'); }, [load]);
+	useEffect(() => {
+		void load('initial', 0);
+	}, [load]);
 
 	const plan = planInfo?.subscriptionPlan ?? 'FREE';
-	const countryCode = (user as any)?.countryCode ?? null;
-	const trialDays = daysUntil(planInfo?.trialEndsAt);
-	const showTrialBanner = planInfo?.isInTrial && trialDays > 0;
+	const subscriptionBadge = useMemo(() => resolveSubscriptionBadge(plan, t), [plan, t]);
 
-	const { unreadCount } = useNotifications();
-	const homeHeaderChips = useMemo(() => {
-		const chips: Array<{
-			key: string;
-			icon: 'wallet' | 'star' | 'notifications';
-			label: string;
-			value?: string | number;
-			tone?: 'info' | 'cta' | 'warn' | 'success';
-			onPress?: () => void;
-		}> = [
-			{
-				key: 'wallet',
-				icon: 'wallet',
-				label: 'Tokens',
-				value: tokenBalance?.balance ?? 0,
-				tone: 'cta',
-				onPress: () => router.navigate('/(tabs)/Wallet' as never),
-			},
-			{
-				key: 'plan',
-				icon: 'star',
-				label: 'Plan',
-				value: plan,
-				tone: plan === 'FREE' ? 'info' : 'success',
-				onPress: () => router.navigate('/(tabs)/Wallet' as never),
-			},
-		];
-		if (unreadCount > 0) {
-			chips.push({
-				key: 'unread',
-				icon: 'notifications',
-				label: 'Alertas',
-				value: unreadCount,
-				tone: 'warn',
-				onPress: () => router.navigate('/(tabs)/Notifications' as never),
-			});
-		}
-		return chips;
-	}, [tokenBalance?.balance, plan, unreadCount, t, router]);
+	const homeHeaderChips = useMemo(() => [{
+		key: 'subscription-type',
+		icon: subscriptionBadge.icon,
+		label: t('home.headerSubscriptionType'),
+		value: subscriptionBadge.label,
+		tone: subscriptionBadge.tone,
+		active: false,
+	}] as const, [subscriptionBadge, t]);
 
-	const s = StyleSheet.create({
-		trialBanner: {
-			backgroundColor: withAlpha(palette.primary, 0.12),
-			borderColor: withAlpha(palette.primary, 0.35),
-		},
-		trialText: { color: palette.primary },
-		trialBtn: { backgroundColor: palette.primary },
-		trialBtnText: { color: palette.primaryForeground ?? '#fff' },
-		planCard: {
-			backgroundColor: withAlpha(palette.collectorSurface, 0.85),
-			borderColor: withAlpha(palette.primary, 0.2),
-		},
-		planTitle: { color: withAlpha(palette.text, 0.55) },
-		planValue: { color: palette.text },
-		tokenText: { color: palette.primary },
-		upgradeText: { color: withAlpha(palette.text, 0.65) },
-		upgradeBtn: {
-			backgroundColor: withAlpha(palette.primary, 0.1),
-			borderColor: withAlpha(palette.primary, 0.3),
-		},
-		upgradeBtnText: { color: palette.primary },
-		feedMetaWrap: {
-			marginHorizontal: 14,
-			paddingVertical: 6,
-		},
-		feedMetaText: {
-			color: withAlpha(palette.text, 0.58),
-			fontSize: 12,
-		},
-		cardWrap: {
-			marginHorizontal: 14,
-			borderRadius: 12,
-			borderWidth: 1,
-			padding: 12,
-			gap: 6,
-		},
-		userCard: {
-			backgroundColor: withAlpha(palette.collectorSurface, 0.78),
-			borderColor: withAlpha(palette.text, 0.12),
-		},
-		systemCard: {
-			backgroundColor: withAlpha(palette.primary, 0.08),
-			borderColor: withAlpha(palette.primary, 0.25),
-		},
-		sponsoredCard: {
-			backgroundColor: withAlpha(palette.collectorAccent, 0.12),
-			borderColor: withAlpha(palette.collectorAccent, 0.34),
-		},
-		cardTypeText: {
-			fontSize: 11,
-			fontWeight: '700',
-			letterSpacing: 0.35,
-			textTransform: 'uppercase',
-			color: withAlpha(palette.text, 0.62),
-		},
-		cardTitleText: {
-			fontSize: 14,
-			fontWeight: '700',
-			color: palette.text,
-		},
-		cardBodyText: {
-			fontSize: 13,
-			lineHeight: 18,
-			color: withAlpha(palette.text, 0.78),
-		},
-	});
+	const headerOwnerId = 'HomeScreen:feed';
+	const homeHeaderContent = useMemo(
+		() => <CollectorLayerHeader title="menu.items.Home" header={{ chips: homeHeaderChips as any }} />,
+		[homeHeaderChips],
+	);
+	useHeaderOverlay({ ownerId: headerOwnerId, content: homeHeaderContent, priority: 20 });
 
-	const mapCardTypeLabel = (card: HomeFeedCard): string => {
+	// Use one vertical anchor from the layer context to avoid double top compensation.
+	// Keep Home content below layer-2 top transparency for consistent legibility.
+	const feedTopInset = Math.round(clamp(contentTopInset + 6, 82, 126));
+	const feedBottomInset = Math.round(Math.max(menuCollapsedVisualHeight + 12, 72));
+	const pageHeight = screenHeight;
+
+	const mapCardTypeLabel = useCallback((card: HomeFeedCard): string => {
 		switch (card.type) {
-			case 'SPONSORED_AD':
-				return t('home.feedSponsored');
-			case 'SYSTEM_EVENT':
-				return t('home.feedSystemEvent');
-			default:
-				return t('home.feedUserPost');
+			case 'SPONSORED_AD': return t('home.feedSponsored');
+			case 'SYSTEM_EVENT': return t('home.feedSystemEvent');
+			default: return t('home.feedUserPost');
 		}
-	};
+	}, [t]);
 
-	const renderFeedCard = (card: HomeFeedCard) => {
-		const styleByType =
-			card.type === 'SPONSORED_AD'
-				? s.sponsoredCard
-				: card.type === 'SYSTEM_EVENT'
-					? s.systemCard
-					: s.userCard;
-
-		if (card.type === 'USER_POST') {
-			return (
-				<View key={card.id} style={[s.cardWrap, styleByType]}>
-					<Text style={s.cardTypeText}>{mapCardTypeLabel(card)}</Text>
-					{card.payload.title ? <Text style={s.cardTitleText}>{String(card.payload.title ?? '')}</Text> : null}
-					<Text style={s.cardBodyText}>{card.payload.content}</Text>
-				</View>
-			);
-		}
-
-		if (card.type === 'SYSTEM_EVENT') {
-			return (
-				<View key={card.id} style={[s.cardWrap, styleByType]}>
-					<Text style={s.cardTypeText}>{mapCardTypeLabel(card)}</Text>
-					{card.payload.title ? <Text style={s.cardTitleText}>{String(card.payload.title ?? '')}</Text> : null}
-					<Text style={s.cardBodyText}>{card.payload.renderedBody}</Text>
-				</View>
-			);
-		}
-
+	const renderCard = useCallback(({ item }: { item: HomeFeedCard }) => {
 		return (
-			<View key={card.id} style={[s.cardWrap, styleByType]}>
-				<Text style={s.cardTypeText}>{mapCardTypeLabel(card)}</Text>
-				<Text style={s.cardTitleText}>{String(card.payload.title ?? '')}</Text>
-				{card.payload.body ? <Text style={s.cardBodyText}>{String(card.payload.body)}</Text> : null}
-			</View>
+			<FeedCard
+				item={item}
+				palette={palette}
+				t={t}
+				pageHeight={pageHeight}
+				topInset={feedTopInset}
+				bottomInset={feedBottomInset}
+				typeLabel={mapCardTypeLabel(item)}
+			/>
 		);
-	};
+	}, [feedBottomInset, feedTopInset, mapCardTypeLabel, pageHeight, palette, t]);
+
+	if (loading) {
+		return <TabLoadingState />;
+	}
+
+	if (error && homeFeedCards.length === 0) {
+		return (
+			<TabScreen respectLayerSpacing={false}>
+				<View style={[styles.errorWrap, { paddingTop: feedTopInset, paddingBottom: feedBottomInset }]}>
+					<ServiceErrorCard error={error} onRetry={() => load('initial', 0)} />
+				</View>
+			</TabScreen>
+		);
+	}
 
 	return (
-		<ApiDataTab
-			title="menu.items.Home"
-			loading={loading}
-			refreshing={refreshing}
-			error={error}
-			onRefresh={() => load('refresh')}
-			contentContainerStyle={{ gap: 14, paddingBottom: 32 }}
-			header={{
-				chips: homeHeaderChips,
-			}}
-		>
-			{/* Trial countdown banner */}
-			{showTrialBanner ? (
-				<View style={[styles.trialBanner, s.trialBanner]}>
-					<Text style={[styles.trialText, s.trialText]}>
-						{t('home.trialBanner', { days: trialDays })}
-					</Text>
-					<Pressable
-						style={[styles.trialBtn, s.trialBtn]}
-						onPress={() => router.navigate('/(tabs)/Wallet' as never)}
-					>
-						<Text style={[styles.trialBtnText, s.trialBtnText]}>
-							{t('home.activatePlan')}
-						</Text>
-					</Pressable>
-				</View>
-			) : null}
+		<TabScreen respectLayerSpacing={false}>
+			<FlatList
+				ref={listRef}
+				data={homeFeedCards}
+				keyExtractor={(item) => item.id}
+				renderItem={renderCard}
+				pagingEnabled
+				snapToInterval={pageHeight}
+				snapToAlignment="start"
+				disableIntervalMomentum
+				decelerationRate="fast"
+				showsVerticalScrollIndicator={false}
+				contentContainerStyle={{ paddingTop: 0, paddingBottom: 0 }}
+				onMomentumScrollEnd={(event) => {
+					const y = Math.max(0, event.nativeEvent.contentOffset.y);
+					const rawIndex = Math.round(y / Math.max(1, pageHeight));
+					const maxIndex = Math.max(0, homeFeedCards.length - 1);
+					const clampedRaw = Math.max(0, Math.min(maxIndex, rawIndex));
+					const prev = settledIndexRef.current;
+					const next = Math.max(prev - 1, Math.min(prev + 1, clampedRaw));
 
-			{/* Plan + token balance card */}
-			{planInfo ? (
-				<View style={[styles.planCard, s.planCard]}>
-					<View style={styles.planRow}>
-						<View style={styles.planItem}>
-							<Text style={[styles.planTitle, s.planTitle]}>
-								{t('home.subscriptionSection')}
-							</Text>
-							<Text style={[styles.planValue, s.planValue]}>{plan}</Text>
-						</View>
-						<View style={styles.planItem}>
-							<Text style={[styles.planTitle, s.planTitle]}>
-								{t('home.tokenBalance', { count: 0 })}
-							</Text>
-							<Text style={[styles.tokenText, s.tokenText]}>
-								{t('home.tokenBalance', { count: Number(tokenBalance?.balance ?? 0) })}
-							</Text>
-						</View>
-					</View>
-					{plan === 'FREE' ? (
-						<View style={styles.upgradeRow}>
-							<Text style={[styles.upgradeText, s.upgradeText]}>
-								{t('home.upgradePrompt')}
-							</Text>
-							<Pressable
-								style={[styles.upgradeBtn, s.upgradeBtn]}
-								onPress={() => router.navigate('/(tabs)/Wallet' as never)}
-							>
-								<Text style={[styles.upgradeBtnText, s.upgradeBtnText]}>
-									{t('home.activatePlan')}
-								</Text>
-							</Pressable>
-						</View>
-					) : null}
-				</View>
-			) : null}
+					if (next !== clampedRaw && listRef.current) {
+						listRef.current.scrollToOffset({
+							offset: next * pageHeight,
+							animated: true,
+						});
+					}
 
-			{/* Ad slot */}
-			<AdSlotBanner
-				placement="MOBILE_HOME"
-				actorId={actorId}
-				countryCode={countryCode}
-				plan={plan}
-				style={styles.adSlot}
+					settledIndexRef.current = next;
+				}}
+				refreshControl={
+					<RefreshControl
+						refreshing={refreshing}
+						onRefresh={() => load('refresh')}
+						tintColor={palette.accentGold}
+						colors={[palette.accentGold]}
+					/>
+				}
+				style={styles.list}
 			/>
-
-			<View style={s.feedMetaWrap}>
-				<Text style={s.feedMetaText}>
-					{t('home.feedMixMeta', {
-						variant: feedVariant || 'N/A',
-						adLoad: `${Math.round(adLoadRatio * 100)}%`,
-					})}
-				</Text>
-			</View>
-
-			{homeFeedCards.slice(0, 8).map(renderFeedCard)}
-		</ApiDataTab>
+		</TabScreen>
 	);
 }
 
 const styles = StyleSheet.create({
-	trialBanner: {
+	list: {
+		flex: 1,
+	},
+	page: {
+		width: '100%',
+		paddingHorizontal: 0,
+		paddingTop: 0,
+		paddingBottom: 0,
+	},
+	card: {
+		flex: 1,
+		backgroundColor: 'transparent',
+		borderWidth: 0,
+		justifyContent: 'flex-start',
+	},
+	publisherRow: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		justifyContent: 'space-between',
-		borderWidth: 1,
-		borderRadius: 12,
-		paddingHorizontal: 14,
-		paddingVertical: 10,
-		marginHorizontal: 14,
-	},
-	trialText: {
-		fontSize: 13,
-		fontWeight: '500',
-		flex: 1,
-	},
-	trialBtn: {
-		borderRadius: 8,
-		paddingHorizontal: 12,
-		paddingVertical: 6,
-		marginLeft: 8,
-	},
-	trialBtnText: {
-		fontSize: 12,
-		fontWeight: '600',
-	},
-	planCard: {
-		borderWidth: 1,
-		borderRadius: 14,
-		marginHorizontal: 14,
-		padding: 14,
 		gap: 10,
+		marginBottom: 8,
+		paddingHorizontal: 16,
 	},
-	planRow: {
-		flexDirection: 'row',
-		gap: 20,
+	avatar: {
+		width: 34,
+		height: 34,
+		borderRadius: 999,
 	},
-	planItem: {
+	avatarFallback: {
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	publisherMeta: {
 		flex: 1,
-		gap: 2,
+		minWidth: 0,
 	},
-	planTitle: {
+	publisherName: {
+		fontSize: 14,
+		fontWeight: '700',
+		lineHeight: 18,
+	},
+	publisherType: {
 		fontSize: 11,
-		letterSpacing: 0.4,
-		textTransform: 'uppercase',
+		lineHeight: 14,
 	},
-	planValue: {
-		fontSize: 15,
+	mediaWrap: {
+		flex: 1,
+		minHeight: 180,
+		overflow: 'hidden',
+		borderRadius: 14,
+		backgroundColor: 'transparent',
+	},
+	media: {
+		width: '100%',
+		height: '100%',
+	},
+	mediaFallback: {
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	captionBlock: {
+		paddingHorizontal: 16,
+		paddingTop: 10,
+		paddingBottom: 10,
+		gap: 6,
+	},
+	captionText: {
+		fontSize: 12.8,
+		lineHeight: 18,
+		textShadowColor: 'rgba(0,0,0,0.18)',
+		textShadowRadius: 2,
+		textShadowOffset: { width: 0, height: 1 },
+	},
+	readMoreText: {
+		fontSize: 12,
 		fontWeight: '700',
 	},
-	tokenText: {
-		fontSize: 15,
-		fontWeight: '700',
-	},
-	upgradeRow: {
-		gap: 8,
-	},
-	upgradeText: {
-		fontSize: 12,
-	},
-	upgradeBtn: {
-		alignSelf: 'flex-start',
-		borderWidth: 1,
-		borderRadius: 8,
-		paddingHorizontal: 12,
-		paddingVertical: 6,
-	},
-	upgradeBtnText: {
-		fontSize: 12,
-		fontWeight: '600',
-	},
-	adSlot: {
-		marginHorizontal: 14,
+	errorWrap: {
+		flex: 1,
+		paddingHorizontal: 20,
+		justifyContent: 'center',
 	},
 });
 

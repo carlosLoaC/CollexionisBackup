@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import MaskedView from '@react-native-masked-view/masked-view';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { BRAND_HALO } from '../../common/brand-depth';
+import { computeLaunchBrandLockupMetrics } from '../../common/brand-lockup-metrics';
 import { MOTION } from '../../common/motion';
 import { withAlpha } from '../../constants/globals';
 import { useI18n } from '../../contexts/I18nContext';
@@ -11,6 +13,7 @@ import { LinearGradient } from './AppLinearGradient';
 import CollexionisMark from './CollexionisMark';
 
 const WORDMARK_ASSET = require('../../assets/images/wordmark-tight.png');
+const LOGO_ASSET = require('../../assets/images/logo-cx.transparent.png');
 
 export type BrandLockupVariant = 'launch' | 'home';
 
@@ -28,6 +31,8 @@ type BrandLockupProps = {
    * anchor, where the splash already completed the intro for us).
    */
   staggered?: boolean;
+  /** External gate: when false shimmer does not run yet. */
+  enableShimmer?: boolean;
 };
 
 /**
@@ -53,41 +58,53 @@ export default function BrandLockup({
   markSize = 120,
   variant = 'home',
   staggered = false,
+  enableShimmer = true,
 }: BrandLockupProps) {
   const { width: viewportWidth } = useWindowDimensions();
   const palette = useThemePalette();
   const { t } = useI18n();
+  const shimmerIntensity = MOTION.SHIMMER_INTENSITY;
 
   // Animated values — driven ONLY when `staggered` is true.
   const markOpacity = useRef(new Animated.Value(staggered ? 0 : 1)).current;
-  const markScale = useRef(new Animated.Value(staggered ? 0.9 : 1)).current;
+  const markScale = useRef(new Animated.Value(staggered ? 0.84 : 1)).current;
   const titleOpacity = useRef(new Animated.Value(staggered ? 0 : 1)).current;
-  const titleTranslateY = useRef(new Animated.Value(staggered ? 12 : 0)).current;
+  const titleTranslateY = useRef(new Animated.Value(staggered ? 10 : 0)).current;
+  const titleScale = useRef(new Animated.Value(staggered ? 0.96 : 1)).current;
   const taglineOpacity = useRef(new Animated.Value(staggered ? 0 : 1)).current;
-  const taglineTranslateX = useRef(new Animated.Value(staggered ? -24 : 0)).current;
+  const taglineTranslateX = useRef(new Animated.Value(staggered ? -12 : 0)).current;
   const taglineWipe = useRef(new Animated.Value(staggered ? 0 : 1)).current;
 
-  // Shimmer — a single left-to-right sweep on the wordmark, runs once
-  // after landing in the home variant. `shimmerX` is normalized: -1 =
-  // fully left (invisible), +2 = fully right (invisible). Only used
-  // when variant is 'home' and staggered is false.
+  // Shimmer — premium single left-to-right sweep across both mark and
+  // wordmark once lockup is settled (home) or once intro completes
+  // (launch/main). `shimmerX`: -1 left (hidden) → 2 right (hidden).
   const shimmerX = useRef(new Animated.Value(-1)).current;
 
-  // Shimmer entrance for home variant.
+  // Shimmer entrance for home + launch variants.
   useEffect(() => {
-    if (staggered || variant !== 'home') return;
+    if (!enableShimmer) {
+      shimmerX.setValue(-1);
+      return;
+    }
+
+    shimmerX.setValue(-1);
+    const launchDelay = 120;
+    const delayMs = variant === 'launch' ? launchDelay : MOTION.SHIMMER_DELAY_MS;
+    const shimmerDuration = variant === 'launch'
+      ? Math.round(MOTION.SHIMMER_MS * 1.15)
+      : MOTION.SHIMMER_MS;
 
     const timer = setTimeout(() => {
       Animated.timing(shimmerX, {
         toValue: 2,
-        duration: MOTION.SHIMMER_MS,
+        duration: shimmerDuration,
         easing: Easing.inOut(Easing.quad),
         useNativeDriver: true,
       }).start();
-    }, MOTION.SHIMMER_DELAY_MS);
+    }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [shimmerX, staggered, variant]);
+  }, [enableShimmer, shimmerX, staggered, variant]);
 
   // Staggered entrance.
   useEffect(() => {
@@ -99,13 +116,13 @@ export default function BrandLockup({
         Animated.timing(markOpacity, {
           toValue: 1,
           duration: MOTION.INTRO_MARK_MS,
-          easing: Easing.out(Easing.cubic),
+          easing: Easing.out(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.spring(markScale, {
           toValue: 1,
-          tension: 58,
-          friction: 10,
+          tension: 46,
+          friction: 11,
           useNativeDriver: true,
         }),
       ]),
@@ -120,28 +137,34 @@ export default function BrandLockup({
         Animated.timing(titleTranslateY, {
           toValue: 0,
           duration: MOTION.INTRO_TITLE_MS,
-          easing: Easing.out(Easing.cubic),
+          easing: Easing.out(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(titleScale, {
+          toValue: 1,
+          duration: MOTION.INTRO_TITLE_MS,
+          easing: Easing.out(Easing.sin),
           useNativeDriver: true,
         }),
       ]),
-      // 3) tagline — wipe left→right via clip + slide
+      // 3) tagline — tape-like left→right wipe
       Animated.parallel([
         Animated.timing(taglineOpacity, {
           toValue: 1,
           duration: MOTION.INTRO_TAGLINE_MS,
-          easing: Easing.out(Easing.cubic),
+          easing: Easing.out(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(taglineTranslateX, {
           toValue: 0,
           duration: MOTION.INTRO_TAGLINE_MS,
-          easing: Easing.out(Easing.cubic),
+          easing: Easing.out(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(taglineWipe, {
           toValue: 1,
           duration: MOTION.INTRO_TAGLINE_MS,
-          easing: Easing.inOut(Easing.cubic),
+          easing: Easing.out(Easing.sin),
           useNativeDriver: false,
         }),
       ]),
@@ -152,76 +175,40 @@ export default function BrandLockup({
   }, [
     markOpacity, markScale, staggered,
     taglineOpacity, taglineTranslateX, taglineWipe,
-    titleOpacity, titleTranslateY,
+    titleOpacity, titleScale, titleTranslateY,
   ]);
 
   // Locked proportions (same in both variants for pixel-identical morph).
   // The wordmark is the hero element: wide letter-spacing makes it read
   // with real gravitas instead of "apretado".
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-  const horizontalPadding = clamp(Math.round(viewportWidth * 0.07), 16, 48);
-  // Keep the lockup width aligned with auth form inputs for visual consistency.
+  // Available width for all lockup elements — aligned with form/content margins.
   const formAlignedWidth = clamp(Math.round(viewportWidth * 0.9), 300, 560);
-  const availableWordmarkWidth = Math.max(180, Math.min(formAlignedWidth, Math.round(viewportWidth - horizontalPadding * 2)));
-  // Visual goal: the wordmark letters' cap-height equals the visible
-  // height of the X glyph inside the mark. The logo PNG is now cropped
-  // tight to its content (no transparent padding), so the X glyph
-  // measured against canvas height = 0.754. wordmark-tight.png is
-  // cropped flush so its image height equals the letter cap-height.
-  const baseWordmarkHeight = Math.max(20, Math.round(markSize * 0.754));
-  const WORDMARK_TRUE_ASPECT = 646 / 50; // 12.92
-  const baseWordmarkWidth = Math.max(180, Math.round(baseWordmarkHeight * WORDMARK_TRUE_ASPECT));
-  const widthScale = Math.min(1, availableWordmarkWidth / baseWordmarkWidth);
-  const effectiveMarkSize = Math.max(72, Math.round(markSize * widthScale));
-  const wordmarkHeight = Math.max(20, Math.round(baseWordmarkHeight * widthScale));
-  const wordmarkWidth = Math.min(availableWordmarkWidth, Math.round(baseWordmarkWidth * widthScale));
-  const markToWordmarkGap = Math.max(8, Math.round(effectiveMarkSize * 0.08));
-  const wordmarkOffset = markToWordmarkGap;
-  const wordmarkRowHeight = wordmarkHeight;
-  const taglineGap = Math.max(8, Math.round(effectiveMarkSize * 0.1));
 
-  // Tagline — small eyebrow. Sized very conservatively so that even at
-  // LAUNCH scale it never overflows the screen width. The text itself
-  // uses `adjustsFontSizeToFit` so any residual overflow auto-shrinks
-  // in place without wrapping to a second line.
-  const taglineSize = Math.max(9, Math.min(11, Math.round(effectiveMarkSize * 0.075)));
-  const taglineSpacing = Math.max(1.2, Math.min(2, effectiveMarkSize * 0.015));
-  const taglineWidth = wordmarkWidth;
+  const launchMetrics = computeLaunchBrandLockupMetrics(viewportWidth, markSize);
+  const wordmarkRowHeight = launchMetrics.wordmarkHeight;
 
   const taglineTextStyle = [
     styles.tagline,
     {
-      fontSize: taglineSize,
-      letterSpacing: taglineSpacing,
-      lineHeight: Math.round(taglineSize * 1.6),
+      fontSize: launchMetrics.taglineFontSize,
+      letterSpacing: launchMetrics.taglineLetterSpacing,
+      lineHeight: launchMetrics.taglineLineHeight,
     },
   ];
 
-  // ─── HOME: horizontal lockup geometry ─────────────────────────────────────
-  // Mark height = same as the mark the splash morphed to (markSize). The
-  // wordmark image is fixed-aspect (646×50 ≈ 12.92:1) and is sized so its
-  // cap-height visually matches the mark. We use markSize * 0.34 as the
-  // wordmark height — that is roughly its visual cap-height ratio vs the
-  // mark's visible cap. A small gap separates them.
-  const WORDMARK_ASPECT = 646 / 50;
-  const HOME_TOTAL_AVAILABLE = Math.max(180, Math.min(formAlignedWidth, Math.round(viewportWidth - horizontalPadding * 2)));
-  const HOME_MARK_BASE = effectiveMarkSize;
-  const HOME_GAP_BASE = Math.max(8, Math.round(HOME_MARK_BASE * 0.12));
-  const HOME_WORDMARK_H_BASE = Math.max(16, Math.round(HOME_MARK_BASE * 0.31));
-  const HOME_WORDMARK_W_BASE = Math.round(HOME_WORDMARK_H_BASE * WORDMARK_ASPECT);
-  const homeRowBaseWidth = HOME_MARK_BASE + HOME_GAP_BASE + HOME_WORDMARK_W_BASE;
-  const homeRowScale = Math.min(1, HOME_TOTAL_AVAILABLE / Math.max(homeRowBaseWidth, 1));
-
-  const HOME_MARK_SIZE = Math.max(64, Math.round(HOME_MARK_BASE * homeRowScale));
-  const HOME_GAP = Math.max(6, Math.round(HOME_GAP_BASE * homeRowScale));
-  const HOME_WORDMARK_W = Math.max(
-    120,
-    Math.min(HOME_TOTAL_AVAILABLE - HOME_MARK_SIZE - HOME_GAP, Math.round(HOME_WORDMARK_W_BASE * homeRowScale)),
-  );
-  const HOME_WORDMARK_H = Math.max(16, Math.round(HOME_WORDMARK_W / WORDMARK_ASPECT));
+  // ─── HOME geometry: horizontal [mark][gap][wordmark] — each independently sized ──
+  const WORDMARK_ASPECT = 646 / 50; // 12.92
+  // Mark uses markSize directly — the morph anchor has already set the right value.
+  const HOME_MARK_SIZE = markSize;
+  const HOME_GAP = Math.max(8, Math.round(HOME_MARK_SIZE * 0.12));
+  // Wordmark fills whatever horizontal space remains after mark + gap, up to formAlignedWidth.
+  const HOME_WORDMARK_W = Math.max(120, formAlignedWidth - HOME_MARK_SIZE - HOME_GAP);
+  const HOME_WORDMARK_H = Math.max(14, Math.round(HOME_WORDMARK_W / WORDMARK_ASPECT));
   const homeTaglineGap = Math.max(8, Math.round(HOME_MARK_SIZE * 0.18));
-  const homeTaglineSize = Math.max(8, Math.min(10, Math.round(HOME_MARK_SIZE * 0.09)));
-  const homeTaglineSpacing = Math.max(1.5, Math.min(2.5, HOME_MARK_SIZE * 0.025));
+  // Tagline sized from wordmark width — its natural reference for horizontal rhythm.
+  const homeTaglineSize = clamp(Math.round(HOME_WORDMARK_W * 0.028), 9, 13);
+  const homeTaglineSpacing = clamp(homeTaglineSize * 0.18, 1.5, 2.5);
 
   if (variant === 'home') {
     return (
@@ -251,6 +238,45 @@ export default function BrandLockup({
               </Svg>
             </View>
             <CollexionisMark size={HOME_MARK_SIZE} />
+            {!staggered && (
+              <MaskedView
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFillObject, { width: HOME_MARK_SIZE, height: HOME_MARK_SIZE }]}
+                maskElement={
+                  <Image
+                    source={LOGO_ASSET}
+                    resizeMode="contain"
+                    style={{ width: HOME_MARK_SIZE, height: HOME_MARK_SIZE }}
+                  />
+                }
+              >
+                <Animated.View
+                  style={{
+                    transform: [
+                      {
+                        translateX: shimmerX.interpolate({
+                          inputRange: [-1, 2],
+                          outputRange: [-HOME_MARK_SIZE, HOME_MARK_SIZE * 2],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <LinearGradient
+                    colors={[
+                      'transparent',
+                      withAlpha(palette.ivoryWhite, Math.min(0.9, 0.24 * shimmerIntensity)),
+                      withAlpha(palette.ivoryWhite, Math.min(0.9, 0.56 * shimmerIntensity)),
+                      withAlpha(palette.ivoryWhite, Math.min(0.9, 0.24 * shimmerIntensity)),
+                      'transparent',
+                    ]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ width: Math.round(HOME_MARK_SIZE * 0.66), height: HOME_MARK_SIZE }}
+                  />
+                </Animated.View>
+              </MaskedView>
+            )}
           </View>
 
           <View style={{ width: HOME_GAP }} />
@@ -260,29 +286,40 @@ export default function BrandLockup({
             <Image source={WORDMARK_ASSET} resizeMode="contain" style={styles.wordmarkImage} />
             {/* Shimmer sweep — once after landing */}
             {!staggered && (
-              <Animated.View
+              <MaskedView
                 pointerEvents="none"
-                style={[
-                  StyleSheet.absoluteFillObject,
-                  {
-                    transform: [
-                      {
-                        translateX: shimmerX.interpolate({
-                          inputRange: [-1, 2],
-                          outputRange: [-HOME_WORDMARK_W, HOME_WORDMARK_W * 2],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
+                style={StyleSheet.absoluteFillObject}
+                maskElement={<Image source={WORDMARK_ASSET} resizeMode="contain" style={styles.wordmarkImage} />}
               >
-                <LinearGradient
-                  colors={['transparent', withAlpha(palette.ivoryWhite, 0.36), withAlpha(palette.ivoryWhite, 0.52), withAlpha(palette.ivoryWhite, 0.36), 'transparent']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{ width: Math.round(HOME_WORDMARK_W * 0.5), height: '100%' }}
-                />
-              </Animated.View>
+                <Animated.View
+                  style={[
+                    StyleSheet.absoluteFillObject,
+                    {
+                      transform: [
+                        {
+                          translateX: shimmerX.interpolate({
+                            inputRange: [-1, 2],
+                            outputRange: [-HOME_WORDMARK_W, HOME_WORDMARK_W * 2],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                >
+                  <LinearGradient
+                    colors={[
+                      'transparent',
+                      withAlpha(palette.ivoryWhite, Math.min(0.9, 0.26 * shimmerIntensity)),
+                      withAlpha(palette.ivoryWhite, Math.min(0.9, 0.58 * shimmerIntensity)),
+                      withAlpha(palette.ivoryWhite, Math.min(0.9, 0.26 * shimmerIntensity)),
+                      'transparent',
+                    ]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ width: Math.round(HOME_WORDMARK_W * 0.5), height: '100%' }}
+                  />
+                </Animated.View>
+              </MaskedView>
             )}
           </View>
         </View>
@@ -327,8 +364,8 @@ export default function BrandLockup({
           pointerEvents="none"
           style={{
             position: 'absolute',
-            width: effectiveMarkSize * BRAND_HALO.sizeMultiplier,
-            height: effectiveMarkSize * BRAND_HALO.sizeMultiplier,
+            width: markSize * BRAND_HALO.sizeMultiplier,
+            height: markSize * BRAND_HALO.sizeMultiplier,
             opacity: BRAND_HALO.launchOpacity,
           }}
         >
@@ -343,7 +380,44 @@ export default function BrandLockup({
             <Rect x="0" y="0" width="100%" height="100%" fill="url(#cx-lockup-halo)" />
           </Svg>
         </View>
-        <CollexionisMark size={effectiveMarkSize} />
+        <CollexionisMark size={markSize} />
+        <MaskedView
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFillObject, { width: markSize, height: markSize }]}
+          maskElement={
+            <Image
+              source={LOGO_ASSET}
+              resizeMode="contain"
+              style={{ width: markSize, height: markSize }}
+            />
+          }
+        >
+          <Animated.View
+            style={{
+              transform: [
+                {
+                  translateX: shimmerX.interpolate({
+                    inputRange: [-1, 2],
+                    outputRange: [-markSize, markSize * 2],
+                  }),
+                },
+              ],
+            }}
+          >
+            <LinearGradient
+              colors={[
+                'transparent',
+                withAlpha(palette.ivoryWhite, Math.min(0.9, 0.24 * shimmerIntensity)),
+                withAlpha(palette.ivoryWhite, Math.min(0.9, 0.56 * shimmerIntensity)),
+                withAlpha(palette.ivoryWhite, Math.min(0.9, 0.24 * shimmerIntensity)),
+                'transparent',
+              ]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ width: Math.round(markSize * 0.66), height: markSize }}
+            />
+          </Animated.View>
+        </MaskedView>
       </Animated.View>
 
       {/* 2) Title */}
@@ -351,17 +425,17 @@ export default function BrandLockup({
         style={[
           styles.titleRow,
           {
-            marginTop: wordmarkOffset,
+            marginTop: launchMetrics.wordmarkOffset,
             height: wordmarkRowHeight,
             opacity: titleOpacity,
-            transform: [{ translateY: titleTranslateY }],
+            transform: [{ translateY: titleTranslateY }, { scale: titleScale }],
           },
         ]}
       >
         <View
           style={{
-            width: wordmarkWidth,
-            height: wordmarkHeight,
+            width: launchMetrics.wordmarkWidth,
+            height: launchMetrics.wordmarkHeight,
             overflow: 'hidden',
             marginLeft: 0,
           }}
@@ -371,27 +445,73 @@ export default function BrandLockup({
             resizeMode="contain"
             style={styles.wordmarkImage}
           />
+          <MaskedView
+            pointerEvents="none"
+            style={StyleSheet.absoluteFillObject}
+            maskElement={<Image source={WORDMARK_ASSET} resizeMode="contain" style={styles.wordmarkImage} />}
+          >
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFillObject,
+                {
+                  transform: [
+                    {
+                      translateX: shimmerX.interpolate({
+                        inputRange: [-1, 2],
+                        outputRange: [-launchMetrics.wordmarkWidth, launchMetrics.wordmarkWidth * 2],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <LinearGradient
+                colors={[
+                  'transparent',
+                  withAlpha(palette.ivoryWhite, Math.min(0.9, 0.26 * shimmerIntensity)),
+                  withAlpha(palette.ivoryWhite, Math.min(0.9, 0.58 * shimmerIntensity)),
+                  withAlpha(palette.ivoryWhite, Math.min(0.9, 0.26 * shimmerIntensity)),
+                  'transparent',
+                ]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ width: Math.round(launchMetrics.wordmarkWidth * 0.5), height: '100%' }}
+              />
+            </Animated.View>
+          </MaskedView>
         </View>
       </Animated.View>
 
       {/* 3) Tagline */}
       <Animated.View
         style={{
-          marginTop: taglineGap,
-          width: taglineWidth,
+          marginTop: launchMetrics.taglineGap,
+          width: launchMetrics.taglineWidth,
           opacity: taglineOpacity,
           transform: [{ translateX: taglineTranslateX }],
         }}
       >
-        <Text
-          style={[...taglineTextStyle, { color: withAlpha(palette.accent, 0.92) }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.72}
-          allowFontScaling={false}
-        >
-          {t('main.heroPrefix').toUpperCase()}
-        </Text>
+        <View style={styles.taglineRevealMask}>
+          <Animated.View
+            style={{
+              width: taglineWipe.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, launchMetrics.taglineWidth],
+              }),
+              overflow: 'hidden',
+            }}
+          >
+            <Text
+              style={[...taglineTextStyle, { color: withAlpha(palette.accent, 0.92), width: launchMetrics.taglineWidth }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.68}
+              allowFontScaling={false}
+            >
+              {t('main.heroPrefix').toUpperCase()}
+            </Text>
+          </Animated.View>
+        </View>
       </Animated.View>
     </View>
   );
@@ -410,6 +530,11 @@ const styles = StyleSheet.create({
   wordmarkImage: {
     width: '100%',
     height: '100%',
+  },
+  taglineRevealMask: {
+    width: '100%',
+    overflow: 'hidden',
+    alignItems: 'flex-start',
   },
   tagline: {
     fontFamily: 'CormorantGaramond_700Bold',
