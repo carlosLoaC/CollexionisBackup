@@ -10,6 +10,7 @@ import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { billingApi, socialApi } from '@collexionis/lib';
 import type { HomeFeedCard, PlanInfo, TokenBalance } from '@collexionis/lib';
+import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
 import type { ComponentProps } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -29,6 +30,18 @@ function clamp(value: number, min: number, max: number) {
 	return Math.max(min, Math.min(max, value));
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+	return value as Record<string, unknown>;
+}
+
+function readString(record: Record<string, unknown>, key: string): string | null {
+	const value = record[key];
+	if (typeof value !== 'string') return null;
+	const normalized = value.trim();
+	return normalized.length > 0 ? normalized : null;
+}
+
 function resolveSubscriptionBadge(plan: string, t: (key: string) => string): {
 	icon: IoniconsName;
 	label: string;
@@ -44,23 +57,26 @@ function resolveSubscriptionBadge(plan: string, t: (key: string) => string): {
 }
 
 function resolvePublisherName(card: HomeFeedCard, t: (key: string) => string): string {
-	const p = card.payload as any;
+	const p = asRecord(card.payload);
 	return String(
-		p.authorName ??
-		p.publisherName ??
-		p.username ??
-		p.displayName ??
-		p.author ??
+		readString(p, 'authorName') ??
+		readString(p, 'publisherName') ??
+		readString(p, 'username') ??
+		readString(p, 'displayName') ??
+		readString(p, 'author') ??
 		t('home.feedUnknownPublisher'),
 	);
 }
 
 function resolveMediaUrl(card: HomeFeedCard): string | null {
-	const p = card.payload as any;
-	const value = p.imageUrl ?? p.mediaUrl ?? p.coverUrl ?? p.thumbnailUrl ?? null;
+	const p = asRecord(card.payload);
+	const value =
+		readString(p, 'imageUrl') ??
+		readString(p, 'mediaUrl') ??
+		readString(p, 'coverUrl') ??
+		readString(p, 'thumbnailUrl');
 	if (!value) return null;
-	const asString = String(value).trim();
-	return asString.length > 0 ? asString : null;
+	return value;
 }
 
 type FeedCardProps = {
@@ -75,18 +91,22 @@ type FeedCardProps = {
 
 function FeedCard({ item, palette, t, pageHeight, topInset, bottomInset, typeLabel }: FeedCardProps) {
 	const [expanded, setExpanded] = useState(false);
-	const p = item.payload as any;
+	const p = asRecord(item.payload);
 	const publisher = resolvePublisherName(item, t);
 	const mediaUrl = resolveMediaUrl(item);
-	const avatarUrl = String(p.avatarUrl ?? p.authorAvatarUrl ?? p.publisherAvatarUrl ?? '').trim();
+	const avatarUrl =
+		readString(p, 'avatarUrl') ??
+		readString(p, 'authorAvatarUrl') ??
+		readString(p, 'publisherAvatarUrl') ??
+		'';
 	const body = String(
 		item.type === 'SYSTEM_EVENT'
-			? (p.renderedBody ?? p.body ?? p.content ?? '')
+			? (readString(p, 'renderedBody') ?? readString(p, 'body') ?? readString(p, 'content') ?? '')
 			: item.type === 'SPONSORED_AD'
-				? (p.body ?? p.content ?? '')
-				: (p.content ?? p.body ?? ''),
+				? (readString(p, 'body') ?? readString(p, 'content') ?? '')
+				: (readString(p, 'content') ?? readString(p, 'body') ?? ''),
 	);
-	const title = String(p.title ?? '').trim();
+	const title = readString(p, 'title') ?? '';
 	const caption = [title, body].filter(Boolean).join('\n\n').trim();
 	const isLong = caption.length > 180;
 
@@ -167,14 +187,16 @@ export default function HomeScreen() {
 			const nextNoveltyPreference = 0.82;
 
 			const [planResult, tokenResult, homeFeedResult] = await Promise.allSettled([
+				// Auth context currently does not type optional locale fields.
+				// Read them defensively from an unknown record until contract is expanded.
 				billingApi.getPlanInfo(actorId),
 				billingApi.getTokenBalance(actorId),
 				socialApi.getComposedHomeFeed({
 					page: 1,
 					limit: 20,
 					placement: 'MOBILE_HOME',
-					countryCode: ((user as any)?.countryCode as string | undefined) || undefined,
-					language: ((user as any)?.language as string | undefined) || 'es',
+					countryCode: readString(asRecord(user), 'countryCode') ?? undefined,
+					language: readString(asRecord(user), 'language') ?? 'es',
 					sessionDepth: nextSessionDepth,
 					interactionScore: nextInteractionScore,
 					fatigueScore: nextFatigueScore,
@@ -202,8 +224,9 @@ export default function HomeScreen() {
 			setHomeFeedCards(homeFeed.data || []);
 			const resolvedSessionDepth = nextSessionDepth + (homeFeed.data?.length || 0);
 			sessionDepthRef.current = resolvedSessionDepth;
-		} catch (e: any) {
-			setError(e?.message ?? t('common.errorUnknown'));
+		} catch (e: unknown) {
+			const message = e instanceof Error ? e.message : null;
+			setError(message ?? t('common.errorUnknown'));
 		} finally {
 			setLoading(false);
 			setRefreshing(false);
@@ -217,25 +240,26 @@ export default function HomeScreen() {
 	const plan = planInfo?.subscriptionPlan ?? 'FREE';
 	const subscriptionBadge = useMemo(() => resolveSubscriptionBadge(plan, t), [plan, t]);
 
-	const homeHeaderChips = useMemo(() => [{
+	const homeHeaderChips = useMemo<NonNullable<ContextualHeaderProps['chips']>>(() => [{
 		key: 'subscription-type',
 		icon: subscriptionBadge.icon,
 		label: t('home.headerSubscriptionType'),
 		value: subscriptionBadge.label,
 		tone: subscriptionBadge.tone,
 		active: false,
-	}] as const, [subscriptionBadge, t]);
+	}], [subscriptionBadge, t]);
 
 	const headerOwnerId = 'HomeScreen:feed';
 	const homeHeaderContent = useMemo(
-		() => <CollectorLayerHeader title="menu.items.Home" header={{ chips: homeHeaderChips as any }} />,
+		() => <CollectorLayerHeader title="common.brandWordmark" header={{ chips: homeHeaderChips }} />,
 		[homeHeaderChips],
 	);
 	useHeaderOverlay({ ownerId: headerOwnerId, content: homeHeaderContent, priority: 20 });
 
-	// Use one vertical anchor from the layer context to avoid double top compensation.
-	// Keep Home content below layer-2 top transparency for consistent legibility.
-	const feedTopInset = Math.round(clamp(contentTopInset + 6, 82, 126));
+	// Keep Home content below the full top transparency transition band (percentage-based).
+	const topTransparencyBand = Math.round(clamp(screenHeight * 0.032, 16, 32));
+	const topSafetyOffset = Math.round(clamp(screenHeight * 0.012, 6, 14));
+	const feedTopInset = Math.round(clamp(contentTopInset + topTransparencyBand + topSafetyOffset, 94, 148));
 	const feedBottomInset = Math.round(Math.max(menuCollapsedVisualHeight + 12, 72));
 	const pageHeight = screenHeight;
 

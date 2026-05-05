@@ -32,20 +32,28 @@ export function TabScreen({
   const resolvedTopMaskBaseHeight = disableTopMask ? 0 : Math.max(0, contentTopInset);
   const topFadeBandHeight = disableTopMask
     ? 0
-    : Math.max(16, Math.min(32, Math.round(screenHeight * 0.032)));
+    : Math.max(34, Math.min(72, Math.round(screenHeight * 0.058)));
   const startFadeFrom = Math.max(0, resolvedTopMaskBaseHeight / Math.max(1, screenHeight));
   const startFadeTo = Math.min(1, (resolvedTopMaskBaseHeight + topFadeBandHeight) / Math.max(1, screenHeight));
+  const topTransitionSpan = Math.max(0.0001, startFadeTo - startFadeFrom);
 
   // Responsive top dead-space: ~25% lower, minus a tiny ratio where transparency is near zero.
   const topDeadSpaceRatio = Math.max(0, startFadeFrom * 0.75 - 0.006);
   const topDeadSpace = topDeadSpaceRatio * screenHeight;
 
-  const contentMaskStops: readonly [number, number, number, number] = [
+  // Multi-stop ramp avoids the abrupt top edge and matches the softer
+  // perceived transition of the bottom safe transparency area.
+  const contentMaskStops = [
     0,
     startFadeFrom,
+    startFadeFrom + topTransitionSpan * 0.14,
+    startFadeFrom + topTransitionSpan * 0.30,
+    startFadeFrom + topTransitionSpan * 0.48,
+    startFadeFrom + topTransitionSpan * 0.66,
+    startFadeFrom + topTransitionSpan * 0.82,
     startFadeTo,
     1,
-  ];
+  ] as const;
 
   // True zero-state symmetry: mirror the top mask's percentage height.
   const topMaskBaseHeight = resolvedTopMaskBaseHeight;
@@ -137,7 +145,12 @@ export function TabScreen({
           <LinearGradient
             colors={[
               'rgba(0,0,0,0)',
-              'rgba(0,0,0,0)',
+              'rgba(0,0,0,0.04)',
+              'rgba(0,0,0,0.12)',
+              'rgba(0,0,0,0.24)',
+              'rgba(0,0,0,0.42)',
+              'rgba(0,0,0,0.62)',
+              'rgba(0,0,0,0.82)',
               'rgba(0,0,0,1)',
               'rgba(0,0,0,1)',
             ]}

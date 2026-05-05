@@ -1,4 +1,4 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { CatalogStatsJob } from '../jobs/catalog-stats.job';
 import { InventoryAlignmentJob } from '../jobs/inventory-alignment.job';
 import { JobExecutionLockService } from '../jobs/job-execution-lock.service';
@@ -81,6 +81,31 @@ export class JobsController {
       return { ok: true, skipped: true, reason: 'social-event-publisher already running' };
     }
     return { ok: true, ...execution.result };
+  }
+
+  @Get('social-event-audit')
+  async getSocialEventAudit(
+    @Query('windowHours') windowHours?: string,
+    @Query('maxRows') maxRows?: string,
+  ) {
+    const parsedHours = Number(windowHours);
+    const parsedRows = Number(maxRows);
+    const windowMs = Number.isFinite(parsedHours)
+      ? Math.max(1, Math.min(parsedHours, 24 * 7)) * 60 * 60 * 1000
+      : undefined;
+    const boundedRows = Number.isFinite(parsedRows)
+      ? Math.max(200, Math.min(parsedRows, 5000))
+      : undefined;
+
+    const result = await this.socialEventPublisherJob.getAuditMatrix({
+      windowMs,
+      maxRows: boundedRows,
+    });
+
+    return {
+      ok: true,
+      ...result,
+    };
   }
 
   @Post('daily')

@@ -17,6 +17,7 @@ export const SUPPORTED_LOCALES: SupportedLocale[] = ['es', 'en', 'pt'];
 export const translations: Record<SupportedLocale, TranslationTree> = {
 	es: {
 		common: {
+			brandWordmark: 'Collexionis',
 			loading: 'Cargando...',
 			retry: 'Reintentar',
 			errorTitle: 'Algo salió mal',
@@ -524,6 +525,7 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 	},
 	en: {
 		common: {
+				brandWordmark: 'Collexionis',
 			loading: 'Loading...',
 			retry: 'Retry',
 			errorTitle: 'Something went wrong',
@@ -1003,6 +1005,7 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 	},
 	pt: {
 		common: {
+				brandWordmark: 'Collexionis',
 			loading: 'Carregando...',
 			retry: 'Tentar novamente',
 			errorTitle: 'Algo deu errado',
