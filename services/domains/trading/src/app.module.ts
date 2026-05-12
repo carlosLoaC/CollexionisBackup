@@ -11,6 +11,7 @@ import { RateLimitMiddleware } from './middleware/rate-limit.middleware';
 import { SecurityHeadersMiddleware } from './middleware/security-headers.middleware';
 import { OffersModule } from './offers/offers.module';
 import { PrismaService } from './prisma.service';
+import { QrTransferModule } from './qr-transfer/qr-transfer.module';
 import { TransactionsModule } from './transactions/transactions.module';
 import { WishlistModule } from './wishlist/wishlist.module';
 
@@ -29,6 +30,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     MatchModule,
     GiftsModule,
     OffersModule,
+    QrTransferModule,
     TransactionsModule,
     WishlistModule,
   ],

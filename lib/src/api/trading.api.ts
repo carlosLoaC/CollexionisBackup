@@ -740,4 +740,43 @@ export const tradingApi = {
     void userId;
     return httpClient.delete(`${base()}/wishlist/${id}`);
   },
+
+  // ========================================================================
+  // QR Transfer (ephemeral live tokens)
+  // ========================================================================
+
+  /**
+   * Owner emits an ephemeral QR token (TTL ~120s) bound to one of their assets.
+   */
+  async issueQrTransfer(input: {
+    assetType: 'USER_COLLECTION' | 'USER_ITEM' | 'USER_ITEM_VERSION';
+    assetRecordId: string;
+  }): Promise<{ jti: string; expiresAt: number; ttlMs: number }> {
+    return httpClient.post(`${base()}/qr-transfer/issue`, input);
+  },
+
+  /**
+   * Scanner redeems a QR token; server creates a TradingGift PENDING.
+   */
+  async redeemQrTransfer(input: { jti: string }): Promise<{
+    gift: Record<string, unknown>;
+    assetType: 'USER_COLLECTION' | 'USER_ITEM' | 'USER_ITEM_VERSION';
+    assetRecordId: string;
+    ownerId: string;
+  }> {
+    return httpClient.post(`${base()}/qr-transfer/redeem`, input);
+  },
+
+  /**
+   * Owner polls liveness/consumption state of their issued QR token.
+   */
+  async inspectQrTransfer(jti: string): Promise<{
+    alive: boolean;
+    consumed?: boolean;
+    expiresAt?: number;
+    assetType?: 'USER_COLLECTION' | 'USER_ITEM' | 'USER_ITEM_VERSION';
+    assetRecordId?: string;
+  }> {
+    return httpClient.get(`${base()}/qr-transfer/inspect/${encodeURIComponent(jti)}`);
+  },
 };
