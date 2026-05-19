@@ -45,8 +45,51 @@ function toPlainObject(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Flatten an arbitrary value into a single string containing only the
+ * VALUES (no keys, no JSON punctuation). Critical for similarity scoring:
+ * including object keys like "name", "description", "year" causes those
+ * tokens to appear in every candidate and artificially inflates Jaccard /
+ * Dice / Levenshtein for unrelated entities.
+ */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function flattenValuesToString(value: unknown): string {
+  const out: string[] = [];
+  const walk = (v: unknown) => {
+    if (v === null || v === undefined) return;
+    if (typeof v === 'string') {
+      const trimmed = v.trim();
+      if (!trimmed) return;
+      // FK ids / UUIDs are not semantic content; sharing them inflates
+      // similarity for unrelated entities (e.g. same publisher).
+      if (UUID_RE.test(trimmed)) return;
+      out.push(trimmed);
+      return;
+    }
+    if (typeof v === 'number' || typeof v === 'boolean') {
+      out.push(String(v));
+      return;
+    }
+    if (v instanceof Date) {
+      out.push(v.toISOString());
+      return;
+    }
+    if (Array.isArray(v)) {
+      for (const entry of v) walk(entry);
+      return;
+    }
+    if (typeof v === 'object') {
+      for (const inner of Object.values(v as Record<string, unknown>)) walk(inner);
+      return;
+    }
+  };
+  walk(value);
+  return out.join(' ');
+}
+
 function contentFromData(data: Record<string, unknown>): string {
-  return JSON.stringify(toPlainObject(data));
+  return flattenValuesToString(toPlainObject(data));
 }
 
 function tokenize(text: string): Set<string> {
@@ -170,17 +213,48 @@ export async function evaluateSuggestionSimilarity(
     };
   }
 
-  const queryText = contentFromData(candidateData);
-  const documents = existing.map((entry) => ({
-    id: entry.id,
-    content: contentFromData(entry.data),
-    weight: 1,
-  }));
+  const NAME_KEYS = ['name', 'title', 'Name', 'Title'];
+  const extractName = (data: Record<string, unknown>): string => {
+    for (const key of NAME_KEYS) {
+      const v = data[key];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+    }
+    return '';
+  };
+  const extractRest = (data: Record<string, unknown>): string => {
+    const filtered: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (NAME_KEYS.includes(k)) continue;
+      filtered[k] = v;
+    }
+    return contentFromData(filtered);
+  };
 
-  const ranking: Array<{ id: string; score: number }> = existing.map((entry) => ({
-    id: entry.id,
-    score: combinedSimilarity(queryText, contentFromData(entry.data)),
-  }));
+  const candidateName = extractName(candidateData);
+  const candidateRest = extractRest(candidateData);
+
+  /**
+   * Weighted similarity: NAME dominates dedupe intent (70%), other fields
+   * provide secondary signal (30%). If the candidate has no usable name we
+   * fall back to full-content comparison.
+   */
+  const scorePair = (existingName: string, existingRest: string): number => {
+    if (!candidateName || !existingName) {
+      return combinedSimilarity(
+        candidateName ? `${candidateName} ${candidateRest}` : candidateRest,
+        existingName ? `${existingName} ${existingRest}` : existingRest,
+      );
+    }
+    const nameScore = combinedSimilarity(candidateName, existingName);
+    const restScore = combinedSimilarity(candidateRest, existingRest);
+    return normalizeScore(nameScore * 0.7 + restScore * 0.3);
+  };
+
+  const ranking: Array<{ id: string; score: number }> = existing.map((entry) => {
+    const existingName = entry.name?.trim() || extractName(entry.data);
+    const existingRest = extractRest(entry.data);
+    return { id: entry.id, score: scorePair(existingName, existingRest) };
+  });
 
   const thresholdForHighReason = thresholds?.publisherReviewMin ?? 0.55;
 
