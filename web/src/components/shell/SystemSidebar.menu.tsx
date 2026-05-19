@@ -23,6 +23,7 @@ export function SystemSidebarMenu({ open: _open }: SystemSidebarMenuProps) {
   const { t } = useI18n();
   const menuElements: SidebarItem[] = useMemo(() => [
     { key: 'Home', href: '/System', icon: Home },
+    { key: 'Overview', href: '/System/Overview', icon: BarChart3 },
     { key: 'Users', href: '/System/Users', icon: Users },
     { key: 'Collections', href: '/System/Collections', icon: Layers },
     { key: 'WikiModeration', href: '/System/Items', icon: Boxes },
