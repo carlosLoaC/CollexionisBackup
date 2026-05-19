@@ -117,5 +117,46 @@ export const governanceApi = {
 	}): Promise<{ Id: string; Status: string; AggregateCount: number }> {
 		return httpClient.post(`${base()}/reports`, input, { credentials: 'include' });
 	},
+
+	async previewWikiMerge(input: WikiMergeInput): Promise<WikiMergePreview> {
+		return httpClient.post<WikiMergePreview>(`${base()}/merge/preview`, input, {
+			credentials: 'include',
+		});
+	},
+
+	async executeWikiMerge(input: WikiMergeInput & { reason?: string }): Promise<WikiMergeResult> {
+		return httpClient.post<WikiMergeResult>(`${base()}/merge`, input, {
+			credentials: 'include',
+		});
+	},
+};
+
+export type WikiMergeEntityType =
+	| 'PUBLISHER'
+	| 'COLLECTION_TYPE'
+	| 'COLLECTION_TAG'
+	| 'COLLECTION'
+	| 'ITEM'
+	| 'ITEM_VERSION';
+
+export type WikiMergeInput = {
+	entityType: WikiMergeEntityType;
+	sourceId: string;
+	canonicalId: string;
+};
+
+export type WikiMergePreview = {
+	entityType: WikiMergeEntityType;
+	sourceId: string;
+	canonicalId: string;
+	sourceName: string;
+	canonicalName: string;
+	impact: Record<string, number>;
+};
+
+export type WikiMergeResult = WikiMergePreview & {
+	appliedAt: string;
+	adminActorId: string;
+	reason: string | null;
 };
 
