@@ -1,11 +1,12 @@
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { profileApi, Role, wikiApi } from '@collexionis/lib';
+import { ContentTransition } from '@/components/ui/ContentTransition';
 import { ThemedText } from '@/components/ui/themed-text';
-import { TabLoadingState } from '@/components/ui/TabLoadingState';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ServiceErrorCard } from '@/components/ui/ServiceErrorCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +21,7 @@ type SuggestionRow = {
 
 export default function Screen() {
   const palette = useThemePalette();
-  const { contentTopInset, menuHeight } = useTabLayer();
+  const { contentTopInset, menuHeight, screenHeight } = useTabLayer();
   const { user } = useAuth();
   const [rows, setRows] = useState<SuggestionRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,6 +30,7 @@ export default function Screen() {
   const [success, setSuccess] = useState<string | null>(null);
   const [rejectReasonById, setRejectReasonById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const globalTopInset = getGlobalTabPreContentInset(contentTopInset, screenHeight);
 
   const isSystemRole = user?.role === Role.SYSTEM;
 
@@ -124,11 +126,9 @@ export default function Screen() {
           {error ? <ServiceErrorCard error={error} onRetry={() => void load('refresh')} tabKey="Items" /> : null}
           {success ? <ThemedText style={[styles.message, { color: palette.accent }]}>{success}</ThemedText> : null}
 
-          {loading ? (
-            <TabLoadingState />
-          ) : (
+          <ContentTransition loading={loading}>
             <ScrollView contentContainerStyle={styles.content}>
-              <View style={{ height: contentTopInset }} />
+              <View style={{ height: globalTopInset }} />
               {rows.map((row) => {
                 const busy = busyId === row.id;
                 return (
@@ -159,7 +159,7 @@ export default function Screen() {
               })}
               <View style={{ height: menuHeight }} />
             </ScrollView>
-          )}
+          </ContentTransition>
         </SafeAreaView>
       </View>
     </TabScreen>

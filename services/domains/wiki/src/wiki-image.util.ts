@@ -130,26 +130,28 @@ export function mapCatalogImageRecord(record: any) {
   };
 }
 
-export function attachCatalogImages<T extends Record<string, any>>(entity: T | null | undefined, relationName = 'catalogImages'): T | null | undefined {
+export function attachCatalogImages<T extends Record<string, any>>(entity: T | null | undefined, _relationName = 'catalogImages'): T | null | undefined {
   if (!entity) return entity;
 
-  const mappedImages = (Array.isArray(entity[relationName]) ? entity[relationName] : [])
-    .map((entry: any) => mapCatalogImageRecord(entry))
-    .filter((entry: any) => entry.url)
-    .sort((left: any, right: any) => {
-      if (left.isPrimary !== right.isPrimary) return left.isPrimary ? -1 : 1;
-      if (left.sortOrder !== right.sortOrder) return left.sortOrder - right.sortOrder;
-      return String(left.id || left.url).localeCompare(String(right.id || right.url));
-    });
+  const imageUrl = trimText(entity.imageUrl);
+  const thumbnailUrl = trimText(entity.thumbnailUrl);
 
-  const primaryImage = mappedImages.find((entry: any) => entry.isPrimary) || mappedImages[0] || null;
+  const images = imageUrl
+    ? [{
+        url: imageUrl,
+        thumbnailUrl: thumbnailUrl || undefined,
+        isPrimary: true,
+        sortOrder: 0,
+      }]
+    : [];
+  const primaryImage = images[0] || null;
 
   return {
     ...entity,
     primaryImage,
-    primaryImageUrl: primaryImage?.url || entity.imageUrl || entity.thumbnailUrl || null,
-    images: mappedImages,
-    imageUrl: primaryImage?.url || entity.imageUrl || null,
-    thumbnailUrl: primaryImage?.thumbnailUrl || entity.thumbnailUrl || null,
+    primaryImageUrl: primaryImage?.url || null,
+    images,
+    imageUrl: primaryImage?.url || null,
+    thumbnailUrl: primaryImage?.thumbnailUrl || thumbnailUrl || null,
   } as T;
 }

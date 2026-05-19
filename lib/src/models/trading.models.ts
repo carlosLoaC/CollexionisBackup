@@ -36,6 +36,22 @@ export interface MarketplaceItem {
   storageReference?: string;
   distanceKm?: number;
   distanceLabel?: string;
+  /**
+   * Owner public identity surface (Vitrina Pública). These fields are
+   * deliberately public-safe (displayName + city + avatar URL) — no email,
+   * no profile id, no private settings. Used by the showcase card to render
+   * the OwnerChip on top of the image so the social proof is visible at
+   * a glance.
+   */
+  ownerDisplayName?: string;
+  ownerAvatarUrl?: string;
+  ownerCity?: string;
+  /**
+   * Owner country (full name preferred, falls back to ISO country code when
+   * the readable name is not available). Public-safe; used by the showcase
+   * card to render `Ciudad, País · 1.2 km · Muy cerca` on the owner line.
+   */
+  ownerCountry?: string;
   notes?: string;
   specialCharacteristics?: string;
   description?: string;
@@ -75,8 +91,10 @@ export interface MarketplaceItem {
     entityId: string;
     name: string;
     imageUrl: string;
+    nickname?: string;
     collectionId?: string;
     collectionName?: string;
+    collectionTagName?: string;
     itemNumber?: string;
     rarity?: string;
     condition?: string;

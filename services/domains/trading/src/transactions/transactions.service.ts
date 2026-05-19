@@ -11,8 +11,9 @@ import {
     Logger,
     NotFoundException,
 } from '@nestjs/common';
-import { Prisma, type TradingOffer } from '@collexionis/lib/prisma-client';
+import { Prisma, type OwnershipStatus, type TradingOffer, type TradingTransaction } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
+import { applyMarketStatsIncrementally } from './market-stats-incremental.util';
 
 const NOTIFICATIONS_INTERNAL_URL = process.env.NOTIFICATIONS_API_URL || 'http://localhost:3010';
 const SYSTEM_API_KEY = process.env.SYSTEM_API_KEY || '';
@@ -21,7 +22,7 @@ type ResolvedAsset = {
   assetType: 'USER_COLLECTION' | 'USER_ITEM' | 'USER_ITEM_VERSION';
   assetRecordId: string;
   ownerUserId: string;
-  status: 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive';
+  status: OwnershipStatus;
 };
 
 type TransferInput = {
@@ -29,7 +30,7 @@ type TransferInput = {
   assetRecordId: string;
   fromUserId: string;
   toUserId: string;
-  previousStatus: 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive';
+  previousStatus: OwnershipStatus;
 };
 
 type TransactionViewStatus = 'PENDING_CONFIRMATION' | 'DISPUTED' | 'COMPLETED' | 'CANCELLED';
@@ -47,12 +48,6 @@ export class TransactionsService {
 
   private async resolveUserAliases(userId: string): Promise<string[]> {
     return [userId];
-  }
-
-  private normalizeOwnershipStatus(
-    status: 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive',
-  ): 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive' {
-    return status;
   }
 
   private async dispatchMarketNotification(input: {
@@ -88,6 +83,24 @@ export class TransactionsService {
         ),
       this.logger,
       'trading.transactions.notify',
+    );
+  }
+
+  private dispatchMarketPriceRecompute(input: {
+    transactionId: string;
+    itemId?: string | null;
+    itemVersionId?: string | null;
+    collectionId?: string | null;
+    reason: string;
+  }): void {
+    fireAndForget(
+      async () => {
+        this.logger.log(
+          `[trading] market-price recompute scheduled tx=${input.transactionId} item=${input.itemId || '-'} version=${input.itemVersionId || '-'} collection=${input.collectionId || '-'} reason=${input.reason}`,
+        );
+      },
+      this.logger,
+      'trading.transactions.market-price-recompute',
     );
   }
 
@@ -459,6 +472,133 @@ export class TransactionsService {
     return result;
   }
 
+  /**
+   * Snapshot the authoritative settled price from the offer onto the transaction
+   * and denormalize catalog references (CollectionId/ItemId/ItemVersionId) so the
+   * wiki market-price aggregator can GROUP BY without joins.
+   *
+   * STRICT BUSINESS RULE: only completed transactions with a real OfferedAmount
+   * (PURCHASE/BID) contribute to market price stats. Inventory listings do NOT.
+   * GIFT/EXCHANGE never carry a settled price.
+   */
+  private async snapshotSettledPriceTx(
+    tx: Prisma.TransactionClient,
+    transaction: TradingTransaction & { offer: TradingOffer },
+  ): Promise<{
+    hasSettledPrice: boolean;
+    itemId: string | null;
+    itemVersionId: string | null;
+    collectionId: string | null;
+  } | null> {
+    try {
+      const offer = transaction.offer;
+      if (!offer) return null;
+
+      const isMonetary = offer.OfferType === 'PURCHASE' || offer.OfferType === 'BID';
+      const offeredAmount =
+        offer.OfferedAmount != null ? Number(offer.OfferedAmount as any) : null;
+      const hasSettledPrice = isMonetary && offeredAmount != null && offeredAmount > 0;
+
+      // Resolve denormalized catalog refs from the offer's TARGET asset.
+      let itemId: string | null = null;
+      let itemVersionId: string | null = null;
+      let collectionId: string | null = null;
+
+      if (offer.UserItemId) {
+        const ui = await tx.userItem.findUnique({
+          where: { Id: offer.UserItemId },
+          select: { ItemId: true, ItemVersionId: true, item: { select: { collectionId: true } } },
+        });
+        if (ui) {
+          itemId = ui.ItemId;
+          itemVersionId = ui.ItemVersionId || null;
+          collectionId = ui.item?.collectionId || null;
+        }
+      } else if (offer.UserItemVersionId) {
+        const uv = await tx.userItemVersion.findUnique({
+          where: { Id: offer.UserItemVersionId },
+          select: {
+            ItemVersionId: true,
+            itemVersion: {
+              select: {
+                itemId: true,
+                item: { select: { collectionId: true } },
+              },
+            },
+          },
+        });
+        if (uv) {
+          itemVersionId = uv.ItemVersionId;
+          itemId = uv.itemVersion?.itemId || null;
+          collectionId = uv.itemVersion?.item?.collectionId || null;
+        }
+      } else if (offer.UserCollectionId) {
+        const uc = await tx.userCollection.findUnique({
+          where: { Id: offer.UserCollectionId },
+          select: { CollectionId: true },
+        });
+        if (uc) collectionId = uc.CollectionId;
+      }
+
+      const completedAt = new Date();
+      await tx.tradingTransaction.update({
+        where: { Id: transaction.Id },
+        data: {
+          SettledPrice: hasSettledPrice ? (offeredAmount as any) : null,
+          SettledCurrency: hasSettledPrice ? offer.Currency : null,
+          SettledAt: hasSettledPrice ? completedAt : null,
+          CollectionId: collectionId,
+          ItemId: itemId,
+          ItemVersionId: itemVersionId,
+        },
+      });
+
+      return { hasSettledPrice, itemId, itemVersionId, collectionId };
+    } catch (err) {
+      this.logger.warn(
+        `[trading] snapshotSettledPriceTx failed for transaction=${transaction.Id}: ${String(err)}`,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Called after a dispute is resolved. If no other OPEN disputes remain on the
+   * transaction, clears HasUnresolvedDispute so the aggregator can include it.
+   * When the transaction is COMPLETED, dispatches a market-price recompute so
+   * stats reflect the new dispute-free state. Always best-effort.
+   */
+  private async clearUnresolvedDisputeIfNoneOpen(
+    tx: Prisma.TransactionClient,
+    transactionId: string,
+  ): Promise<void> {
+    const stillOpen = await tx.tradingDispute.findFirst({
+      where: { TransactionId: transactionId, Status: 'OPEN' },
+      select: { Id: true },
+    });
+    if (stillOpen) return;
+    const updated = await tx.tradingTransaction.update({
+      where: { Id: transactionId },
+      data: { HasUnresolvedDispute: false },
+      select: {
+        Id: true,
+        Status: true,
+        ItemId: true,
+        ItemVersionId: true,
+        CollectionId: true,
+      },
+    });
+    if (updated.Status === 'COMPLETED') {
+      this.dispatchMarketPriceRecompute({
+        transactionId: updated.Id,
+        itemId: updated.ItemId,
+        itemVersionId: updated.ItemVersionId,
+        collectionId: updated.CollectionId,
+        reason: 'DISPUTE_CLEARED_COMPLETED_TX',
+      });
+    }
+  }
+
   async confirmTransaction(transactionId: string, userId: string) {
     const userAliases = await this.resolveUserAliases(userId);
     return this.prisma.$transaction(async (tx) => {
@@ -571,6 +711,36 @@ export class TransactionsService {
           CompletedAt: new Date(),
         },
       });
+
+      // Snapshot settled price + denormalize catalog refs for market-price aggregation.
+      // STRICT: only PURCHASE/BID transactions with a real OfferedAmount carry market signal.
+      const settledRefs = await this.snapshotSettledPriceTx(tx, updatedTransaction);
+
+      // Event-sourced incremental market stats — runs in the SAME prisma tx,
+      // O(1) delta over Collection/Item/ItemVersion accumulators. No HTTP hop,
+      // no aggregate scan, no cascade chain. The monthly cron reconciles drift.
+      if (settledRefs && settledRefs.hasSettledPrice) {
+        const offer = updatedTransaction.offer;
+        const price = Number(offer?.OfferedAmount as any);
+        const currency = String(offer?.Currency || 'USD');
+        if (Number.isFinite(price) && price > 0) {
+          try {
+            await applyMarketStatsIncrementally(tx, {
+              transactionId,
+              price,
+              currency,
+              occurredAt: new Date(),
+              itemVersionId: settledRefs.itemVersionId,
+              itemId: settledRefs.itemId,
+              collectionId: settledRefs.collectionId,
+            });
+          } catch (err) {
+            this.logger.warn(
+              `[trading] applyMarketStatsIncrementally failed for tx=${transactionId}: ${String(err)}`,
+            );
+          }
+        }
+      }
 
       const snapshot = await this.getTransactionSnapshotTx(tx, transactionId);
 
@@ -697,6 +867,23 @@ export class TransactionsService {
         },
       });
 
+      // Always flag the transaction as having an unresolved dispute so the
+      // market-price aggregator filters it out (even when Status='COMPLETED').
+      await tx.tradingTransaction.update({
+        where: { Id: transactionId },
+        data: { HasUnresolvedDispute: true },
+      });
+
+      if (transaction.Status === 'COMPLETED') {
+        this.dispatchMarketPriceRecompute({
+          transactionId,
+          itemId: (transaction as any).ItemId ?? null,
+          itemVersionId: (transaction as any).ItemVersionId ?? null,
+          collectionId: (transaction as any).CollectionId ?? null,
+          reason: 'DISPUTE_OPENED_COMPLETED_TX',
+        });
+      }
+
       if (transaction.Status !== 'COMPLETED') {
         await tx.tradingTransaction.update({
           where: { Id: transactionId },
@@ -782,6 +969,7 @@ export class TransactionsService {
           },
         });
 
+        await this.clearUnresolvedDisputeIfNoneOpen(tx, transaction.Id);
         return this.getTransactionSnapshotTx(tx, transaction.Id);
       }
 
@@ -816,6 +1004,7 @@ export class TransactionsService {
           },
         });
 
+        await this.clearUnresolvedDisputeIfNoneOpen(tx, transaction.Id);
         return this.getTransactionSnapshotTx(tx, transaction.Id);
       }
 
@@ -849,6 +1038,7 @@ export class TransactionsService {
         });
       }
 
+      await this.clearUnresolvedDisputeIfNoneOpen(tx, transaction.Id);
       return this.getTransactionSnapshotTx(tx, transaction.Id);
     });
   }
@@ -895,6 +1085,7 @@ export class TransactionsService {
           },
         });
 
+        await this.clearUnresolvedDisputeIfNoneOpen(tx, transaction.Id);
         return this.getTransactionSnapshotTx(tx, transaction.Id);
       }
 
@@ -929,6 +1120,7 @@ export class TransactionsService {
           },
         });
 
+        await this.clearUnresolvedDisputeIfNoneOpen(tx, transaction.Id);
         return this.getTransactionSnapshotTx(tx, transaction.Id);
       }
 
@@ -962,6 +1154,7 @@ export class TransactionsService {
         });
       }
 
+      await this.clearUnresolvedDisputeIfNoneOpen(tx, transaction.Id);
       return this.getTransactionSnapshotTx(tx, transaction.Id);
     });
   }
@@ -1014,7 +1207,7 @@ export class TransactionsService {
         tx,
         transfer.AssetType,
         transfer.AssetRecordId,
-        this.normalizeOwnershipStatus(transfer.PreviousStatus),
+        transfer.PreviousStatus,
       );
     }
 
@@ -1353,7 +1546,7 @@ export class TransactionsService {
         assetType: 'USER_COLLECTION',
         assetRecordId: userCollection.Id,
         ownerUserId: userCollection.UserId,
-        status: this.normalizeOwnershipStatus(userCollection.Status),
+        status: userCollection.Status,
       };
     }
 
@@ -1374,7 +1567,7 @@ export class TransactionsService {
         assetType: 'USER_ITEM',
         assetRecordId: userItem.Id,
         ownerUserId: userItem.UserId,
-        status: this.normalizeOwnershipStatus(userItem.Status),
+        status: userItem.Status,
       };
     }
 
@@ -1395,7 +1588,7 @@ export class TransactionsService {
         assetType: 'USER_ITEM_VERSION',
         assetRecordId: userItemVersion.Id,
         ownerUserId: userItemVersion.UserId,
-        status: this.normalizeOwnershipStatus(userItemVersion.Status),
+        status: userItemVersion.Status,
       };
     }
 
@@ -1442,7 +1635,7 @@ export class TransactionsService {
     tx: Prisma.TransactionClient,
     assetType: 'USER_COLLECTION' | 'USER_ITEM' | 'USER_ITEM_VERSION',
     assetRecordId: string,
-    previousStatus: 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive',
+    previousStatus: OwnershipStatus,
   ) {
     if (assetType === 'USER_COLLECTION') {
       await tx.userCollection.update({

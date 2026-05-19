@@ -39,13 +39,13 @@ export class CollectionTypeService {
 
     const similarity = await evaluateSuggestionSimilarity(
       {
-        name: data.name,
-        description: data.description,
-        metadataType: data.metadataType,
-        metadataSchema: data.metadataSchema,
-        supportsContainer: data.supportsContainer,
-        defaultContainerType: data.defaultContainerType,
-        defaultNumberingType: data.defaultNumberingType,
+        name: data.Name,
+        description: data.Description,
+        metadataType: data.MetadataType,
+        metadataSchema: data.MetadataSchema,
+        supportsContainer: data.SupportsContainer,
+        defaultContainerType: data.DefaultContainerType,
+        defaultNumberingType: data.DefaultNumberingType,
       },
       existing.map((entry) => ({
         id: entry.id,
@@ -58,18 +58,22 @@ export class CollectionTypeService {
 
     let metadataType: MetadataType = MetadataType.OTHER;
 
-    if (data.metadataType) {
-      const typeValue = data.metadataType.toUpperCase().replace(/-/g, '_');
+    if (data.MetadataType) {
+      const typeValue = data.MetadataType.toUpperCase().replace(/-/g, '_');
       metadataType = (MetadataType as any)[typeValue] || MetadataType.OTHER;
     }
 
     return this.prisma.collectionType.create({
       data: {
-        name: data.name,
-        slug: data.slug || this.generateSlug(data.name),
-        description: data.description,
+        name: data.Name,
+        slug: data.Slug || this.generateSlug(data.Name),
+        description: data.Description,
+        iconUrl: data.IconUrl,
         metadataType,
-        metadataSchema: data.metadataSchema ?? {},
+        metadataSchema: data.MetadataSchema ?? {},
+        supportsContainer: data.SupportsContainer ?? false,
+        defaultContainerType: data.DefaultContainerType || null,
+        ...(data.DefaultNumberingType ? { defaultNumberingType: data.DefaultNumberingType } : {}),
         suggestedBy,
         suggestionStatus: creationState.status,
         similarityMatches: similarity.matches as any,
@@ -82,11 +86,11 @@ export class CollectionTypeService {
     return this.prisma.collectionType.update({
       where: { id },
       data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        metadataType: data.metadataType,
-        metadataSchema: data.metadataSchema,
+        name: data.Name,
+        slug: data.Slug,
+        description: data.Description,
+        metadataType: data.MetadataType,
+        metadataSchema: data.MetadataSchema,
         updatedAt: new Date(),
       },
     });

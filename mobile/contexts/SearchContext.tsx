@@ -12,8 +12,8 @@ import {
 type SearchContextValue = {
   query: string;
   setQuery: (value: string) => void;
-  suggestType: 'collection' | 'item' | 'itemVersion';
-  setSuggestType: Dispatch<SetStateAction<'collection' | 'item' | 'itemVersion'>>;
+  suggestType: 'collection' | 'item' | 'itemVersion' | 'collectionTag' | 'publisher';
+  setSuggestType: Dispatch<SetStateAction<'collection' | 'item' | 'itemVersion' | 'collectionTag' | 'publisher'>>;
   selectedFilters: string[];
   setSelectedFilters: Dispatch<SetStateAction<string[]>>;
   searchUiOpen: boolean;
@@ -29,7 +29,7 @@ const SearchContext = createContext<SearchContextValue | undefined>(undefined);
 
 export function SearchProvider({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState('');
-  const [suggestType, setSuggestType] = useState<'collection' | 'item' | 'itemVersion'>('collection');
+  const [suggestType, setSuggestType] = useState<'collection' | 'item' | 'itemVersion' | 'collectionTag' | 'publisher'>('collection');
   const [selectedFilters, setSelectedFilters] = useState<string[]>(['all']);
   const [searchUiOpen, setSearchUiOpen] = useState(false);
   const [searchFocusKey, setSearchFocusKey] = useState(0);

@@ -29,14 +29,19 @@ export default function Screen() {
       const [market, offersRaw] = await Promise.all([
         tradingApi.getMarketplace({ status: ['ForTrade'], limit: 80 }).catch((err) => {
           console.log('[Trades] getMarketplace error:', err);
-          return { items: [] };
+          return { Items: [] };
         }),
         tradingApi.getMyOffersModel(undefined, 1, 80).catch((err) => {
           console.log('[Trades] getMyOffers error:', err);
           return [];
         }),
       ]);
-      setMarketItems(Array.isArray(market?.items) ? market.items : []);
+      const marketItems = Array.isArray((market as any)?.Items)
+        ? (market as any).Items
+        : Array.isArray((market as any)?.items)
+          ? (market as any).items
+          : [];
+      setMarketItems(marketItems);
       setMyOffers(Array.isArray(offersRaw) ? offersRaw : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar intercambios');

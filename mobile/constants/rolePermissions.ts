@@ -6,8 +6,8 @@ import { Role } from '@collexionis/lib';
 
 export type MenuTab =
   | 'Home'
-  | 'MyCollections'
-  | 'MyItems'
+  | 'Library'
+  | 'CollectionItems'
   | 'MyShowcase'
   | 'PublicShowcase'
   | 'Search'
@@ -19,7 +19,7 @@ export type MenuTab =
   | 'Wiki'
   | 'Votations'
   | 'Suggest'
-  | 'Discover'
+  | 'Explorar'
   | 'Clans'
   | 'Conversations'
   | 'Dashboard'
@@ -68,8 +68,8 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
   [Role.COLLECTOR]: {
     tabs: [
       'Home',
-      'MyCollections',
-      'MyItems',
+      'Library',
+      'CollectionItems',
       'MyShowcase',
       'PublicShowcase',
       'Wishlist',
@@ -77,7 +77,7 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
       'Wiki',
       'Votations',
       'Suggest',
-      'Discover',
+      'Explorar',
       'Clans',
       'Conversations',
       'Dashboard',
@@ -106,7 +106,7 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
   },
 
   [Role.SELLER]: {
-    tabs: ['Home', 'Dashboard', 'Items', 'MyCollections', 'MyShowcase', 'PublicShowcase', 'Reputation', 'Offers', 'Trades', 'Transactions', 'Search', 'Notifications', 'Profile', 'Settings'],
+    tabs: ['Home', 'Dashboard', 'Items', 'Library', 'MyShowcase', 'PublicShowcase', 'Reputation', 'Offers', 'Trades', 'Transactions', 'Search', 'Notifications', 'Profile', 'Settings'],
     canCreateCollection: true,
     canSellItems: true,
     canAccessStore: false,
@@ -130,7 +130,7 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
   },
 
   [Role.COMMERCE]: {
-    tabs: ['Home', 'Dashboard', 'Items', 'MyCollections', 'MyShowcase', 'CommerceProfile', 'PublicShowcase', 'Products', 'Trades', 'Orders', 'Analytics', 'Customers', 'Promotions', 'Search', 'Profile'],
+    tabs: ['Home', 'Dashboard', 'Items', 'Library', 'MyShowcase', 'CommerceProfile', 'PublicShowcase', 'Products', 'Trades', 'Orders', 'Analytics', 'Customers', 'Promotions', 'Search', 'Profile'],
     canCreateCollection: true,
     canSellItems: true,
     canAccessStore: true,
@@ -155,7 +155,7 @@ export const ROLE_PERMISSIONS: Record<Role, RolePermissions> = {
   },
 
   [Role.COMPANY]: {
-    tabs: ['Home', 'Dashboard', 'CompanyProfile', 'Employees', 'Items', 'MyCollections', 'MyShowcase', 'Licenses', 'Metrics', 'CommunityInsights', 'Releases', 'Reports', 'Validations', 'Variants', 'Notifications'],
+    tabs: ['Home', 'Dashboard', 'CompanyProfile', 'Employees', 'Items', 'Library', 'MyShowcase', 'Licenses', 'Metrics', 'CommunityInsights', 'Releases', 'Reports', 'Validations', 'Variants', 'Notifications'],
     canCreateCollection: true,
     canSellItems: true,
     canAccessStore: true,

@@ -1,7 +1,6 @@
 import { LoadingOverlayProvider } from '@/contexts/LoadingOverlayContext';
-import { MyCollectionsSourceProvider } from '@/contexts/MyCollectionsSourceContext';
-import { MyCollectionsViewModeProvider } from '@/contexts/MyCollectionsViewModeContext';
-import { MyItemsViewModeProvider } from '@/contexts/MyItemsViewModeContext';
+import { CollectionItemsViewModeProvider } from '@/contexts/CollectionItemsViewModeContext';
+import { LibraryViewModeProvider } from '@/contexts/LibraryViewModeContext';
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
 import { ShowcaseViewModeProvider } from '@/contexts/ShowcaseViewModeContext';
 import { TabLayerProvider } from '@/contexts/TabLayerContext';
@@ -23,23 +22,21 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 export default function TabsLayout() {
   return (
     <TabLayerProvider>
-      <MyCollectionsSourceProvider>
-        <MyCollectionsViewModeProvider>
-          <WishlistViewModeProvider>
-            <MyItemsViewModeProvider>
-              <ShowcaseViewModeProvider>
-                <WikiProvider>
-                  <NotificationsProvider>
-                    <LoadingOverlayProvider>
-                      <TabsLayoutInner />
-                    </LoadingOverlayProvider>
-                  </NotificationsProvider>
-                </WikiProvider>
-              </ShowcaseViewModeProvider>
-            </MyItemsViewModeProvider>
-          </WishlistViewModeProvider>
-        </MyCollectionsViewModeProvider>
-      </MyCollectionsSourceProvider>
+      <LibraryViewModeProvider>
+        <WishlistViewModeProvider>
+          <CollectionItemsViewModeProvider>
+            <ShowcaseViewModeProvider>
+              <WikiProvider>
+                <NotificationsProvider>
+                  <LoadingOverlayProvider>
+                    <TabsLayoutInner />
+                  </LoadingOverlayProvider>
+                </NotificationsProvider>
+              </WikiProvider>
+            </ShowcaseViewModeProvider>
+          </CollectionItemsViewModeProvider>
+        </WishlistViewModeProvider>
+      </LibraryViewModeProvider>
     </TabLayerProvider>
   );
 }

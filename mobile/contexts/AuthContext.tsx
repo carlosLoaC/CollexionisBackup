@@ -1,6 +1,7 @@
 import {
     API_URLS,
     authApi,
+    profileApi,
     Role,
     ROLE_LABELS,
     setActorIdProvider,
@@ -14,6 +15,7 @@ import Constants from 'expo-constants';
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { InteractionManager, Platform } from 'react-native';
 import { startLiveLocationSync, stopLiveLocationSync } from '../utils/location-sync';
+import { detectDefaultCurrency, detectDeviceLanguageCode, detectDeviceRegionCode } from '../utils/locale-currency';
 import { clearAuthToken, getAuthToken, setAuthToken } from '../utils/token-storage';
 
 interface User {
@@ -139,6 +141,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 	const clearPersistedSession = async () => {
 		await clearAuthToken();
 		await AsyncStorage.removeItem(USER_KEY);
+		// Drop any queued mutations bound to the prior actor. Replaying them
+		// under a new session would 403 forever and burn battery/bandwidth.
+		try {
+			const { purgeOutbox } = await import('../utils/mutation-outbox');
+			await purgeOutbox();
+		} catch { /* noop */ }
 	};
 
 	const resolveActorIdFromAuthContext = async (): Promise<string | null> => {
@@ -148,6 +156,61 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			return actorFromContext || null;
 		} catch {
 			return null;
+		}
+	};
+
+	/**
+	 * Seed locale-derived defaults (currency, language, country) into the user's
+	 * profile settings the FIRST time we see this account. Idempotent: if the
+	 * user already has explicit `preferredCurrency`, this is a no-op. Failures
+	 * are swallowed — this is best-effort polish, not a login blocker.
+	 *
+	 * Bare-USD heuristic: the Prisma schema applies a hard default of "USD" when
+	 * a UserSettings row is auto-created. If the row carries that default and we
+	 * haven't yet recorded an explicit currency choice for this user (tracked via
+	 * AsyncStorage so we don't fight the user), we treat it as unset and seed
+	 * once from the device locale. Saving the settings screen marks the flag so
+	 * later logins never override an explicit user choice.
+	 */
+	const seedLocaleDefaultsIntoProfile = async (authUserId: string): Promise<void> => {
+		const profile = await profileApi.getProfileByAuthUserId(authUserId).catch(() => null);
+		if (!profile?.id) return;
+
+		const currentCurrency = String((profile as any)?.userSettings?.preferredCurrency || '').trim().toUpperCase();
+		const detectedCurrency = detectDefaultCurrency();
+		const detectedLanguage = detectDeviceLanguageCode();
+		const detectedRegion = detectDeviceRegionCode();
+
+		const currencySeededFlag = await AsyncStorage.getItem(`@currency_seeded:${authUserId}`).catch(() => null);
+		const currentLooksLikeDbDefault =
+			currentCurrency === 'USD' && Boolean(detectedCurrency) && detectedCurrency !== 'USD';
+		const needsCurrency = !currentCurrency || (!currencySeededFlag && currentLooksLikeDbDefault);
+		const needsLanguage = !String((profile as any)?.userSettings?.language || '').trim();
+		const needsCountry = !String((profile as any)?.countryCode || '').trim();
+
+		if (!needsCurrency && !needsLanguage && !needsCountry) return;
+
+		try {
+			if (needsCountry && detectedRegion) {
+				await profileApi.updateProfile(profile.id, { countryCode: detectedRegion }).catch(() => null);
+			}
+
+			const settingsPayload: Record<string, unknown> = {};
+			if (needsCurrency) settingsPayload.preferredCurrency = detectedCurrency;
+			if (needsLanguage && detectedLanguage) settingsPayload.language = detectedLanguage;
+			if (Object.keys(settingsPayload).length === 0) return;
+
+			if ((profile as any)?.userSettings?.id) {
+				await profileApi.updateProfileSettings(profile.id, settingsPayload as any);
+			} else {
+				await profileApi.createProfileSettings(profile.id, settingsPayload as any);
+			}
+
+			if (needsCurrency) {
+				await AsyncStorage.setItem(`@currency_seeded:${authUserId}`, '1').catch(() => null);
+			}
+		} catch {
+			// best-effort
 		}
 	};
 
@@ -348,25 +411,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 					return;
 				}
 
-				// Only restore a persisted session when the user explicitly opted in.
-				// If REMEMBER_KEY is absent or 'false', wipe any stale tokens so they cannot
-				// silently sneak back via storage and cause phantom sessions.
-				const rememberRaw = await AsyncStorage.getItem(REMEMBER_KEY);
-				if (rememberRaw !== 'true') {
-					await clearPersistedSession();
-					clearRuntimeSession();
-					return;
-				}
-
+				// Session restoration is now UNCONDITIONAL (modern UX standard):
+				// the session is kept until the user explicitly logs out OR the
+				// backend invalidates the token. The legacy REMEMBER_KEY gate is
+				// intentionally bypassed — it caused silent session loss every
+				// time Android evicted the JS process while the app was
+				// backgrounded (which is routine OS behaviour on low-RAM
+				// devices and after extended background time). Keeping users
+				// signed in protects D1 retention which is a Phase 3 KPI.
 				const [storedToken, storedUserRaw] = await Promise.all([
 					getAuthToken(),
 					AsyncStorage.getItem(USER_KEY),
 				]);
 
 				if (!storedToken) {
-					// REMEMBER_KEY is true but no token present: biometric-based remember-me —
-					// the biometric prompt on the login screen will re-authenticate.
-					await AsyncStorage.removeItem(USER_KEY);
+					// No token persisted → genuine logged-out state. Make sure
+					// USER_KEY isn't dangling (could happen after a partial wipe).
+					if (storedUserRaw) {
+						await AsyncStorage.removeItem(USER_KEY);
+					}
 					clearRuntimeSession();
 					return;
 				}
@@ -412,6 +475,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 						await clearPersistedSession();
 						return;
 					}
+				} else {
+					// We had a cached user blob AND a token. Before trusting them,
+					// validate the token against the auth service: if it has
+					// expired or been revoked server-side, every subsequent API
+					// call would silently 401 (empty feed, empty inventory, no
+					// notifications) without ever bouncing the user back to the
+					// login screen. Validating once at boot turns that silent
+					// broken state into an explicit "session expired" sign-out.
+					try {
+						const context = await authApi.getContext();
+						const validAuthUserId = String(context?.authUserId || '').trim();
+						if (!validAuthUserId) {
+							throw new Error('session_invalid');
+						}
+					} catch {
+						clearRuntimeSession();
+						await clearPersistedSession();
+						await AsyncStorage.multiRemove([REMEMBER_KEY, USER_KEY]).catch(() => null);
+						return;
+					}
 				}
 
 				applyRuntimeSession(restoredUser, storedToken);
@@ -442,14 +525,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 	}, []);
 
 	const setRememberSession = async (remember: boolean): Promise<void> => {
-		if (!remember) {
-			await AsyncStorage.setItem(REMEMBER_KEY, 'false');
-			await clearPersistedSession();
-			return;
-		}
-
-		// Remember flag controls biometric convenience only; session lifecycle is handled by login/logout.
-		await AsyncStorage.setItem(REMEMBER_KEY, 'true');
+		// Vestigial API — the session is now always persisted (see login()).
+		// We keep the writer for backwards compatibility but it no longer
+		// affects whether the session survives app restarts. The flag is
+		// still useful as a hint for the biometric convenience layer.
+		await AsyncStorage.setItem(REMEMBER_KEY, remember ? 'true' : 'false');
 	};
 
 	const login = async (email: string, password: string, _rememberMe: boolean = false) => {
@@ -536,14 +616,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			applyRuntimeSession(nextUser, accessToken);
 			// Access control is local UI-only; no logging.
 			void ROLE_PERMISSIONS[role];
-			if (_rememberMe) {
-				// Persist session for non-biometric remember-me: token survives app restarts.
-				await setAuthToken(accessToken);
-				await AsyncStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-			} else {
-				// Ensure any stale tokens from a previous remember-me session cannot creep back.
-				await clearPersistedSession();
-			}
+			// Session is ALWAYS persisted (modern UX standard: stay logged in
+			// until explicit logout). The legacy `_rememberMe` parameter is now
+			// vestigial and only kept for backwards compatibility with the
+			// login screen's checkbox — it no longer controls token lifecycle.
+			await setAuthToken(accessToken);
+			await AsyncStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+			// Keep REMEMBER_KEY at 'true' so legacy code paths that still consult
+			// it (or older app installs migrating forward) behave consistently.
+			await AsyncStorage.setItem(REMEMBER_KEY, 'true');
+			void _rememberMe;
+			// Fire-and-forget: seed locale-derived defaults (currency, language,
+			// region) into the user's profile settings the FIRST time we see this
+			// account. Subsequent logins will not overwrite an explicit user
+			// preference. This eliminates the USD-default footgun for new users
+			// outside the US.
+			void seedLocaleDefaultsIntoProfile(authUserId).catch(() => null);
 			setLoading(false);
 			return { success: true };
 		} catch (error: any) {
@@ -566,12 +654,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			clearRuntimeSession();
 			await clearPersistedSession();
 			await AsyncStorage.multiRemove([REMEMBER_KEY, USER_KEY]);
+			// Local-first inventory state belongs to the actor; on logout it
+			// must be cleared so the next user starts from a fresh slate and
+			// queued mutations cannot be re-attributed.
+			try {
+				const { resetInventoryStore } = await import('../stores/inventory');
+				resetInventoryStore();
+			} catch {
+				// Non-fatal: store module failed to load, but session is still
+				// invalidated on the server side.
+			}
 			setLoading(false);
 			return { success: true };
 		} catch (error: any) {
 			clearRuntimeSession();
 			await clearPersistedSession();
 			await AsyncStorage.multiRemove([REMEMBER_KEY, USER_KEY]);
+			try {
+				const { resetInventoryStore } = await import('../stores/inventory');
+				resetInventoryStore();
+			} catch {
+				// Non-fatal.
+			}
 			setLoading(false);
 			return { success: false, error: error.message || 'Error de conexión' };
 		}
@@ -679,9 +783,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 					runtimeUser = nextUser;
 					setUser(nextUser);
 					hydrated = true;
-					// Do NOT persist the token here: the user has not yet expressed a
-					// remember-me preference. Persistence is handled by the explicit login
-					// flow (login()) after the user opts in on the login screen.
+					// Persist the freshly-verified session so it survives the app
+					// being killed/backgrounded by the OS. Consistent with the
+					// modern "stay logged in" policy applied in login(); the user
+					// only loses the session via explicit logout.
+					try {
+						await setAuthToken(accessToken);
+						await AsyncStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+						await AsyncStorage.setItem(REMEMBER_KEY, 'true');
+					} catch {
+						// Storage failures here are non-fatal: the runtime session
+						// still works for the current app instance.
+					}
 
 					if (AUTH_DEBUG) {
 						console.log('[AuthContext:verify-auto-login]', {

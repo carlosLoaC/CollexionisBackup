@@ -1,12 +1,13 @@
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
+import { ContentTransition } from '@/components/ui/ContentTransition';
 import { TabWelcome } from '@/components/welcome/TabWelcome';
-import { TabLoadingState } from '@/components/ui/TabLoadingState';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ServiceErrorCard } from '@/components/ui/ServiceErrorCard';
 import { type ContextualHeaderProps } from '@/components/ui/ContextualHeader';
 import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
+import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { Children, Fragment, ReactElement, ReactNode, isValidElement, useMemo } from 'react';
 import { ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -51,24 +52,27 @@ type Props = {
   fixedTopSlot?: ReactNode;
   fixedTopSlotOffset?: number;
   header?: ContextualHeaderProps;
+  subtitle?: string;
   children?: ReactNode;
 };
 
-export function ApiDataTab({ title, loading, refreshing, error, onRefresh, contentContainerStyle, fixedTopSlot, fixedTopSlotOffset = 0, header, children }: Props) {
-  const { width } = useWindowDimensions();
+export function ApiDataTab({ title, subtitle, loading, refreshing, error, onRefresh, contentContainerStyle, fixedTopSlot, fixedTopSlotOffset = 0, header, children }: Props) {
+  const { width, height } = useWindowDimensions();
   const { headerHeight, contentTopInset, menuHeight } = useTabLayer();
   const uiScale = clamp(width / 390, 0.88, 1.24);
   const horizontalPadding = Math.round(clamp(16 * uiScale, 12, 22));
   const contentGap = Math.round(clamp(12 * uiScale, 8, 16));
   const contentBottomPadding = Math.round(clamp(40 * uiScale, 28, 56));
   const welcomeBottom = Math.round(clamp(20 * uiScale, 14, 28));
+  const injectedTopInset = getGlobalTabPreContentInset(contentTopInset, height);
   const resolvedTitle = title && title.includes('.') ? title : title;
   const welcomeContent = useTabWelcomeContent(title);
+  const shouldShowLoadingShell = Boolean(loading);
   const isEmpty = !hasRenderableContent(children);
   const headerOwnerId = useMemo(() => `ApiDataTab:${resolvedTitle || 'untitled'}`, [resolvedTitle]);
   void refreshing;
 
-  const headerForOverlay = loading ? undefined : header;
+  const headerForOverlay = shouldShowLoadingShell ? undefined : header;
 
   const headerSignature = useMemo(() => {
     if (!headerForOverlay) return '';
@@ -80,9 +84,9 @@ export function ApiDataTab({ title, loading, refreshing, error, onRefresh, conte
 
   const topLayerHeader = useMemo(() => {
     if (!resolvedTitle && !headerForOverlay) return null;
-    return <CollectorLayerHeader title={resolvedTitle} header={headerForOverlay} />;
+    return <CollectorLayerHeader title={resolvedTitle} subtitle={subtitle} header={headerForOverlay} />;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolvedTitle, headerSignature]);
+  }, [resolvedTitle, subtitle, headerSignature]);
 
   useHeaderOverlay({ ownerId: headerOwnerId, content: topLayerHeader, priority: 10, enabled: true });
 
@@ -90,71 +94,71 @@ export function ApiDataTab({ title, loading, refreshing, error, onRefresh, conte
     <TabScreen respectLayerSpacing={false}>
       <View style={styles.container}>
         <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-          {loading ? (
-            <TabLoadingState />
-          ) : error || isEmpty ? (
-            // Welcome / Welcome+Error branch -> ALWAYS use canonical horizontal padding,
-            // ignoring any consumer-supplied contentContainerStyle so margins stay global.
-            <View style={styles.scrollHost}>
-              <ScrollView
-                contentContainerStyle={[
-                  styles.content,
-                  {
-                    paddingHorizontal: horizontalPadding,
-                    paddingBottom: contentBottomPadding,
-                    gap: contentGap,
-                  },
-                ]}
-              >
-                <View style={{ paddingTop: contentTopInset }}>
-                  {error ? (
-                    <View>
-                      <TabWelcome content={welcomeContent} />
-                      <View style={[styles.errorWrap, { paddingTop: 4, paddingBottom: welcomeBottom }]}>
-                        <ServiceErrorCard error={error} onRetry={onRefresh} tabKey={title} />
+          <ContentTransition loading={shouldShowLoadingShell} style={styles.scrollHost}>
+            {error || isEmpty ? (
+              <>
+                {/* Welcome / Welcome+Error branch -> ALWAYS use canonical horizontal padding,
+                    ignoring any consumer-supplied contentContainerStyle so margins stay global. */}
+                <ScrollView
+                  contentContainerStyle={[
+                    styles.content,
+                    {
+                      paddingHorizontal: horizontalPadding,
+                      paddingBottom: contentBottomPadding,
+                      gap: contentGap,
+                    },
+                  ]}
+                >
+                  <View style={{ paddingTop: injectedTopInset }}>
+                    {error ? (
+                      <View>
+                        <TabWelcome content={welcomeContent} />
+                        <View style={[styles.errorWrap, { paddingTop: 4, paddingBottom: welcomeBottom }]}>
+                          <ServiceErrorCard error={error} onRetry={onRefresh} tabKey={title} />
+                        </View>
                       </View>
-                    </View>
-                  ) : (
-                    <View style={{ paddingBottom: welcomeBottom }}>
-                      <TabWelcome content={welcomeContent} />
-                    </View>
-                  )}
-                </View>
-                <View style={{ height: menuHeight }} />
-              </ScrollView>
+                    ) : (
+                      <View style={{ paddingBottom: welcomeBottom }}>
+                        <TabWelcome content={welcomeContent} />
+                      </View>
+                    )}
+                  </View>
+                  <View style={{ height: menuHeight }} />
+                </ScrollView>
 
-              {fixedTopSlot ? (
-                <View style={[styles.fixedTopSlot, { height: headerHeight, top: fixedTopSlotOffset }]} pointerEvents="box-none">
-                  {fixedTopSlot}
-                </View>
-              ) : null}
-            </View>
-          ) : (
-            <View style={styles.scrollHost}>
-              <ScrollView
-                contentContainerStyle={[
-                  styles.content,
-                  {
-                    paddingHorizontal: horizontalPadding,
-                    paddingBottom: contentBottomPadding,
-                    gap: contentGap,
-                  },
-                  contentContainerStyle,
-                ]}
-              >
-                <View style={{ paddingTop: contentTopInset }}>
-                  {children}
-                </View>
-                <View style={{ height: menuHeight }} />
-              </ScrollView>
+                {fixedTopSlot ? (
+                  <View style={[styles.fixedTopSlot, { height: headerHeight, top: fixedTopSlotOffset }]} pointerEvents="box-none">
+                    {fixedTopSlot}
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <ScrollView
+                  contentContainerStyle={[
+                    styles.content,
+                    {
+                      paddingHorizontal: horizontalPadding,
+                      paddingBottom: contentBottomPadding,
+                      gap: contentGap,
+                    },
+                    contentContainerStyle,
+                  ]}
+                >
+                  <View style={{ paddingTop: injectedTopInset }}>
+                    {children}
+                  </View>
+                  <View style={{ height: menuHeight }} />
+                </ScrollView>
 
-              {fixedTopSlot ? (
-                <View style={[styles.fixedTopSlot, { height: headerHeight, top: fixedTopSlotOffset }]} pointerEvents="box-none">
-                  {fixedTopSlot}
-                </View>
-              ) : null}
-            </View>
-          )}
+                {fixedTopSlot ? (
+                  <View style={[styles.fixedTopSlot, { height: headerHeight, top: fixedTopSlotOffset }]} pointerEvents="box-none">
+                    {fixedTopSlot}
+                  </View>
+                ) : null}
+              </>
+            )}
+          </ContentTransition>
         </SafeAreaView>
       </View>
     </TabScreen>

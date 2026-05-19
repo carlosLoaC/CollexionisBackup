@@ -81,24 +81,24 @@ enum Theme {
 // ==========================================================================
 
 model Profile {
-  id                  String               @id @default(uuid())
-  authUserId          String               @unique @map("authUserId")
-  username            String?              @unique
-  displayName         String?              @map("displayName")
-  avatarUrl           String?              @map("avatarUrl")
-  bio                 String?
-  countryCode         String?              @map("countryCode") @db.Char(2)
-  city                String?              @map("city")
-  geoCountryCode      String?              @map("geoCountryCode") @db.Char(2)
-  geoCity             String?              @map("geoCity")
-  locale              String?
-  timezone            String?
-  xp                  BigInt               @default(0)
-  tokenBalance        BigInt               @default(0) @map("tokenBalance")
-  level               Int                  @default(1)
-  createdAt           DateTime             @default(now()) @map("createdAt")
-  updatedAt           DateTime             @default(now()) @updatedAt @map("updatedAt")
-  coverUrl            String?              @map("coverUrl") @db.Text
+  id             String   @id @default(uuid())
+  authUserId     String   @unique @map("authUserId")
+  username       String?  @unique
+  displayName    String?  @map("displayName")
+  avatarUrl      String?  @map("avatarUrl")
+  bio            String?
+  countryCode    String?  @map("countryCode") @db.Char(2)
+  city           String?  @map("city")
+  geoCountryCode String?  @map("geoCountryCode") @db.Char(2)
+  geoCity        String?  @map("geoCity")
+  locale         String?
+  timezone       String?
+  xp             BigInt   @default(0)
+  tokenBalance   BigInt   @default(0) @map("tokenBalance")
+  level          Int      @default(1)
+  createdAt      DateTime @default(now()) @map("createdAt")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updatedAt")
+  coverUrl       String?  @map("coverUrl") @db.Text
 
   actor               Actor?
   actorMemberships    ActorMembership[]
@@ -110,52 +110,52 @@ model Profile {
 }
 
 model Actor {
-  id                        String                 @id @default(uuid())
-  authUserId                String?                @unique @map("authUserId")
-  actorType                 ActorType              @default(INDIVIDUAL) @map("actorType")
-  role                      Rol                    @default(COLLECTOR) @map("rol")
-  profileId                 String?                @unique @map("profileId")
-  organizationId            String?                @unique @map("organizationId")
-  reputationScore           Decimal                @default(0) @map("reputationScore")
-  trustLevel                Int                    @default(1) @map("trustLevel")
-  wishlistSlotsLimit        Int?                   @map("wishlistSlotsLimit")
-  wishlistSlotsUsed         Int                    @default(0) @map("wishlistSlotsUsed")
-  status                    ActorStatus            @default(ACTIVE)
-  lastActiveAt              DateTime?              @map("lastActiveAt")
-  createdAt                 DateTime               @default(now()) @map("createdAt")
-  updatedAt                 DateTime               @default(now()) @updatedAt @map("updatedAt")
-  nickname                  String?                @unique @map("nickname") @db.VarChar(30)
+  id                 String      @id @default(uuid())
+  authUserId         String?     @unique @map("authUserId")
+  actorType          ActorType   @default(INDIVIDUAL) @map("actorType")
+  role               Rol         @default(COLLECTOR) @map("rol")
+  profileId          String?     @unique @map("profileId")
+  organizationId     String?     @unique @map("organizationId")
+  reputationScore    Decimal     @default(0) @map("reputationScore")
+  trustLevel         Int         @default(1) @map("trustLevel")
+  wishlistSlotsLimit Int?        @map("wishlistSlotsLimit")
+  wishlistSlotsUsed  Int         @default(0) @map("wishlistSlotsUsed")
+  status             ActorStatus @default(ACTIVE)
+  lastActiveAt       DateTime?   @map("lastActiveAt")
+  createdAt          DateTime    @default(now()) @map("createdAt")
+  updatedAt          DateTime    @default(now()) @updatedAt @map("updatedAt")
+  nickname           String?     @unique @map("nickname") @db.VarChar(30)
 
-  profile                   Profile?               @relation(fields: [profileId], references: [id])
-  organization              Organization?          @relation(fields: [organizationId], references: [id])
-  memberships               ActorMembership[]      @relation("ActorMemberships")
-  organizationMemberships   ActorMembership[]      @relation("OrganizationActorMemberships")
-  reputationEvents          ActorReputationEvent[]
-  auditLogs                 AuditLog[]
+  profile                 Profile?               @relation(fields: [profileId], references: [id])
+  organization            Organization?          @relation(fields: [organizationId], references: [id])
+  memberships             ActorMembership[]      @relation("ActorMemberships")
+  organizationMemberships ActorMembership[]      @relation("OrganizationActorMemberships")
+  reputationEvents        ActorReputationEvent[]
+  auditLogs               AuditLog[]
 
   // WIKI Module relations
-  publishersSuggested       Publisher[]            @relation("PublisherSuggestedBy")
-  publishersApproved        Publisher[]            @relation("PublisherApprovedBy")
-  collectionTypesSuggested  CollectionType[]       @relation("CollectionTypeSuggestedBy")
-  collectionTypesApproved   CollectionType[]       @relation("CollectionTypeApprovedBy")
-  collectionTagsSuggested   CollectionTag[]        @relation("CollectionTagSuggestedBy")
-  collectionTagsApproved    CollectionTag[]        @relation("CollectionTagApprovedBy")
-  collectionsSuggested      Collection[]           @relation("CollectionSuggestedBy")
-  collectionsApproved       Collection[]           @relation("CollectionApprovedBy")
-  itemsSuggested            Item[]                 @relation("ItemSuggestedBy")
-  itemsApproved             Item[]                 @relation("ItemApprovedBy")
-  itemVersionsSuggested     ItemVersion[]          @relation("ItemVersionSuggestedBy")
-  itemVersionsApproved      ItemVersion[]          @relation("ItemVersionApprovedBy")
-  userCollections           UserCollection[]       @relation("ActorUserCollections")
-  userItems                 UserItem[]             @relation("ActorUserItems")
-  userItemVersions          UserItemVersion[]      @relation("ActorUserItemVersions")
-  wishlists                 Wishlist[]
-  transactionGuideMessages  TradingTransactionGuideMessage[]
-  tradingChatMessages       TradingChatMessage[]
-  clansOwned                Clan[]                 @relation("ClanOwner")
-  postsAuthored             Post[]                 @relation("PostAuthor")
-  followedBy                Follow[]               @relation("FollowingActor")
-  following                 Follow[]               @relation("FollowerActor")
+  publishersSuggested      Publisher[]                      @relation("PublisherSuggestedBy")
+  publishersApproved       Publisher[]                      @relation("PublisherApprovedBy")
+  collectionTypesSuggested CollectionType[]                 @relation("CollectionTypeSuggestedBy")
+  collectionTypesApproved  CollectionType[]                 @relation("CollectionTypeApprovedBy")
+  collectionTagsSuggested  CollectionTag[]                  @relation("CollectionTagSuggestedBy")
+  collectionTagsApproved   CollectionTag[]                  @relation("CollectionTagApprovedBy")
+  collectionsSuggested     Collection[]                     @relation("CollectionSuggestedBy")
+  collectionsApproved      Collection[]                     @relation("CollectionApprovedBy")
+  itemsSuggested           Item[]                           @relation("ItemSuggestedBy")
+  itemsApproved            Item[]                           @relation("ItemApprovedBy")
+  itemVersionsSuggested    ItemVersion[]                    @relation("ItemVersionSuggestedBy")
+  itemVersionsApproved     ItemVersion[]                    @relation("ItemVersionApprovedBy")
+  userCollections          UserCollection[]                 @relation("ActorUserCollections")
+  userItems                UserItem[]                       @relation("ActorUserItems")
+  userItemVersions         UserItemVersion[]                @relation("ActorUserItemVersions")
+  wishlists                Wishlist[]
+  transactionGuideMessages TradingTransactionGuideMessage[]
+  tradingChatMessages      TradingChatMessage[]
+  clansOwned               Clan[]                           @relation("ClanOwner")
+  postsAuthored            Post[]                           @relation("PostAuthor")
+  followedBy               Follow[]                         @relation("FollowingActor")
+  following                Follow[]                         @relation("FollowerActor")
 
   @@index([status])
   @@index([role])
@@ -165,84 +165,84 @@ model Actor {
 }
 
 model Organization {
-  id              String             @id @default(uuid())
-  legalName       String             @map("legalName")
-  publicName      String             @map("publicName")
-  organizationType OrganizationType  @map("organizationType")
-  countryCode     String?            @map("countryCode") @db.Char(2)
-  website         String?
-  logoUrl         String?            @map("logoUrl")
-  status          OrganizationStatus @default(PENDING)
-  createdAt       DateTime           @default(now()) @map("createdAt")
-  updatedAt       DateTime           @default(now()) @updatedAt @map("updatedAt")
+  id               String             @id @default(uuid())
+  legalName        String             @map("legalName")
+  publicName       String             @map("publicName")
+  organizationType OrganizationType   @map("organizationType")
+  countryCode      String?            @map("countryCode") @db.Char(2)
+  website          String?
+  logoUrl          String?            @map("logoUrl")
+  status           OrganizationStatus @default(PENDING)
+  createdAt        DateTime           @default(now()) @map("createdAt")
+  updatedAt        DateTime           @default(now()) @updatedAt @map("updatedAt")
 
-  actor           Actor?
-  profile         OrganizationProfile?
-  settings        OrganizationSettings?
-  publisher       Publisher?
+  actor     Actor?
+  profile   OrganizationProfile?
+  settings  OrganizationSettings?
+  publisher Publisher?
 
   @@map("Organization")
 }
 
 model OrganizationSettings {
-  id                    String        @id @default(uuid())
-  organizationId        String        @unique @map("organizationId")
-  language              String        @default("en")
-  theme                 Theme         @default(SYSTEM)
-  notificationsEnabled  Boolean       @default(true) @map("notificationsEnabled")
-  preferredCurrency     String        @default("USD") @map("preferredCurrency") @db.Char(3)
-  createdAt             DateTime      @default(now()) @map("createdAt")
-  updatedAt             DateTime      @default(now()) @updatedAt @map("updatedAt")
+  id                   String   @id @default(uuid())
+  organizationId       String   @unique @map("organizationId")
+  language             String   @default("en")
+  theme                Theme    @default(SYSTEM)
+  notificationsEnabled Boolean  @default(true) @map("notificationsEnabled")
+  preferredCurrency    String   @default("USD") @map("preferredCurrency") @db.Char(3)
+  createdAt            DateTime @default(now()) @map("createdAt")
+  updatedAt            DateTime @default(now()) @updatedAt @map("updatedAt")
 
-  organization          Organization  @relation(fields: [organizationId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
 
   @@map("OrganizationSettings")
 }
 
 model OrganizationProfile {
-  id                    String       @id @default(uuid())
-  organizationId        String       @unique @map("organizationId")
+  id                    String   @id @default(uuid())
+  organizationId        String   @unique @map("organizationId")
   description           String?
-  bannerUrl             String?      @map("bannerUrl")
-  reputationScore       Decimal      @default(0) @map("reputationScore")
-  completedTransactions BigInt       @default(0) @map("completedTransactions")
-  createdAt             DateTime     @default(now()) @map("createdAt")
-  updatedAt             DateTime     @default(now()) @updatedAt @map("updatedAt")
+  bannerUrl             String?  @map("bannerUrl")
+  reputationScore       Decimal  @default(0) @map("reputationScore")
+  completedTransactions BigInt   @default(0) @map("completedTransactions")
+  createdAt             DateTime @default(now()) @map("createdAt")
+  updatedAt             DateTime @default(now()) @updatedAt @map("updatedAt")
 
-  organization          Organization @relation(fields: [organizationId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
 
   @@map("OrganizationProfile")
 }
 
 model ActorMembership {
-  id                    String                @id @default(uuid())
-  actorId               String                @map("actorId")
-  organizationActorId   String                @map("organizationActorId")
-  role                  ActorMembershipRole
-  status                ActorMembershipStatus @default(ACTIVE)
-  profileId             String?               @map("profileId")
-  createdAt             DateTime              @default(now()) @map("createdAt")
-  updatedAt             DateTime              @default(now()) @updatedAt @map("updatedAt")
+  id                  String                @id @default(uuid())
+  actorId             String                @map("actorId")
+  organizationActorId String                @map("organizationActorId")
+  role                ActorMembershipRole
+  status              ActorMembershipStatus @default(ACTIVE)
+  profileId           String?               @map("profileId")
+  createdAt           DateTime              @default(now()) @map("createdAt")
+  updatedAt           DateTime              @default(now()) @updatedAt @map("updatedAt")
 
-  actor                 Actor                 @relation("ActorMemberships", fields: [actorId], references: [id])
-  organizationActor     Actor                 @relation("OrganizationActorMemberships", fields: [organizationActorId], references: [id])
-  profile               Profile?              @relation(fields: [profileId], references: [id])
+  actor             Actor    @relation("ActorMemberships", fields: [actorId], references: [id])
+  organizationActor Actor    @relation("OrganizationActorMemberships", fields: [organizationActorId], references: [id])
+  profile           Profile? @relation(fields: [profileId], references: [id])
 
   @@unique([actorId, organizationActorId])
   @@map("ActorMembership")
 }
 
 model Achievement {
-  id          String               @id @default(uuid())
-  code        String               @unique
+  id          String   @id @default(uuid())
+  code        String   @unique
   name        String
   description String?
-  iconUrl     String?              @map("iconUrl")
-  xpReward    BigInt               @default(0) @map("xpReward")
+  iconUrl     String?  @map("iconUrl")
+  xpReward    BigInt   @default(0) @map("xpReward")
   rarity      Rarity?
-  category    String?              @map("category") @db.VarChar(100)
-  conditions  Json                 @default("{}") @map("conditions")
-  createdAt   DateTime             @default(now()) @map("createdAt")
+  category    String?  @map("category") @db.VarChar(100)
+  conditions  Json     @default("{}") @map("conditions")
+  createdAt   DateTime @default(now()) @map("createdAt")
 
   profileAchievements ProfileAchievement[]
 
@@ -250,13 +250,13 @@ model Achievement {
 }
 
 model ProfileAchievement {
-  id            String      @id @default(uuid())
-  profileId     String      @map("profileId")
-  achievementId String      @map("achievementId")
-  obtainedAt    DateTime    @default(now()) @map("obtainedAt")
+  id            String   @id @default(uuid())
+  profileId     String   @map("profileId")
+  achievementId String   @map("achievementId")
+  obtainedAt    DateTime @default(now()) @map("obtainedAt")
 
-  profile       Profile     @relation(fields: [profileId], references: [id])
-  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  profile     Profile     @relation(fields: [profileId], references: [id])
+  achievement Achievement @relation(fields: [achievementId], references: [id])
 
   @@unique([profileId, achievementId])
   @@map("ProfileAchievement")
@@ -270,7 +270,7 @@ model ActorReputationEvent {
   reason    String?
   createdAt DateTime @default(now()) @map("createdAt")
 
-  actor     Actor    @relation(fields: [actorId], references: [id])
+  actor Actor @relation(fields: [actorId], references: [id])
 
   @@index([actorId])
   @@index([actorId, createdAt])
@@ -278,21 +278,21 @@ model ActorReputationEvent {
 }
 
 model UserSettings {
-  id                    String   @id @default(uuid())
-  profileId             String   @unique @map("profileId")
-  language              String   @default("en")
-  theme                 Theme    @default(SYSTEM)
-  notificationsEnabled  Boolean  @default(true) @map("notificationsEnabled")
-  preferredCurrency     String   @default("USD") @map("preferredCurrency") @db.Char(3)
-  locationPrecision     String   @default("off") @map("locationPrecision")
-  lastLatitude          Decimal? @map("lastLatitude") @db.Decimal(9, 6)
-  lastLongitude         Decimal? @map("lastLongitude") @db.Decimal(9, 6)
-  lastLocationAccuracy  Decimal? @map("lastLocationAccuracy") @db.Decimal(8, 2)
+  id                    String    @id @default(uuid())
+  profileId             String    @unique @map("profileId")
+  language              String    @default("en")
+  theme                 Theme     @default(SYSTEM)
+  notificationsEnabled  Boolean   @default(true) @map("notificationsEnabled")
+  preferredCurrency     String    @default("USD") @map("preferredCurrency") @db.Char(3)
+  locationPrecision     String    @default("off") @map("locationPrecision")
+  lastLatitude          Decimal?  @map("lastLatitude") @db.Decimal(9, 6)
+  lastLongitude         Decimal?  @map("lastLongitude") @db.Decimal(9, 6)
+  lastLocationAccuracy  Decimal?  @map("lastLocationAccuracy") @db.Decimal(8, 2)
   lastLocationUpdatedAt DateTime? @map("lastLocationUpdatedAt")
-  createdAt             DateTime @default(now()) @map("createdAt")
-  updatedAt             DateTime @default(now()) @updatedAt @map("updatedAt")
+  createdAt             DateTime  @default(now()) @map("createdAt")
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updatedAt")
 
-  profile               Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@map("UserSettings")
 }
@@ -322,26 +322,26 @@ model PioneerLead {
 }
 
 model AuditLog {
-  id           String    @id @default(uuid())
-  actorId      String?   @map("actorId")
-  profileId    String?   @map("profileId")
-  authUserId   String?   @map("authUserId")
-  action       String
-  entity       String?
-  entityId     String?   @map("entityId")
-  ipAddress    String?   @map("ipAddress")
-  ipHash       String?   @map("ipHash")
-  userAgent    String?   @map("userAgent")
-  metadata     Json?
-  severity     String    @default("INFO") @map("severity")
-  reason       String?   @map("reason")
-  result       String    @default("SUCCESS") @map("result")
-  errorCode    String?   @map("errorCode")
+  id            String   @id @default(uuid())
+  actorId       String?  @map("actorId")
+  profileId     String?  @map("profileId")
+  authUserId    String?  @map("authUserId")
+  action        String
+  entity        String?
+  entityId      String?  @map("entityId")
+  ipAddress     String?  @map("ipAddress")
+  ipHash        String?  @map("ipHash")
+  userAgent     String?  @map("userAgent")
+  metadata      Json?
+  severity      String   @default("INFO") @map("severity")
+  reason        String?  @map("reason")
+  result        String   @default("SUCCESS") @map("result")
+  errorCode     String?  @map("errorCode")
   previousValue Json?    @map("previousValue")
-  createdAt    DateTime  @default(now()) @map("createdAt")
+  createdAt     DateTime @default(now()) @map("createdAt")
 
-  actor        Actor?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
-  profile      Profile?  @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  actor   Actor?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
 
   @@index([actorId])
   @@index([profileId])
@@ -357,20 +357,20 @@ model AuditLog {
 // ==========================================================================
 
 model UserConsent {
-  id              String    @id @default(uuid())
-  authUserId      String    @unique @map("authUserId")
-  consentType     String    @map("consentType")
-  version         String?   @map("version")
-  given           Boolean   @default(false)
-  givenAt         DateTime? @map("givenAt")
-  revokedAt       DateTime? @map("revokedAt")
-  ipAddress       String?   @map("ipAddress")
-  ipHash          String?   @map("ipHash")
-  userAgent       String?   @map("userAgent")
-  createdAt       DateTime  @default(now()) @map("createdAt")
-  updatedAt       DateTime  @default(now()) @updatedAt @map("updatedAt")
+  id          String    @id @default(uuid())
+  authUserId  String    @unique @map("authUserId")
+  consentType String    @map("consentType")
+  version     String?   @map("version")
+  given       Boolean   @default(false)
+  givenAt     DateTime? @map("givenAt")
+  revokedAt   DateTime? @map("revokedAt")
+  ipAddress   String?   @map("ipAddress")
+  ipHash      String?   @map("ipHash")
+  userAgent   String?   @map("userAgent")
+  createdAt   DateTime  @default(now()) @map("createdAt")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updatedAt")
 
-  consentAudits   ConsentAudit[]
+  consentAudits ConsentAudit[]
 
   @@unique([authUserId, consentType])
   @@index([authUserId])
@@ -381,15 +381,15 @@ model UserConsent {
 }
 
 model ConsentAudit {
-  id              String    @id @default(uuid())
-  userConsentId   String    @map("userConsentId")
-  action          String    @map("action")
-  timestamp       DateTime  @default(now()) @map("timestamp")
-  ipAddress       String?   @map("ipAddress")
-  ipHash          String?   @map("ipHash")
-  metadata        Json?
+  id            String   @id @default(uuid())
+  userConsentId String   @map("userConsentId")
+  action        String   @map("action")
+  timestamp     DateTime @default(now()) @map("timestamp")
+  ipAddress     String?  @map("ipAddress")
+  ipHash        String?  @map("ipHash")
+  metadata      Json?
 
-  userConsent     UserConsent @relation(fields: [userConsentId], references: [id], onDelete: Cascade)
+  userConsent UserConsent @relation(fields: [userConsentId], references: [id], onDelete: Cascade)
 
   @@index([userConsentId])
   @@index([timestamp])
@@ -398,19 +398,19 @@ model ConsentAudit {
 }
 
 model AccountDeletionRequest {
-  id                     String    @id @default(uuid())
-  authUserId             String    @unique @map("authUserId")
-  actorId                String?   @map("actorId")
-  requestedAt            DateTime  @default(now()) @map("requestedAt")
-  requestedBy            String    @default("self") @map("requestedBy")
-  status                 String    @default("PENDING") @map("status")
-  gracePeriodEnd         DateTime? @map("gracePeriodEnd")
-  deletedAt              DateTime? @map("deletedAt")
-  deletionReason         String?   @map("deletionReason")
-  preservedData          Json?     @map("preservedData")
-  verificationCodeForCancel String? @map("verificationCodeForCancel")
-  cancelUntil            DateTime? @map("cancelUntil")
-  createdAt              DateTime  @default(now()) @map("createdAt")
+  id                        String    @id @default(uuid())
+  authUserId                String    @unique @map("authUserId")
+  actorId                   String?   @map("actorId")
+  requestedAt               DateTime  @default(now()) @map("requestedAt")
+  requestedBy               String    @default("self") @map("requestedBy")
+  status                    String    @default("PENDING") @map("status")
+  gracePeriodEnd            DateTime? @map("gracePeriodEnd")
+  deletedAt                 DateTime? @map("deletedAt")
+  deletionReason            String?   @map("deletionReason")
+  preservedData             Json?     @map("preservedData")
+  verificationCodeForCancel String?   @map("verificationCodeForCancel")
+  cancelUntil               DateTime? @map("cancelUntil")
+  createdAt                 DateTime  @default(now()) @map("createdAt")
 
   @@index([authUserId])
   @@index([status])
@@ -419,13 +419,13 @@ model AccountDeletionRequest {
 }
 
 model LoginAttempt {
-  id               String    @id @default(uuid())
-  authUserId       String?   @map("authUserId")
-  email            String    @map("email")
-  ipHash           String    @map("ipHash")
-  success          Boolean   @map("success")
-  failureReason    String?   @map("failureReason")
-  attemptedAt      DateTime  @default(now()) @map("attemptedAt")
+  id            String   @id @default(uuid())
+  authUserId    String?  @map("authUserId")
+  email         String   @map("email")
+  ipHash        String   @map("ipHash")
+  success       Boolean  @map("success")
+  failureReason String?  @map("failureReason")
+  attemptedAt   DateTime @default(now()) @map("attemptedAt")
 
   @@index([email, attemptedAt])
   @@index([ipHash, attemptedAt])
@@ -513,6 +513,7 @@ enum OwnershipStatus {
   Pending
   New
   Active
+  Unclassified
   ForSale
   ForTrade
   ForAuction
@@ -644,6 +645,7 @@ enum ClanRole {
 }
 
 enum AcquisitionType {
+  None
   Purchase
   Trade
   Gift
@@ -652,6 +654,7 @@ enum AcquisitionType {
   Inheritance
   Promotion
   ManualEntry
+  BundledWithCollection
 }
 
 enum ItemCondition {
@@ -685,14 +688,14 @@ enum GovernanceVoteType {
 }
 
 enum GovernanceSuggestionStatus {
-  OPEN               // Legacy / initial auto-check state
-  PENDING_PUBLISHER  // Waiting for publisher review
-  PENDING_COMMUNITY  // In community voting
-  PENDING_SYSTEM     // Community vote expired → awaiting Collexionis decision
-  PENDING_EXPERT     // Collexionis escalated → awaiting expert decision
+  OPEN // Legacy / initial auto-check state
+  PENDING_PUBLISHER // Waiting for publisher review
+  PENDING_COMMUNITY // In community voting
+  PENDING_SYSTEM // Community vote expired → awaiting Collexionis decision
+  PENDING_EXPERT // Collexionis escalated → awaiting expert decision
   APPROVED
   REJECTED
-  EXPIRED            // Legacy (kept for DB compatibility)
+  EXPIRED // Legacy (kept for DB compatibility)
   CANCELLED
 }
 
@@ -717,6 +720,7 @@ enum NotificationType {
   TRANSACTION_GUIDE_UPDATED
   TRACKER_MATCH_FOUND
   TRACKER_AUTO_ACTION_EXECUTED
+  INVENTORY_NEEDS_RECLASSIFICATION
 }
 
 enum NotificationStatus {
@@ -730,37 +734,37 @@ enum NotificationStatus {
 // ==========================================================================
 
 model Publisher {
-  id                  String            @id @default(uuid())
-  organizationId      String            @unique @map("organizationId")
+  id             String @id @default(uuid())
+  organizationId String @unique @map("organizationId")
 
-  name                String            @db.VarChar(200)
-  legalName           String?           @map("legalName") @db.VarChar(200)
-  slug                String            @unique @db.VarChar(200)
-  description         String?           @db.Text
-  logoUrl             String?           @map("logoUrl") @db.VarChar(500)
-  websiteUrl          String?           @map("websiteUrl") @db.VarChar(500)
+  name        String  @db.VarChar(200)
+  legalName   String? @map("legalName") @db.VarChar(200)
+  slug        String  @unique @db.VarChar(200)
+  description String? @db.Text
+  logoUrl     String? @map("logoUrl") @db.VarChar(500)
+  websiteUrl  String? @map("websiteUrl") @db.VarChar(500)
 
-  countryCode         String?           @map("countryCode") @db.Char(2)
-  foundedYear         Int?              @map("foundedYear")
+  countryCode String? @map("countryCode") @db.Char(2)
+  foundedYear Int?    @map("foundedYear")
 
-  totalCollections    Int               @default(0) @map("totalCollections")
-  totalItems          Int               @default(0) @map("totalItems")
-  verifiedStatus      Boolean           @default(false) @map("verifiedStatus")
+  totalCollections Int     @default(0) @map("totalCollections")
+  totalItems       Int     @default(0) @map("totalItems")
+  verifiedStatus   Boolean @default(false) @map("verifiedStatus")
 
-  suggestedBy         String?           @map("suggestedBy")
-  suggestionStatus    SuggestionStatus  @default(PENDING) @map("suggestionStatus")
-  similarityMatches   Json              @default("[]") @map("similarityMatches")
-  approvedBy          String?           @map("approvedBy")
-  approvedAt          DateTime?         @map("approvedAt")
-  rejectionReason     String?           @map("rejectionReason") @db.Text
+  suggestedBy       String?          @map("suggestedBy")
+  suggestionStatus  SuggestionStatus @default(PENDING) @map("suggestionStatus")
+  similarityMatches Json             @default("[]") @map("similarityMatches")
+  approvedBy        String?          @map("approvedBy")
+  approvedAt        DateTime?        @map("approvedAt")
+  rejectionReason   String?          @map("rejectionReason") @db.Text
 
-  createdAt           DateTime          @default(now()) @map("createdAt")
-  updatedAt           DateTime          @updatedAt @map("updatedAt")
+  createdAt DateTime @default(now()) @map("createdAt")
+  updatedAt DateTime @updatedAt @map("updatedAt")
 
-  organization        Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  suggestedByActor    Actor?            @relation("PublisherSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
-  approvedByActor     Actor?            @relation("PublisherApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
-  collections         Collection[]
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  suggestedByActor Actor?       @relation("PublisherSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
+  approvedByActor  Actor?       @relation("PublisherApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+  collections      Collection[]
 
   @@index([organizationId])
   @@index([slug])
@@ -770,38 +774,38 @@ model Publisher {
 }
 
 model CollectionType {
-  id                  String            @id @default(uuid())
+  id String @id @default(uuid())
 
-  name                String            @unique @db.VarChar(100)
-  slug                String            @unique @db.VarChar(100)
-  description         String?           @db.Text
-  iconUrl             String?           @map("iconUrl") @db.VarChar(500)
+  name        String  @unique @db.VarChar(100)
+  slug        String  @unique @db.VarChar(100)
+  description String? @db.Text
+  iconUrl     String? @map("iconUrl") @db.VarChar(500)
 
-  metadataType        MetadataType      @map("metadataType")
-  metadataSchema      Json              @default("{}") @map("metadataSchema")
+  metadataType   MetadataType @map("metadataType")
+  metadataSchema Json         @default("{}") @map("metadataSchema")
 
-  supportsContainer   Boolean           @default(false) @map("supportsContainer")
-  defaultContainerType ContainerType?   @map("defaultContainerType")
-  defaultNumberingType NumberingType    @default(NUMBERED) @map("defaultNumberingType")
+  supportsContainer    Boolean        @default(false) @map("supportsContainer")
+  defaultContainerType ContainerType? @map("defaultContainerType")
+  defaultNumberingType NumberingType  @default(NUMBERED) @map("defaultNumberingType")
 
-  totalCollections    Int               @default(0) @map("totalCollections")
-  totalItems          Int               @default(0) @map("totalItems")
-  popularityScore     Decimal           @default(0) @map("popularityScore") @db.Decimal(10, 2)
+  totalCollections Int     @default(0) @map("totalCollections")
+  totalItems       Int     @default(0) @map("totalItems")
+  popularityScore  Decimal @default(0) @map("popularityScore") @db.Decimal(10, 2)
 
-  suggestedBy         String?           @map("suggestedBy")
-  suggestionStatus    SuggestionStatus  @default(PENDING) @map("suggestionStatus")
-  similarityMatches   Json              @default("[]") @map("similarityMatches")
-  approvedBy          String?           @map("approvedBy")
-  approvedAt          DateTime?         @map("approvedAt")
-  rejectionReason     String?           @map("rejectionReason") @db.Text
+  suggestedBy       String?          @map("suggestedBy")
+  suggestionStatus  SuggestionStatus @default(PENDING) @map("suggestionStatus")
+  similarityMatches Json             @default("[]") @map("similarityMatches")
+  approvedBy        String?          @map("approvedBy")
+  approvedAt        DateTime?        @map("approvedAt")
+  rejectionReason   String?          @map("rejectionReason") @db.Text
 
-  createdAt           DateTime          @default(now()) @map("createdAt")
-  updatedAt           DateTime          @updatedAt @map("updatedAt")
+  createdAt DateTime @default(now()) @map("createdAt")
+  updatedAt DateTime @updatedAt @map("updatedAt")
 
-  suggestedByActor    Actor?            @relation("CollectionTypeSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
-  approvedByActor     Actor?            @relation("CollectionTypeApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
-  collections         Collection[]
-  collectionTags      CollectionTag[]
+  suggestedByActor Actor?          @relation("CollectionTypeSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
+  approvedByActor  Actor?          @relation("CollectionTypeApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+  collections      Collection[]
+  collectionTags   CollectionTag[]
 
   @@index([slug])
   @@index([metadataType])
@@ -811,39 +815,39 @@ model CollectionType {
 }
 
 model CollectionTag {
-  id                  String            @id @default(uuid())
+  id String @id @default(uuid())
 
-  name                String            @db.VarChar(200)
-  slug                String            @unique @db.VarChar(200)
-  description         String?           @db.Text
-  imageUrl            String?           @map("imageUrl") @db.VarChar(500)
+  name        String  @db.VarChar(200)
+  slug        String  @unique @db.VarChar(200)
+  description String? @db.Text
+  imageUrl    String? @map("imageUrl") @db.VarChar(500)
 
-  parentTagId         String?           @map("parentTagId")
-  collectionTypeId    String?           @map("collectionTypeId")
+  parentTagId      String? @map("parentTagId")
+  collectionTypeId String? @map("collectionTypeId")
 
-  totalCollections    Int               @default(0) @map("totalCollections")
-  totalFollowers      Int               @default(0) @map("totalFollowers")
-  popularityScore     Decimal           @default(0) @map("popularityScore") @db.Decimal(10, 2)
+  totalCollections Int     @default(0) @map("totalCollections")
+  totalFollowers   Int     @default(0) @map("totalFollowers")
+  popularityScore  Decimal @default(0) @map("popularityScore") @db.Decimal(10, 2)
 
-  rarityScore         Decimal?          @map("rarityScore") @db.Decimal(10, 8)
-  rarity              Rarity?           @map("rarity")
+  rarityScore Decimal? @map("rarityScore") @db.Decimal(10, 8)
+  rarity      Rarity?  @map("rarity")
 
-  suggestedBy         String?           @map("suggestedBy")
-  suggestionStatus    SuggestionStatus  @default(PENDING) @map("suggestionStatus")
-  similarityMatches   Json              @default("[]") @map("similarityMatches")
-  approvedBy          String?           @map("approvedBy")
-  approvedAt          DateTime?         @map("approvedAt")
-  rejectionReason     String?           @map("rejectionReason") @db.Text
+  suggestedBy       String?          @map("suggestedBy")
+  suggestionStatus  SuggestionStatus @default(PENDING) @map("suggestionStatus")
+  similarityMatches Json             @default("[]") @map("similarityMatches")
+  approvedBy        String?          @map("approvedBy")
+  approvedAt        DateTime?        @map("approvedAt")
+  rejectionReason   String?          @map("rejectionReason") @db.Text
 
-  createdAt           DateTime          @default(now()) @map("createdAt")
-  updatedAt           DateTime          @updatedAt @map("updatedAt")
+  createdAt DateTime @default(now()) @map("createdAt")
+  updatedAt DateTime @updatedAt @map("updatedAt")
 
-  parentTag           CollectionTag?    @relation("CollectionTagHierarchy", fields: [parentTagId], references: [id], onDelete: SetNull)
-  childTags           CollectionTag[]   @relation("CollectionTagHierarchy")
-  collectionType      CollectionType?   @relation(fields: [collectionTypeId], references: [id], onDelete: SetNull)
-  collections         Collection[]
-  suggestedByActor    Actor?            @relation("CollectionTagSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
-  approvedByActor     Actor?            @relation("CollectionTagApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+  parentTag        CollectionTag?  @relation("CollectionTagHierarchy", fields: [parentTagId], references: [id], onDelete: SetNull)
+  childTags        CollectionTag[] @relation("CollectionTagHierarchy")
+  collectionType   CollectionType? @relation(fields: [collectionTypeId], references: [id], onDelete: SetNull)
+  collections      Collection[]
+  suggestedByActor Actor?          @relation("CollectionTagSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
+  approvedByActor  Actor?          @relation("CollectionTagApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
 
   @@index([slug])
   @@index([parentTagId])
@@ -855,59 +859,90 @@ model CollectionTag {
 }
 
 model Collection {
-  id                  String            @id @default(uuid())
+  id String @id @default(uuid())
 
-  collectionTypeId    String            @map("collectionTypeId")
-  publisherId         String?           @map("publisherId")
-  collectionTagId     String?           @map("collectionTagId")
+  collectionTypeId String  @map("collectionTypeId")
+  publisherId      String? @map("publisherId")
+  collectionTagId  String? @map("collectionTagId")
 
-  name                String            @db.VarChar(300)
-  slug                String            @db.VarChar(300)
-  description         String?           @db.Text
-  thumbnailUrl        String?           @map("thumbnailUrl") @db.Text
-  imageUrl            String?           @map("imageUrl") @db.VarChar(500)
-  officialUrl         String?           @map("officialUrl") @db.VarChar(500)
+  name         String  @db.VarChar(300)
+  slug         String  @db.VarChar(300)
+  description  String? @db.Text
+  thumbnailUrl String? @map("thumbnailUrl") @db.Text
+  imageUrl     String? @map("imageUrl") @db.Text
+  officialUrl  String? @map("officialUrl") @db.VarChar(500)
 
-  year                Int?
-  edition             String?           @db.VarChar(100)
-  series              String?           @db.VarChar(100)
-  totalItems          Int?              @map("totalItems")
+  year       Int?
+  edition    String? @db.VarChar(100)
+  series     String? @db.VarChar(100)
+  totalItems Int?    @map("totalItems")
 
-  numberingType       NumberingType     @default(NONE) @map("numberingType")
-  containerType       ContainerType?    @map("containerType")
-  rarity              Rarity?
-  rarityScore         Decimal?          @map("rarityScore") @db.Decimal(10, 8)
+  numberingType NumberingType  @default(NONE) @map("numberingType")
+  containerType ContainerType? @map("containerType")
+  rarity        Rarity?
+  rarityScore   Decimal?       @map("rarityScore") @db.Decimal(10, 8)
 
-  marketPriceMin      Decimal?          @map("marketPriceMin") @db.Decimal(10, 2)
-  marketPriceMax      Decimal?          @map("marketPriceMax") @db.Decimal(10, 2)
-  marketPriceAvg      Decimal?          @map("marketPriceAvg") @db.Decimal(10, 2)
-  marketPriceCount    Int               @default(0) @map("marketPriceCount")
+  marketPriceMin          Decimal?  @map("marketPriceMin") @db.Decimal(10, 2)
+  marketPriceMax          Decimal?  @map("marketPriceMax") @db.Decimal(10, 2)
+  marketPriceAvg          Decimal?  @map("marketPriceAvg") @db.Decimal(10, 2)
+  marketPriceMedian       Decimal?  @map("marketPriceMedian") @db.Decimal(10, 2)
+  marketPriceCurrency     String?   @map("marketPriceCurrency") @db.Char(3)
+  marketPriceCount        Int       @default(0) @map("marketPriceCount")
+  totalTransactionsCount  Int       @default(0) @map("totalTransactionsCount")
+  totalVolumeTraded       Decimal   @default(0) @map("totalVolumeTraded") @db.Decimal(14, 2)
+  marketStatsUpdatedAt    DateTime? @map("marketStatsUpdatedAt")
+  lastTransactionAt       DateTime? @map("lastTransactionAt")
+  lastTransactionPrice    Decimal?  @map("lastTransactionPrice") @db.Decimal(10, 2)
+  lastTransactionCurrency String?   @map("lastTransactionCurrency") @db.Char(3)
+  firstTransactionAt      DateTime? @map("firstTransactionAt")
+  totalOwners             Int       @default(0) @map("totalOwners")
+  totalListings           Int       @default(0) @map("totalListings")
+  popularityScore         Decimal   @default(0) @map("popularityScore") @db.Decimal(10, 2)
+  rarityScoreUpdatedAt    DateTime? @map("rarityScoreUpdatedAt")
 
-  releaseDate         DateTime?         @map("releaseDate") @db.Date
-  discontinuedDate    DateTime?         @map("discontinuedDate") @db.Date
-  isLimitedEdition    Boolean           @default(false) @map("isLimitedEdition")
-  totalPrintRun       Int?              @map("totalPrintRun")
+  // Live counters (Phase A — 2026-05-06): mantenidos atómicamente por
+  // inventory.domain en cada mutación de UserItem/UserItemVersion/UserCollection
+  // y wishlist. NUNCA se recalculan por scan: se incrementan o decrementan
+  // dentro de la misma Prisma transaction que muta la entidad pivot.
+  totalCopiesReported         Int       @default(0) @map("totalCopiesReported")
+  listingsForSaleCount        Int       @default(0) @map("listingsForSaleCount")
+  listingsForTradeCount       Int       @default(0) @map("listingsForTradeCount")
+  listingsForAuctionCount     Int       @default(0) @map("listingsForAuctionCount")
+  wishlistCount               Int       @default(0) @map("wishlistCount")
+  advisorTrackedCount         Int       @default(0) @map("advisorTrackedCount")
+  totalListingDurationSeconds BigInt    @default(0) @map("totalListingDurationSeconds")
+  closedListingsCount         Int       @default(0) @map("closedListingsCount")
+  listingsCreatedCount        Int       @default(0) @map("listingsCreatedCount")
+  listingsRemovedCount        Int       @default(0) @map("listingsRemovedCount")
+  firstListingAt              DateTime? @map("firstListingAt")
+  lastListingAt               DateTime? @map("lastListingAt")
+  firstDelistAt               DateTime? @map("firstDelistAt")
+  lastDelistAt                DateTime? @map("lastDelistAt")
 
-  metadata            Json              @default("{}")
-  similarityMatches   Json              @default("[]") @map("similarityMatches")
+  releaseDate      DateTime? @map("releaseDate") @db.Date
+  discontinuedDate DateTime? @map("discontinuedDate") @db.Date
+  isLimitedEdition Boolean   @default(false) @map("isLimitedEdition")
+  totalPrintRun    Int?      @map("totalPrintRun")
 
-  suggestedBy         String?           @map("suggestedBy")
-  suggestionStatus    SuggestionStatus  @default(PENDING) @map("suggestionStatus")
-  approvedBy          String?           @map("approvedBy")
-  approvedAt          DateTime?         @map("approvedAt")
-  rejectionReason     String?           @map("rejectionReason") @db.Text
+  metadata          Json @default("{}")
+  similarityMatches Json @default("[]") @map("similarityMatches")
 
-  createdAt           DateTime          @default(now()) @map("createdAt")
-  updatedAt           DateTime          @updatedAt @map("updatedAt")
+  suggestedBy      String?          @map("suggestedBy")
+  suggestionStatus SuggestionStatus @default(PENDING) @map("suggestionStatus")
+  approvedBy       String?          @map("approvedBy")
+  approvedAt       DateTime?        @map("approvedAt")
+  rejectionReason  String?          @map("rejectionReason") @db.Text
 
-  collectionType      CollectionType    @relation(fields: [collectionTypeId], references: [id], onDelete: Restrict)
-  publisher           Publisher?        @relation(fields: [publisherId], references: [id], onDelete: SetNull)
-  collectionTag       CollectionTag?    @relation(fields: [collectionTagId], references: [id], onDelete: SetNull)
-  suggestedByActor    Actor?            @relation("CollectionSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
-  approvedByActor     Actor?            @relation("CollectionApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
-  items               Item[]
-  catalogImages       CollectionImage[]
-  userCollections     UserCollection[]  @relation("UserCollections")
+  createdAt DateTime @default(now()) @map("createdAt")
+  updatedAt DateTime @updatedAt @map("updatedAt")
+
+  collectionType   CollectionType    @relation(fields: [collectionTypeId], references: [id], onDelete: Restrict)
+  publisher        Publisher?        @relation(fields: [publisherId], references: [id], onDelete: SetNull)
+  collectionTag    CollectionTag?    @relation(fields: [collectionTagId], references: [id], onDelete: SetNull)
+  suggestedByActor Actor?            @relation("CollectionSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
+  approvedByActor  Actor?            @relation("CollectionApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+  items            Item[]
+  userCollections  UserCollection[]  @relation("UserCollections")
 
   @@unique([slug, collectionTypeId], name: "uk_collection_slug_unique")
   @@index([collectionTypeId])
@@ -921,68 +956,77 @@ model Collection {
   @@map("Collection")
 }
 
-model CollectionImage {
-  id                  String            @id @default(uuid())
-  collectionId        String            @map("collectionId")
-  url                 String            @db.Text
-  thumbnailUrl        String?           @map("thumbnailUrl") @db.Text
-  altText             String?           @map("altText") @db.VarChar(500)
-  caption             String?           @db.VarChar(500)
-  sortOrder           Int               @default(0) @map("sortOrder")
-  isPrimary           Boolean           @default(false) @map("isPrimary")
-  createdAt           DateTime          @default(now()) @map("createdAt")
-  updatedAt           DateTime          @default(now()) @updatedAt @map("updatedAt")
-
-  collection          Collection        @relation(fields: [collectionId], references: [id], onDelete: Cascade)
-
-  @@index([collectionId])
-  @@index([collectionId, isPrimary])
-  @@index([collectionId, sortOrder])
-  @@map("CollectionImage")
-}
-
 model Item {
-  id                  String            @id @default(uuid())
+  id String @id @default(uuid())
 
-  collectionId        String            @map("collectionId")
+  collectionId String @map("collectionId")
 
-  number              String?           @db.VarChar(50)
-  name                String            @db.VarChar(300)
-  slug                String            @db.VarChar(300)
-  description         String?           @db.Text
-  imageUrl            String?           @map("imageUrl") @db.Text
+  number      String? @db.VarChar(50)
+  year        Int?
+  name        String  @db.VarChar(300)
+  slug        String  @db.VarChar(300)
+  description String? @db.Text
+  imageUrl    String? @map("imageUrl") @db.Text
 
-  rarity              Rarity?
-  rarityScore         Decimal?          @map("rarityScore") @db.Decimal(10, 8)
+  rarity      Rarity?
+  rarityScore Decimal? @map("rarityScore") @db.Decimal(10, 8)
 
-  marketPriceMin      Decimal?          @map("marketPriceMin") @db.Decimal(10, 2)
-  marketPriceMax      Decimal?          @map("marketPriceMax") @db.Decimal(10, 2)
-  marketPriceAvg      Decimal?          @map("marketPriceAvg") @db.Decimal(10, 2)
-  marketPriceCount    Int               @default(0) @map("marketPriceCount")
+  marketPriceMin          Decimal?  @map("marketPriceMin") @db.Decimal(10, 2)
+  marketPriceMax          Decimal?  @map("marketPriceMax") @db.Decimal(10, 2)
+  marketPriceAvg          Decimal?  @map("marketPriceAvg") @db.Decimal(10, 2)
+  marketPriceMedian       Decimal?  @map("marketPriceMedian") @db.Decimal(10, 2)
+  marketPriceCurrency     String?   @map("marketPriceCurrency") @db.Char(3)
+  marketPriceCount        Int       @default(0) @map("marketPriceCount")
+  totalTransactionsCount  Int       @default(0) @map("totalTransactionsCount")
+  totalVolumeTraded       Decimal   @default(0) @map("totalVolumeTraded") @db.Decimal(14, 2)
+  marketStatsUpdatedAt    DateTime? @map("marketStatsUpdatedAt")
+  lastTransactionAt       DateTime? @map("lastTransactionAt")
+  lastTransactionPrice    Decimal?  @map("lastTransactionPrice") @db.Decimal(10, 2)
+  lastTransactionCurrency String?   @map("lastTransactionCurrency") @db.Char(3)
+  firstTransactionAt      DateTime? @map("firstTransactionAt")
+  totalOwners             Int       @default(0) @map("totalOwners")
+  totalListings           Int       @default(0) @map("totalListings")
+  popularityScore         Decimal   @default(0) @map("popularityScore") @db.Decimal(10, 2)
+  rarityScoreUpdatedAt    DateTime? @map("rarityScoreUpdatedAt")
 
-  subset              String?           @db.VarChar(100)
-  isChase             Boolean           @default(false) @map("isChase")
-  isPromo             Boolean           @default(false) @map("isPromo")
-  isError             Boolean           @default(false) @map("isError")
+  // Live counters (Phase A — 2026-05-06): ver Collection para semántica.
+  totalCopiesReported         Int       @default(0) @map("totalCopiesReported")
+  listingsForSaleCount        Int       @default(0) @map("listingsForSaleCount")
+  listingsForTradeCount       Int       @default(0) @map("listingsForTradeCount")
+  listingsForAuctionCount     Int       @default(0) @map("listingsForAuctionCount")
+  wishlistCount               Int       @default(0) @map("wishlistCount")
+  advisorTrackedCount         Int       @default(0) @map("advisorTrackedCount")
+  totalListingDurationSeconds BigInt    @default(0) @map("totalListingDurationSeconds")
+  closedListingsCount         Int       @default(0) @map("closedListingsCount")
+  listingsCreatedCount        Int       @default(0) @map("listingsCreatedCount")
+  listingsRemovedCount        Int       @default(0) @map("listingsRemovedCount")
+  firstListingAt              DateTime? @map("firstListingAt")
+  lastListingAt               DateTime? @map("lastListingAt")
+  firstDelistAt               DateTime? @map("firstDelistAt")
+  lastDelistAt                DateTime? @map("lastDelistAt")
 
-  metadata            Json              @default("{}")
-  similarityMatches   Json              @default("[]") @map("similarityMatches")
+  subset  String? @db.VarChar(100)
+  isChase Boolean @default(false) @map("isChase")
+  isPromo Boolean @default(false) @map("isPromo")
+  isError Boolean @default(false) @map("isError")
 
-  suggestedBy         String?           @map("suggestedBy")
-  suggestionStatus    SuggestionStatus  @default(PENDING) @map("suggestionStatus")
-  approvedBy          String?           @map("approvedBy")
-  approvedAt          DateTime?         @map("approvedAt")
-  rejectionReason     String?           @map("rejectionReason") @db.Text
+  metadata          Json @default("{}")
+  similarityMatches Json @default("[]") @map("similarityMatches")
 
-  createdAt           DateTime          @default(now()) @map("createdAt")
-  updatedAt           DateTime          @updatedAt @map("updatedAt")
+  suggestedBy      String?          @map("suggestedBy")
+  suggestionStatus SuggestionStatus @default(PENDING) @map("suggestionStatus")
+  approvedBy       String?          @map("approvedBy")
+  approvedAt       DateTime?        @map("approvedAt")
+  rejectionReason  String?          @map("rejectionReason") @db.Text
 
-  collection          Collection        @relation(fields: [collectionId], references: [id], onDelete: Cascade)
-  suggestedByActor    Actor?            @relation("ItemSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
-  approvedByActor     Actor?            @relation("ItemApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
-  catalogImages       ItemImage[]
-  versions            ItemVersion[]
-  userItems           UserItem[]        @relation("UserItems")
+  createdAt DateTime @default(now()) @map("createdAt")
+  updatedAt DateTime @updatedAt @map("updatedAt")
+
+  collection       Collection    @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  suggestedByActor Actor?        @relation("ItemSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
+  approvedByActor  Actor?        @relation("ItemApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+  versions         ItemVersion[]
+  userItems        UserItem[]    @relation("UserItems")
 
   @@unique([collectionId, number], name: "uk_item_number_collection")
   @@index([collectionId])
@@ -994,78 +1038,85 @@ model Item {
   @@map("Item")
 }
 
-model ItemImage {
-  id                  String            @id @default(uuid())
-  itemId              String            @map("itemId")
-  url                 String            @db.Text
-  thumbnailUrl        String?           @map("thumbnailUrl") @db.Text
-  altText             String?           @map("altText") @db.VarChar(500)
-  caption             String?           @db.VarChar(500)
-  sortOrder           Int               @default(0) @map("sortOrder")
-  isPrimary           Boolean           @default(false) @map("isPrimary")
-  createdAt           DateTime          @default(now()) @map("createdAt")
-  updatedAt           DateTime          @default(now()) @updatedAt @map("updatedAt")
-
-  item                Item              @relation(fields: [itemId], references: [id], onDelete: Cascade)
-
-  @@index([itemId])
-  @@index([itemId, isPrimary])
-  @@index([itemId, sortOrder])
-  @@map("ItemImage")
-}
-
 model ItemVersion {
-  id                    String            @id @default(uuid())
+  id String @id @default(uuid())
 
-  itemId                String            @map("itemId")
+  itemId String @map("itemId")
 
-  versionName           String            @db.VarChar(200)
-  versionCode           String            @db.VarChar(100)
-  slug                  String            @db.VarChar(300)
-  colorVariant          String?           @map("colorVariant") @db.VarChar(100)
-  finish                String?           @db.VarChar(100)
-  serialNumberRange     String?           @map("serialNumberRange") @db.VarChar(100)
-  autographDetails      String?           @map("autographDetails") @db.Text
+  versionName       String  @db.VarChar(200)
+  versionCode       String  @db.VarChar(100)
+  year              Int?
+  slug              String  @db.VarChar(300)
+  colorVariant      String? @map("colorVariant") @db.VarChar(100)
+  finish            String? @db.VarChar(100)
+  serialNumberRange String? @map("serialNumberRange") @db.VarChar(100)
+  autographDetails  String? @map("autographDetails") @db.Text
 
-  gradingService        String?           @map("gradingService") @db.VarChar(100)
-  gradeValue            String?           @map("gradeValue") @db.VarChar(100)
-  estimatedValue        Decimal?          @map("estimatedValue") @db.Decimal(10, 2)
-  currency              String            @default("USD") @db.VarChar(3)
+  gradingService String?  @map("gradingService") @db.VarChar(100)
+  gradeValue     String?  @map("gradeValue") @db.VarChar(100)
+  estimatedValue Decimal? @map("estimatedValue") @db.Decimal(10, 2)
+  currency       String   @default("USD") @db.VarChar(3)
 
-  description           String?           @db.Text
-  imageUrl              String?           @map("imageUrl") @db.Text
+  description String? @db.Text
+  imageUrl    String? @map("imageUrl") @db.Text
 
-  metadata              Json              @default("{}")
-  similarityMatches     Json              @default("[]") @map("similarityMatches")
+  metadata          Json @default("{}")
+  similarityMatches Json @default("[]") @map("similarityMatches")
 
-  suggestedBy           String?           @map("suggestedBy")
-  suggestionStatus      SuggestionStatus  @default(PENDING) @map("suggestionStatus")
-  approvedBy            String?           @map("approvedBy")
-  approvedAt            DateTime?         @map("approvedAt")
-  rejectionReason       String?           @map("rejectionReason") @db.Text
+  suggestedBy      String?          @map("suggestedBy")
+  suggestionStatus SuggestionStatus @default(PENDING) @map("suggestionStatus")
+  approvedBy       String?          @map("approvedBy")
+  approvedAt       DateTime?        @map("approvedAt")
+  rejectionReason  String?          @map("rejectionReason") @db.Text
 
-  totalOwners           Int               @default(0) @map("totalOwners")
-  totalListings         Int               @default(0) @map("totalListings")
-  popularityScore       Decimal           @default(0) @map("popularityScore") @db.Decimal(10, 2)
+  totalOwners     Int     @default(0) @map("totalOwners")
+  totalListings   Int     @default(0) @map("totalListings")
+  popularityScore Decimal @default(0) @map("popularityScore") @db.Decimal(10, 2)
 
-  numberingType         NumberingType?    @map("numberingType")
-  numberingRange        String?           @map("numberingRange") @db.VarChar(100)
-  rarity                Rarity?           @map("rarity")
-  rarityScore           Decimal?          @map("rarityScore") @db.Decimal(10, 8)
+  numberingType  NumberingType? @map("numberingType")
+  numberingRange String?        @map("numberingRange") @db.VarChar(100)
+  rarity         Rarity?        @map("rarity")
+  rarityScore    Decimal?       @map("rarityScore") @db.Decimal(10, 8)
 
-  marketPriceMin        Decimal?          @map("marketPriceMin") @db.Decimal(10, 2)
-  marketPriceMax        Decimal?          @map("marketPriceMax") @db.Decimal(10, 2)
-  marketPriceAvg        Decimal?          @map("marketPriceAvg") @db.Decimal(10, 2)
-  marketPriceCount      Int               @default(0) @map("marketPriceCount")
+  marketPriceMin          Decimal?  @map("marketPriceMin") @db.Decimal(10, 2)
+  marketPriceMax          Decimal?  @map("marketPriceMax") @db.Decimal(10, 2)
+  marketPriceAvg          Decimal?  @map("marketPriceAvg") @db.Decimal(10, 2)
+  marketPriceMedian       Decimal?  @map("marketPriceMedian") @db.Decimal(10, 2)
+  marketPriceCurrency     String?   @map("marketPriceCurrency") @db.Char(3)
+  marketPriceCount        Int       @default(0) @map("marketPriceCount")
+  totalTransactionsCount  Int       @default(0) @map("totalTransactionsCount")
+  totalVolumeTraded       Decimal   @default(0) @map("totalVolumeTraded") @db.Decimal(14, 2)
+  marketStatsUpdatedAt    DateTime? @map("marketStatsUpdatedAt")
+  lastTransactionAt       DateTime? @map("lastTransactionAt")
+  lastTransactionPrice    Decimal?  @map("lastTransactionPrice") @db.Decimal(10, 2)
+  lastTransactionCurrency String?   @map("lastTransactionCurrency") @db.Char(3)
+  firstTransactionAt      DateTime? @map("firstTransactionAt")
+  rarityScoreUpdatedAt    DateTime? @map("rarityScoreUpdatedAt")
 
-  createdAt             DateTime          @default(now()) @map("createdAt")
-  updatedAt             DateTime          @updatedAt @map("updatedAt")
+  // Live counters (Phase A — 2026-05-06): ver Collection para semántica.
+  totalCopiesReported         Int       @default(0) @map("totalCopiesReported")
+  listingsForSaleCount        Int       @default(0) @map("listingsForSaleCount")
+  listingsForTradeCount       Int       @default(0) @map("listingsForTradeCount")
+  listingsForAuctionCount     Int       @default(0) @map("listingsForAuctionCount")
+  wishlistCount               Int       @default(0) @map("wishlistCount")
+  advisorTrackedCount         Int       @default(0) @map("advisorTrackedCount")
+  totalListingDurationSeconds BigInt    @default(0) @map("totalListingDurationSeconds")
+  closedListingsCount         Int       @default(0) @map("closedListingsCount")
+  listingsCreatedCount        Int       @default(0) @map("listingsCreatedCount")
+  listingsRemovedCount        Int       @default(0) @map("listingsRemovedCount")
+  firstListingAt              DateTime? @map("firstListingAt")
+  lastListingAt               DateTime? @map("lastListingAt")
+  firstDelistAt               DateTime? @map("firstDelistAt")
+  lastDelistAt                DateTime? @map("lastDelistAt")
 
-  item                  Item              @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  suggestedByActor      Actor?            @relation("ItemVersionSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
-  approvedByActor       Actor?            @relation("ItemVersionApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
-  catalogImages         ItemVersionImage[]
-  userItemVersions      UserItemVersion[] @relation("UserItemVersions")
+  createdAt DateTime @default(now()) @map("createdAt")
+  updatedAt DateTime @updatedAt @map("updatedAt")
+
+  item             Item               @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  suggestedByActor Actor?             @relation("ItemVersionSuggestedBy", fields: [suggestedBy], references: [id], onDelete: SetNull)
+  approvedByActor  Actor?             @relation("ItemVersionApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+  userItemVersions UserItemVersion[]  @relation("UserItemVersions")
+  userItems        UserItem[]         @relation("UserItemVersionLink")
 
   @@unique([itemId, versionCode], name: "uk_item_version_code")
   @@index([itemId])
@@ -1076,60 +1127,40 @@ model ItemVersion {
   @@map("ItemVersion")
 }
 
-model ItemVersionImage {
-  id                  String            @id @default(uuid())
-  itemVersionId       String            @map("itemVersionId")
-  url                 String            @db.Text
-  thumbnailUrl        String?           @map("thumbnailUrl") @db.Text
-  altText             String?           @map("altText") @db.VarChar(500)
-  caption             String?           @db.VarChar(500)
-  sortOrder           Int               @default(0) @map("sortOrder")
-  isPrimary           Boolean           @default(false) @map("isPrimary")
-  createdAt           DateTime          @default(now()) @map("createdAt")
-  updatedAt           DateTime          @default(now()) @updatedAt @map("updatedAt")
-
-  itemVersion         ItemVersion       @relation(fields: [itemVersionId], references: [id], onDelete: Cascade)
-
-  @@index([itemVersionId])
-  @@index([itemVersionId, isPrimary])
-  @@index([itemVersionId, sortOrder])
-  @@map("ItemVersionImage")
-}
-
 // ==========================================================================
 // INVENTORY MODULE - Ownership Models
 // ==========================================================================
 
 model UserCollection {
-  Id                      String            @id @default(uuid()) @map("Id")
-  UserId                  String            @map("UserId")
-  CollectionId            String            @map("CollectionId")
+  Id           String @id @default(uuid()) @map("Id")
+  UserId       String @map("UserId")
+  CollectionId String @map("CollectionId")
 
-  Status                  OwnershipStatus   @default(Active) @map("Status")
-  AcquisitionType         AcquisitionType   @map("AcquisitionType")
-  Condition               ItemCondition     @map("Condition")
+  Status          OwnershipStatus @default(Active) @map("Status")
+  AcquisitionType AcquisitionType @map("AcquisitionType")
+  Condition       ItemCondition   @map("Condition")
 
-  PricePaid               Decimal?          @map("PricePaid") @db.Decimal(10, 2)
-  Currency                String            @default("USD") @map("Currency") @db.Char(3)
-  CurrentEstimatedValue   Decimal?          @map("CurrentEstimatedValue") @db.Decimal(10, 2)
+  PricePaid             Decimal? @map("PricePaid") @db.Decimal(10, 2)
+  Currency              String   @default("USD") @map("Currency") @db.Char(3)
+  CurrentEstimatedValue Decimal? @map("CurrentEstimatedValue") @db.Decimal(10, 2)
 
-  Location                String?           @map("Location") @db.VarChar(255)
-  StorageReference        String?           @map("StorageReference") @db.VarChar(255)
-  Nickname                String?           @map("Nickname") @db.VarChar(10)
+  Location         String? @map("Location") @db.VarChar(255)
+  StorageReference String? @map("StorageReference") @db.VarChar(255)
+  Nickname         String? @map("Nickname") @db.VarChar(10)
 
-  Notes                   String?           @map("Notes") @db.Text
-  SpecialCharacteristics  String?           @map("SpecialCharacteristics") @db.Text
+  Notes                  String? @map("Notes") @db.Text
+  SpecialCharacteristics String? @map("SpecialCharacteristics") @db.Text
 
-  CreatedAt               DateTime          @default(now()) @map("CreatedAt")
-  UpdatedAt               DateTime          @default(now()) @updatedAt @map("UpdatedAt")
-  CreatedBy               String?           @map("CreatedBy")
-  SourceTransactionId     String?           @map("SourceTransactionId")
-  ListedAt                DateTime?         @map("ListedAt")
+  CreatedAt           DateTime  @default(now()) @map("CreatedAt")
+  UpdatedAt           DateTime  @default(now()) @updatedAt @map("UpdatedAt")
+  CreatedBy           String?   @map("CreatedBy")
+  SourceTransactionId String?   @map("SourceTransactionId")
+  ListedAt            DateTime? @map("ListedAt")
 
-  collection              Collection        @relation("UserCollections", fields: [CollectionId], references: [id], onDelete: Cascade)
-  inventoryImages         UserCollectionImage[]
-  owner                   Actor             @relation("ActorUserCollections", fields: [UserId], references: [id], onDelete: Restrict)
-  items                   UserItem[]        @relation("UserCollectionItems")
+  collection      Collection            @relation("UserCollections", fields: [CollectionId], references: [id], onDelete: Restrict)
+  inventoryImages UserCollectionImage[]
+  owner           Actor                 @relation("ActorUserCollections", fields: [UserId], references: [id], onDelete: Restrict)
+  items           UserItem[]            @relation("UserCollectionItems")
 
   @@index([UserId])
   @@index([CollectionId])
@@ -1144,20 +1175,20 @@ model UserCollection {
 }
 
 model UserCollectionImage {
-  Id                  String                   @id @default(uuid()) @map("Id")
-  UserCollectionId    String                   @map("UserCollectionId")
-  Url                 String                   @map("Url") @db.Text
-  ThumbnailUrl        String?                  @map("ThumbnailUrl") @db.Text
-  AltText             String?                  @map("AltText") @db.VarChar(500)
-  Caption             String?                  @map("Caption") @db.VarChar(500)
-  SortOrder           Int                      @default(0) @map("SortOrder")
-  IsPrimary           Boolean                  @default(false) @map("IsPrimary")
-  Visibility          InventoryImageVisibility @default(PUBLIC) @map("Visibility")
-  IsShowcase          Boolean                  @default(true) @map("IsShowcase")
-  CreatedAt           DateTime                 @default(now()) @map("CreatedAt")
-  UpdatedAt           DateTime                 @default(now()) @updatedAt @map("UpdatedAt")
+  Id               String                   @id @default(uuid()) @map("Id")
+  UserCollectionId String                   @map("UserCollectionId")
+  Url              String                   @map("Url") @db.Text
+  ThumbnailUrl     String?                  @map("ThumbnailUrl") @db.Text
+  AltText          String?                  @map("AltText") @db.VarChar(500)
+  Caption          String?                  @map("Caption") @db.VarChar(500)
+  SortOrder        Int                      @default(0) @map("SortOrder")
+  IsPrimary        Boolean                  @default(false) @map("IsPrimary")
+  Visibility       InventoryImageVisibility @default(PUBLIC) @map("Visibility")
+  IsShowcase       Boolean                  @default(true) @map("IsShowcase")
+  CreatedAt        DateTime                 @default(now()) @map("CreatedAt")
+  UpdatedAt        DateTime                 @default(now()) @updatedAt @map("UpdatedAt")
 
-  userCollection      UserCollection           @relation(fields: [UserCollectionId], references: [Id], onDelete: Cascade)
+  userCollection UserCollection @relation(fields: [UserCollectionId], references: [Id], onDelete: Cascade)
 
   @@index([UserCollectionId])
   @@index([UserCollectionId, IsPrimary])
@@ -1166,42 +1197,46 @@ model UserCollectionImage {
 }
 
 model UserItem {
-  Id                      String            @id @default(uuid()) @map("Id")
-  UserId                  String            @map("UserId")
-  ItemId                  String            @map("ItemId")
-  UserCollectionId        String?           @map("UserCollectionId")
+  Id               String  @id @default(uuid()) @map("Id")
+  UserId           String  @map("UserId")
+  ItemId           String  @map("ItemId")
+  ItemVersionId    String? @map("ItemVersionId")
+  UserCollectionId String? @map("UserCollectionId")
 
-  Status                  OwnershipStatus   @default(Active) @map("Status")
-  AcquisitionType         AcquisitionType   @map("AcquisitionType")
-  Condition               ItemCondition     @map("Condition")
+  Status          OwnershipStatus @default(Active) @map("Status")
+  AcquisitionType AcquisitionType @map("AcquisitionType")
+  Condition       ItemCondition   @map("Condition")
 
-  PricePaid               Decimal?          @map("PricePaid") @db.Decimal(10, 2)
-  Currency                String            @default("USD") @map("Currency") @db.Char(3)
-  CurrentEstimatedValue   Decimal?          @map("CurrentEstimatedValue") @db.Decimal(10, 2)
+  PricePaid             Decimal? @map("PricePaid") @db.Decimal(10, 2)
+  Currency              String   @default("USD") @map("Currency") @db.Char(3)
+  CurrentEstimatedValue Decimal? @map("CurrentEstimatedValue") @db.Decimal(10, 2)
 
-  Location                String?           @map("Location") @db.VarChar(255)
-  StorageReference        String?           @map("StorageReference") @db.VarChar(255)
-  Nickname                String?           @map("Nickname") @db.VarChar(10)
+  Location         String? @map("Location") @db.VarChar(255)
+  StorageReference String? @map("StorageReference") @db.VarChar(255)
+  Nickname         String? @map("Nickname") @db.VarChar(10)
 
-  Notes                   String?           @map("Notes") @db.Text
-  SpecialCharacteristics  String?           @map("SpecialCharacteristics") @db.Text
+  Notes                  String? @map("Notes") @db.Text
+  SpecialCharacteristics String? @map("SpecialCharacteristics") @db.Text
 
-  CreatedAt               DateTime          @default(now()) @map("CreatedAt")
-  UpdatedAt               DateTime          @default(now()) @updatedAt @map("UpdatedAt")
-  CreatedBy               String?           @map("CreatedBy")
-  SourceTransactionId     String?           @map("SourceTransactionId")
-  ListedAt                DateTime?         @map("ListedAt")
+  CreatedAt           DateTime  @default(now()) @map("CreatedAt")
+  UpdatedAt           DateTime  @default(now()) @updatedAt @map("UpdatedAt")
+  CreatedBy           String?   @map("CreatedBy")
+  SourceTransactionId String?   @map("SourceTransactionId")
+  ListedAt            DateTime? @map("ListedAt")
 
-  item                    Item              @relation("UserItems", fields: [ItemId], references: [id], onDelete: Cascade)
-  inventoryImages         UserItemImage[]
-  owner                   Actor             @relation("ActorUserItems", fields: [UserId], references: [id], onDelete: Restrict)
-  userCollection          UserCollection?   @relation("UserCollectionItems", fields: [UserCollectionId], references: [Id], onDelete: SetNull)
+  item            Item            @relation("UserItems", fields: [ItemId], references: [id], onDelete: Restrict)
+  itemVersion     ItemVersion?    @relation("UserItemVersionLink", fields: [ItemVersionId], references: [id], onDelete: SetNull)
+  inventoryImages UserItemImage[]
+  owner           Actor           @relation("ActorUserItems", fields: [UserId], references: [id], onDelete: Restrict)
+  userCollection  UserCollection? @relation("UserCollectionItems", fields: [UserCollectionId], references: [Id], onDelete: SetNull)
 
   @@index([UserId])
   @@index([ItemId])
+  @@index([ItemVersionId])
   @@index([UserCollectionId])
   @@index([UserId, Status])
   @@index([ItemId, Status])
+  @@index([UserId, ItemId, ItemVersionId])
   @@index([Status, UpdatedAt])
   @@index([UserId, UpdatedAt])
   @@index([Status])
@@ -1211,20 +1246,20 @@ model UserItem {
 }
 
 model UserItemImage {
-  Id                  String                   @id @default(uuid()) @map("Id")
-  UserItemId          String                   @map("UserItemId")
-  Url                 String                   @map("Url") @db.Text
-  ThumbnailUrl        String?                  @map("ThumbnailUrl") @db.Text
-  AltText             String?                  @map("AltText") @db.VarChar(500)
-  Caption             String?                  @map("Caption") @db.VarChar(500)
-  SortOrder           Int                      @default(0) @map("SortOrder")
-  IsPrimary           Boolean                  @default(false) @map("IsPrimary")
-  Visibility          InventoryImageVisibility @default(PUBLIC) @map("Visibility")
-  IsShowcase          Boolean                  @default(true) @map("IsShowcase")
-  CreatedAt           DateTime                 @default(now()) @map("CreatedAt")
-  UpdatedAt           DateTime                 @default(now()) @updatedAt @map("UpdatedAt")
+  Id           String                   @id @default(uuid()) @map("Id")
+  UserItemId   String                   @map("UserItemId")
+  Url          String                   @map("Url") @db.Text
+  ThumbnailUrl String?                  @map("ThumbnailUrl") @db.Text
+  AltText      String?                  @map("AltText") @db.VarChar(500)
+  Caption      String?                  @map("Caption") @db.VarChar(500)
+  SortOrder    Int                      @default(0) @map("SortOrder")
+  IsPrimary    Boolean                  @default(false) @map("IsPrimary")
+  Visibility   InventoryImageVisibility @default(PUBLIC) @map("Visibility")
+  IsShowcase   Boolean                  @default(true) @map("IsShowcase")
+  CreatedAt    DateTime                 @default(now()) @map("CreatedAt")
+  UpdatedAt    DateTime                 @default(now()) @updatedAt @map("UpdatedAt")
 
-  userItem            UserItem                 @relation(fields: [UserItemId], references: [Id], onDelete: Cascade)
+  userItem UserItem @relation(fields: [UserItemId], references: [Id], onDelete: Cascade)
 
   @@index([UserItemId])
   @@index([UserItemId, IsPrimary])
@@ -1233,34 +1268,34 @@ model UserItemImage {
 }
 
 model UserItemVersion {
-  Id                      String            @id @default(uuid()) @map("Id")
-  UserId                  String            @map("UserId")
-  ItemVersionId           String            @map("ItemVersionId")
+  Id            String @id @default(uuid()) @map("Id")
+  UserId        String @map("UserId")
+  ItemVersionId String @map("ItemVersionId")
 
-  Status                  OwnershipStatus   @default(Active) @map("Status")
-  AcquisitionType         AcquisitionType   @map("AcquisitionType")
-  Condition               ItemCondition     @map("Condition")
+  Status          OwnershipStatus @default(Active) @map("Status")
+  AcquisitionType AcquisitionType @map("AcquisitionType")
+  Condition       ItemCondition   @map("Condition")
 
-  PricePaid               Decimal?          @map("PricePaid") @db.Decimal(10, 2)
-  Currency                String            @default("USD") @map("Currency") @db.Char(3)
-  CurrentEstimatedValue   Decimal?          @map("CurrentEstimatedValue") @db.Decimal(10, 2)
+  PricePaid             Decimal? @map("PricePaid") @db.Decimal(10, 2)
+  Currency              String   @default("USD") @map("Currency") @db.Char(3)
+  CurrentEstimatedValue Decimal? @map("CurrentEstimatedValue") @db.Decimal(10, 2)
 
-  Location                String?           @map("Location") @db.VarChar(255)
-  StorageReference        String?           @map("StorageReference") @db.VarChar(255)
-  Nickname                String?           @map("Nickname") @db.VarChar(10)
+  Location         String? @map("Location") @db.VarChar(255)
+  StorageReference String? @map("StorageReference") @db.VarChar(255)
+  Nickname         String? @map("Nickname") @db.VarChar(10)
 
-  Notes                   String?           @map("Notes") @db.Text
-  SpecialCharacteristics  String?           @map("SpecialCharacteristics") @db.Text
+  Notes                  String? @map("Notes") @db.Text
+  SpecialCharacteristics String? @map("SpecialCharacteristics") @db.Text
 
-  CreatedAt               DateTime          @default(now()) @map("CreatedAt")
-  UpdatedAt               DateTime          @default(now()) @updatedAt @map("UpdatedAt")
-  CreatedBy               String?           @map("CreatedBy")
-  SourceTransactionId     String?           @map("SourceTransactionId")
-  ListedAt                DateTime?         @map("ListedAt")
+  CreatedAt           DateTime  @default(now()) @map("CreatedAt")
+  UpdatedAt           DateTime  @default(now()) @updatedAt @map("UpdatedAt")
+  CreatedBy           String?   @map("CreatedBy")
+  SourceTransactionId String?   @map("SourceTransactionId")
+  ListedAt            DateTime? @map("ListedAt")
 
-  itemVersion             ItemVersion       @relation("UserItemVersions", fields: [ItemVersionId], references: [id], onDelete: Cascade)
-  inventoryImages         UserItemVersionImage[]
-  owner                   Actor             @relation("ActorUserItemVersions", fields: [UserId], references: [id], onDelete: Restrict)
+  itemVersion     ItemVersion            @relation("UserItemVersions", fields: [ItemVersionId], references: [id], onDelete: Restrict)
+  inventoryImages UserItemVersionImage[]
+  owner           Actor                  @relation("ActorUserItemVersions", fields: [UserId], references: [id], onDelete: Restrict)
 
   @@index([UserId])
   @@index([ItemVersionId])
@@ -1275,20 +1310,20 @@ model UserItemVersion {
 }
 
 model UserItemVersionImage {
-  Id                  String                   @id @default(uuid()) @map("Id")
-  UserItemVersionId   String                   @map("UserItemVersionId")
-  Url                 String                   @map("Url") @db.Text
-  ThumbnailUrl        String?                  @map("ThumbnailUrl") @db.Text
-  AltText             String?                  @map("AltText") @db.VarChar(500)
-  Caption             String?                  @map("Caption") @db.VarChar(500)
-  SortOrder           Int                      @default(0) @map("SortOrder")
-  IsPrimary           Boolean                  @default(false) @map("IsPrimary")
-  Visibility          InventoryImageVisibility @default(PUBLIC) @map("Visibility")
-  IsShowcase          Boolean                  @default(true) @map("IsShowcase")
-  CreatedAt           DateTime                 @default(now()) @map("CreatedAt")
-  UpdatedAt           DateTime                 @default(now()) @updatedAt @map("UpdatedAt")
+  Id                String                   @id @default(uuid()) @map("Id")
+  UserItemVersionId String                   @map("UserItemVersionId")
+  Url               String                   @map("Url") @db.Text
+  ThumbnailUrl      String?                  @map("ThumbnailUrl") @db.Text
+  AltText           String?                  @map("AltText") @db.VarChar(500)
+  Caption           String?                  @map("Caption") @db.VarChar(500)
+  SortOrder         Int                      @default(0) @map("SortOrder")
+  IsPrimary         Boolean                  @default(false) @map("IsPrimary")
+  Visibility        InventoryImageVisibility @default(PUBLIC) @map("Visibility")
+  IsShowcase        Boolean                  @default(true) @map("IsShowcase")
+  CreatedAt         DateTime                 @default(now()) @map("CreatedAt")
+  UpdatedAt         DateTime                 @default(now()) @updatedAt @map("UpdatedAt")
 
-  userItemVersion     UserItemVersion          @relation(fields: [UserItemVersionId], references: [Id], onDelete: Cascade)
+  userItemVersion UserItemVersion @relation(fields: [UserItemVersionId], references: [Id], onDelete: Cascade)
 
   @@index([UserItemVersionId])
   @@index([UserItemVersionId, IsPrimary])
@@ -1301,23 +1336,22 @@ model UserItemVersionImage {
 // ==========================================================================
 
 model Clan {
-  id             String    @id @default(uuid())
-  ownerActorId   String?   @map("ownerActorId")
-  name           String    @db.VarChar(200)
-  slug           String    @unique @db.VarChar(220)
-  description    String?   @db.Text
-  imageUrl       String?   @map("imageUrl") @db.VarChar(500)
-  bannerUrl      String?   @map("bannerUrl") @db.VarChar(500)
-  isPublic       Boolean   @default(true) @map("isPublic")
-  createdAt      DateTime  @default(now()) @map("createdAt")
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updatedAt")
-  membersCount   Int       @default(0) @map("membersCount")
-  maxMembers     Int?      @map("maxMembers")
+  id           String   @id @default(uuid())
+  ownerActorId String?  @map("ownerActorId")
+  name         String   @db.VarChar(200)
+  slug         String   @unique @db.VarChar(220)
+  description  String?  @db.Text
+  imageUrl     String?  @map("imageUrl") @db.VarChar(500)
+  bannerUrl    String?  @map("bannerUrl") @db.VarChar(500)
+  isPublic     Boolean  @default(true) @map("isPublic")
+  createdAt    DateTime @default(now()) @map("createdAt")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updatedAt")
+  membersCount Int      @default(0) @map("membersCount")
+  maxMembers   Int?     @map("maxMembers")
 
-  owner          Actor?    @relation("ClanOwner", fields: [ownerActorId], references: [id], onDelete: SetNull)
-  posts          Post[]
-  members        ClanMember[]
-  chestItems     ClanChestItem[]
+  owner   Actor?       @relation("ClanOwner", fields: [ownerActorId], references: [id], onDelete: SetNull)
+  posts   Post[]
+  members ClanMember[]
 
   @@index([ownerActorId])
   @@index([createdAt])
@@ -1326,21 +1360,21 @@ model Clan {
 }
 
 model Post {
-  id             String    @id @default(uuid())
-  authorActorId  String    @map("authorActorId")
-  clanId         String?   @map("clanId")
-  title          String?   @db.VarChar(220)
-  content        String    @db.Text
-    likesCount     Int       @default(0) @map("likesCount")
-    commentsCount  Int       @default(0) @map("commentsCount")
-  imageUrl       String?   @map("imageUrl") @db.VarChar(500)
-  createdAt      DateTime  @default(now()) @map("createdAt")
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updatedAt")
+  id            String   @id @default(uuid())
+  authorActorId String   @map("authorActorId")
+  clanId        String?  @map("clanId")
+  title         String?  @db.VarChar(220)
+  content       String   @db.Text
+  likesCount    Int      @default(0) @map("likesCount")
+  commentsCount Int      @default(0) @map("commentsCount")
+  imageUrl      String?  @map("imageUrl") @db.VarChar(500)
+  createdAt     DateTime @default(now()) @map("createdAt")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updatedAt")
 
-  author         Actor     @relation("PostAuthor", fields: [authorActorId], references: [id], onDelete: Restrict)
-  clan           Clan?     @relation(fields: [clanId], references: [id], onDelete: SetNull)
-  likes          PostLike[]
-  comments       PostComment[]
+  author   Actor         @relation("PostAuthor", fields: [authorActorId], references: [id], onDelete: Restrict)
+  clan     Clan?         @relation(fields: [clanId], references: [id], onDelete: SetNull)
+  likes    PostLike[]
+  comments PostComment[]
 
   @@index([authorActorId])
   @@index([clanId])
@@ -1350,33 +1384,16 @@ model Post {
 }
 
 model ClanMember {
-  id        String   @id @default(uuid())
-  clanId    String   @map("clanId")
-  actorId   String   @unique @map("actorId")
-  role      ClanRole @default(MEMBER) @map("role")
-  joinedAt  DateTime @default(now()) @map("joinedAt")
+  id       String   @id @default(uuid())
+  clanId   String   @map("clanId")
+  actorId  String   @unique @map("actorId")
+  role     ClanRole @default(MEMBER) @map("role")
+  joinedAt DateTime @default(now()) @map("joinedAt")
 
-  clan      Clan     @relation(fields: [clanId], references: [id], onDelete: Cascade)
+  clan Clan @relation(fields: [clanId], references: [id], onDelete: Cascade)
 
   @@index([clanId])
   @@map("ClanMember")
-}
-
-model ClanChestItem {
-  id            String   @id @default(uuid())
-  clanId        String   @map("clanId")
-  contributorId String   @map("contributorId")
-  userItemId    String?  @map("userItemId")
-  itemName      String   @map("itemName") @db.VarChar(300)
-  notes         String?  @map("notes") @db.Text
-  isAvailable   Boolean  @default(true) @map("isAvailable")
-  createdAt     DateTime @default(now()) @map("createdAt")
-
-  clan          Clan     @relation(fields: [clanId], references: [id], onDelete: Cascade)
-
-  @@index([clanId])
-  @@index([contributorId])
-  @@map("ClanChestItem")
 }
 
 model SystemPost {
@@ -1402,24 +1419,24 @@ model SystemPost {
 // ==========================================================================
 
 model TradingOffer {
-  Id                   String      @id @default(uuid()) @map("Id")
-  UserItemId           String?     @map("UserItemId")
-  UserCollectionId     String?     @map("UserCollectionId")
-  UserItemVersionId    String?     @map("UserItemVersionId")
-  FromUserId           String      @map("FromUserId")
-  ToUserId             String      @map("ToUserId")
-  OfferType            OfferType   @map("OfferType")
-  OfferedUserItemIds   String[]    @map("OfferedUserItemIds")
-  OfferedAmount        Decimal?    @map("OfferedAmount") @db.Decimal(10, 2)
-  Currency             String      @default("USD") @map("Currency") @db.Char(3)
-  Message              String?     @map("Message") @db.Text
-  Status               OfferStatus @default(PENDING) @map("Status")
-  RespondedAt          DateTime?   @map("RespondedAt")
-  RespondedBy          String?     @map("RespondedBy")
-  ResponseMessage      String?     @map("ResponseMessage") @db.Text
-  CreatedAt            DateTime    @default(now()) @map("CreatedAt")
-  UpdatedAt            DateTime    @default(now()) @updatedAt @map("UpdatedAt")
-  transaction          TradingTransaction?
+  Id                 String              @id @default(uuid()) @map("Id")
+  UserItemId         String?             @map("UserItemId")
+  UserCollectionId   String?             @map("UserCollectionId")
+  UserItemVersionId  String?             @map("UserItemVersionId")
+  FromUserId         String              @map("FromUserId")
+  ToUserId           String              @map("ToUserId")
+  OfferType          OfferType           @map("OfferType")
+  OfferedUserItemIds String[]            @map("OfferedUserItemIds")
+  OfferedAmount      Decimal?            @map("OfferedAmount") @db.Decimal(10, 2)
+  Currency           String              @default("USD") @map("Currency") @db.Char(3)
+  Message            String?             @map("Message") @db.Text
+  Status             OfferStatus         @default(PENDING) @map("Status")
+  RespondedAt        DateTime?           @map("RespondedAt")
+  RespondedBy        String?             @map("RespondedBy")
+  ResponseMessage    String?             @map("ResponseMessage") @db.Text
+  CreatedAt          DateTime            @default(now()) @map("CreatedAt")
+  UpdatedAt          DateTime            @default(now()) @updatedAt @map("UpdatedAt")
+  transaction        TradingTransaction?
 
   @@index([UserItemId])
   @@index([UserCollectionId])
@@ -1434,25 +1451,35 @@ model TradingOffer {
 }
 
 model TradingTransaction {
-  Id                 String            @id @default(uuid()) @map("Id")
-  OfferId            String            @unique @map("OfferId")
-  Type               OfferType         @map("Type")
-  Status             TransactionStatus @default(PENDING_CONFIRMATION) @map("Status")
-  InitiatorUserId    String            @map("InitiatorUserId")
-  CounterpartyUserId String            @map("CounterpartyUserId")
-  InitiatorConfirmedAt DateTime?       @map("InitiatorConfirmedAt")
-  CounterpartyConfirmedAt DateTime?    @map("CounterpartyConfirmedAt")
-  AutoAccepted       Boolean           @default(false) @map("AutoAccepted")
-  CreatedAt          DateTime          @default(now()) @map("CreatedAt")
-  UpdatedAt          DateTime          @default(now()) @updatedAt @map("UpdatedAt")
-  CompletedAt        DateTime?         @map("CompletedAt")
+  Id                      String            @id @default(uuid()) @map("Id")
+  OfferId                 String            @unique @map("OfferId")
+  Type                    OfferType         @map("Type")
+  Status                  TransactionStatus @default(PENDING_CONFIRMATION) @map("Status")
+  InitiatorUserId         String            @map("InitiatorUserId")
+  CounterpartyUserId      String            @map("CounterpartyUserId")
+  InitiatorConfirmedAt    DateTime?         @map("InitiatorConfirmedAt")
+  CounterpartyConfirmedAt DateTime?         @map("CounterpartyConfirmedAt")
+  AutoAccepted            Boolean           @default(false) @map("AutoAccepted")
+  CreatedAt               DateTime          @default(now()) @map("CreatedAt")
+  UpdatedAt               DateTime          @default(now()) @updatedAt @map("UpdatedAt")
+  CompletedAt             DateTime?         @map("CompletedAt")
 
-  offer              TradingOffer      @relation(fields: [OfferId], references: [Id], onDelete: Cascade)
-  transfers          TradingTransfer[]
-  disputes           TradingDispute[]
-  guideThread        TradingTransactionGuideThread?
-  guideMessages      TradingTransactionGuideMessage[]
-  chatMessages       TradingChatMessage[]
+  // Denormalized settled price (snapshotted on completion). Source of truth for market-price aggregation.
+  SettledPrice         Decimal?  @map("SettledPrice") @db.Decimal(10, 2)
+  SettledCurrency      String?   @map("SettledCurrency") @db.Char(3)
+  SettledAt            DateTime? @map("SettledAt")
+  // Denormalized catalog references (snapshotted on completion) so aggregator can GROUP BY without joins.
+  CollectionId         String?   @map("CollectionId")
+  ItemId               String?   @map("ItemId")
+  ItemVersionId        String?   @map("ItemVersionId")
+  HasUnresolvedDispute Boolean   @default(false) @map("HasUnresolvedDispute")
+
+  offer         TradingOffer                     @relation(fields: [OfferId], references: [Id], onDelete: Cascade)
+  transfers     TradingTransfer[]
+  disputes      TradingDispute[]
+  guideThread   TradingTransactionGuideThread?
+  guideMessages TradingTransactionGuideMessage[]
+  chatMessages  TradingChatMessage[]
 
   @@index([InitiatorUserId])
   @@index([CounterpartyUserId])
@@ -1460,28 +1487,33 @@ model TradingTransaction {
   @@index([CounterpartyUserId, Status])
   @@index([Status])
   @@index([CompletedAt])
+  @@index([Status, CompletedAt])
+  @@index([ItemId, CompletedAt])
+  @@index([ItemVersionId, CompletedAt])
+  @@index([CollectionId, CompletedAt])
+  @@index([Type, Status])
   @@map("TradingTransaction")
 }
 
 model TradingTransactionGuideThread {
-  Id                 String                        @id @default(uuid()) @map("Id")
-  TransactionId      String                        @unique @map("TransactionId")
-  Status             TransactionGuideThreadStatus  @default(OPEN) @map("Status")
-  CurrentStep        TransactionGuideStepKey       @default(DELIVERY_MODE) @map("CurrentStep")
-  DeliveryMode       String?                       @map("DeliveryMode") @db.VarChar(64)
-  MeetingZone        String?                       @map("MeetingZone") @db.VarChar(120)
-  MeetingPlaceId     String?                       @map("MeetingPlaceId")
-  MeetingPlaceText   String?                       @map("MeetingPlaceText") @db.VarChar(220)
-  MeetingDate        DateTime?                     @map("MeetingDate")
-  MeetingTimeSlot    String?                       @map("MeetingTimeSlot") @db.VarChar(64)
-  LastEvent          String?                       @map("LastEvent") @db.VarChar(64)
-  FineApplied        Boolean                       @default(false) @map("FineApplied")
-  CreatedAt          DateTime                      @default(now()) @map("CreatedAt")
-  UpdatedAt          DateTime                      @default(now()) @updatedAt @map("UpdatedAt")
+  Id               String                       @id @default(uuid()) @map("Id")
+  TransactionId    String                       @unique @map("TransactionId")
+  Status           TransactionGuideThreadStatus @default(OPEN) @map("Status")
+  CurrentStep      TransactionGuideStepKey      @default(DELIVERY_MODE) @map("CurrentStep")
+  DeliveryMode     String?                      @map("DeliveryMode") @db.VarChar(64)
+  MeetingZone      String?                      @map("MeetingZone") @db.VarChar(120)
+  MeetingPlaceId   String?                      @map("MeetingPlaceId")
+  MeetingPlaceText String?                      @map("MeetingPlaceText") @db.VarChar(220)
+  MeetingDate      DateTime?                    @map("MeetingDate")
+  MeetingTimeSlot  String?                      @map("MeetingTimeSlot") @db.VarChar(64)
+  LastEvent        String?                      @map("LastEvent") @db.VarChar(64)
+  FineApplied      Boolean                      @default(false) @map("FineApplied")
+  CreatedAt        DateTime                     @default(now()) @map("CreatedAt")
+  UpdatedAt        DateTime                     @default(now()) @updatedAt @map("UpdatedAt")
 
-  transaction        TradingTransaction             @relation(fields: [TransactionId], references: [Id], onDelete: Cascade)
-  meetingPlace       PublicMeetingPlace?            @relation(fields: [MeetingPlaceId], references: [Id], onDelete: SetNull)
-  messages           TradingTransactionGuideMessage[]
+  transaction  TradingTransaction               @relation(fields: [TransactionId], references: [Id], onDelete: Cascade)
+  meetingPlace PublicMeetingPlace?              @relation(fields: [MeetingPlaceId], references: [Id], onDelete: SetNull)
+  messages     TradingTransactionGuideMessage[]
 
   @@index([Status])
   @@index([CurrentStep])
@@ -1490,20 +1522,20 @@ model TradingTransactionGuideThread {
 }
 
 model TradingTransactionGuideMessage {
-  Id                 String                        @id @default(uuid()) @map("Id")
-  ThreadId           String                        @map("ThreadId")
-  TransactionId      String                        @map("TransactionId")
-  ActorId            String?                       @map("ActorId")
-  StepKey            TransactionGuideStepKey       @map("StepKey")
-  Kind               TransactionGuideMessageKind   @map("Kind")
-  PromptKey          String?                       @map("PromptKey") @db.VarChar(120)
-  SelectedValue      String?                       @map("SelectedValue") @db.VarChar(220)
-  Payload            Json                          @default("{}") @map("Payload")
-  CreatedAt          DateTime                      @default(now()) @map("CreatedAt")
+  Id            String                      @id @default(uuid()) @map("Id")
+  ThreadId      String                      @map("ThreadId")
+  TransactionId String                      @map("TransactionId")
+  ActorId       String?                     @map("ActorId")
+  StepKey       TransactionGuideStepKey     @map("StepKey")
+  Kind          TransactionGuideMessageKind @map("Kind")
+  PromptKey     String?                     @map("PromptKey") @db.VarChar(120)
+  SelectedValue String?                     @map("SelectedValue") @db.VarChar(220)
+  Payload       Json                        @default("{}") @map("Payload")
+  CreatedAt     DateTime                    @default(now()) @map("CreatedAt")
 
-  thread             TradingTransactionGuideThread  @relation(fields: [ThreadId], references: [Id], onDelete: Cascade)
-  transaction        TradingTransaction             @relation(fields: [TransactionId], references: [Id], onDelete: Cascade)
-  actor              Actor?                         @relation(fields: [ActorId], references: [id], onDelete: SetNull)
+  thread      TradingTransactionGuideThread @relation(fields: [ThreadId], references: [Id], onDelete: Cascade)
+  transaction TradingTransaction            @relation(fields: [TransactionId], references: [Id], onDelete: Cascade)
+  actor       Actor?                        @relation(fields: [ActorId], references: [id], onDelete: SetNull)
 
   @@index([ThreadId, CreatedAt])
   @@index([TransactionId])
@@ -1526,21 +1558,21 @@ model TradingChatMessage {
 }
 
 model TradingTransfer {
-  Id                 String            @id @default(uuid()) @map("Id")
-  TransactionId      String            @map("TransactionId")
-  AssetType          TransferAssetType @map("AssetType")
-  AssetRecordId      String            @map("AssetRecordId")
-  FromUserId         String            @map("FromUserId")
-  ToUserId           String            @map("ToUserId")
-  PreviousStatus     OwnershipStatus   @map("PreviousStatus")
-  Status             TransferStatus    @default(PENDING_CONFIRMATION) @map("Status")
-  OwnerConfirmedAt   DateTime?         @map("OwnerConfirmedAt")
-  RecipientConfirmedAt DateTime?       @map("RecipientConfirmedAt")
-  CompletedAt        DateTime?         @map("CompletedAt")
-  CreatedAt          DateTime          @default(now()) @map("CreatedAt")
-  UpdatedAt          DateTime          @default(now()) @updatedAt @map("UpdatedAt")
+  Id                   String            @id @default(uuid()) @map("Id")
+  TransactionId        String            @map("TransactionId")
+  AssetType            TransferAssetType @map("AssetType")
+  AssetRecordId        String            @map("AssetRecordId")
+  FromUserId           String            @map("FromUserId")
+  ToUserId             String            @map("ToUserId")
+  PreviousStatus       OwnershipStatus   @map("PreviousStatus")
+  Status               TransferStatus    @default(PENDING_CONFIRMATION) @map("Status")
+  OwnerConfirmedAt     DateTime?         @map("OwnerConfirmedAt")
+  RecipientConfirmedAt DateTime?         @map("RecipientConfirmedAt")
+  CompletedAt          DateTime?         @map("CompletedAt")
+  CreatedAt            DateTime          @default(now()) @map("CreatedAt")
+  UpdatedAt            DateTime          @default(now()) @updatedAt @map("UpdatedAt")
 
-  transaction        TradingTransaction @relation(fields: [TransactionId], references: [Id], onDelete: Cascade)
+  transaction TradingTransaction @relation(fields: [TransactionId], references: [Id], onDelete: Cascade)
 
   @@index([TransactionId])
   @@index([AssetType, AssetRecordId])
@@ -1551,19 +1583,19 @@ model TradingTransfer {
 }
 
 model TradingDispute {
-  Id                 String            @id @default(uuid()) @map("Id")
-  TransactionId      String            @map("TransactionId")
-  OpenedByUserId     String            @map("OpenedByUserId")
-  Status             DisputeStatus     @default(OPEN) @map("Status")
-  Reason             String            @map("Reason") @db.Text
-  ResolutionAction   String?           @map("ResolutionAction") @db.VarChar(64)
-  ResolutionNotes    String?           @map("ResolutionNotes") @db.Text
-  ResolvedByUserId   String?           @map("ResolvedByUserId")
-  ResolvedAt         DateTime?         @map("ResolvedAt")
-  CreatedAt          DateTime          @default(now()) @map("CreatedAt")
-  UpdatedAt          DateTime          @default(now()) @updatedAt @map("UpdatedAt")
+  Id               String        @id @default(uuid()) @map("Id")
+  TransactionId    String        @map("TransactionId")
+  OpenedByUserId   String        @map("OpenedByUserId")
+  Status           DisputeStatus @default(OPEN) @map("Status")
+  Reason           String        @map("Reason") @db.Text
+  ResolutionAction String?       @map("ResolutionAction") @db.VarChar(64)
+  ResolutionNotes  String?       @map("ResolutionNotes") @db.Text
+  ResolvedByUserId String?       @map("ResolvedByUserId")
+  ResolvedAt       DateTime?     @map("ResolvedAt")
+  CreatedAt        DateTime      @default(now()) @map("CreatedAt")
+  UpdatedAt        DateTime      @default(now()) @updatedAt @map("UpdatedAt")
 
-  transaction        TradingTransaction @relation(fields: [TransactionId], references: [Id], onDelete: Cascade)
+  transaction TradingTransaction @relation(fields: [TransactionId], references: [Id], onDelete: Cascade)
 
   @@index([TransactionId])
   @@index([OpenedByUserId])
@@ -1572,13 +1604,13 @@ model TradingDispute {
 }
 
 model TradingGift {
-  Id          String      @id @default(uuid()) @map("Id")
-  FromUserId  String      @map("FromUserId")
-  ToUserId    String      @map("ToUserId")
-  Message     String?     @map("Message") @db.Text
-  Status      GiftStatus  @default(PENDING) @map("Status")
-  CreatedAt   DateTime    @default(now()) @map("CreatedAt")
-  UpdatedAt   DateTime    @default(now()) @updatedAt @map("UpdatedAt")
+  Id            String             @id @default(uuid()) @map("Id")
+  FromUserId    String             @map("FromUserId")
+  ToUserId      String             @map("ToUserId")
+  Message       String?            @map("Message") @db.Text
+  Status        GiftStatus         @default(PENDING) @map("Status")
+  CreatedAt     DateTime           @default(now()) @map("CreatedAt")
+  UpdatedAt     DateTime           @default(now()) @updatedAt @map("UpdatedAt")
   AssetType     TransferAssetType? @map("AssetType")
   AssetRecordId String?            @map("AssetRecordId") @db.Text
 
@@ -1589,25 +1621,25 @@ model TradingGift {
 }
 
 model Wishlist {
-  Id         String             @id @default(uuid()) @map("Id")
-  ActorId    String             @map("ActorId")
-  TargetType WishlistTargetType @map("TargetType")
-  TargetId   String             @map("TargetId")
-  Notes      String?            @map("Notes") @db.Text
-  TrackerEnabled               Boolean                      @default(false) @map("TrackerEnabled")
-  TrackerMaxPurchaseAmount     Decimal?                     @map("TrackerMaxPurchaseAmount") @db.Decimal(10, 2)
-  TrackerMaxBidAmount          Decimal?                     @map("TrackerMaxBidAmount") @db.Decimal(10, 2)
-  TrackerMaxOfferItems         Int?                         @map("TrackerMaxOfferItems")
-  TrackerInventoryScope        WishlistTrackerInventoryScope @default(COPIES_AND_SHOWCASE) @map("TrackerInventoryScope")
-  TrackerGeoScope              WishlistTrackerGeoScope      @default(SAME_CITY) @map("TrackerGeoScope")
-  TrackerAllowAutoPurchase     Boolean                      @default(false) @map("TrackerAllowAutoPurchase")
-  TrackerAllowAutoBid          Boolean                      @default(false) @map("TrackerAllowAutoBid")
-  TrackerAllowAutoTrade        Boolean                      @default(false) @map("TrackerAllowAutoTrade")
-  TrackerLastRunAt             DateTime?                    @map("TrackerLastRunAt")
-  TrackerMatchCount            Int                          @default(0) @map("TrackerMatchCount")
-  AddedAt    DateTime           @default(now()) @map("AddedAt")
+  Id                       String                        @id @default(uuid()) @map("Id")
+  ActorId                  String                        @map("ActorId")
+  TargetType               WishlistTargetType            @map("TargetType")
+  TargetId                 String                        @map("TargetId")
+  Notes                    String?                       @map("Notes") @db.Text
+  TrackerEnabled           Boolean                       @default(false) @map("TrackerEnabled")
+  TrackerMaxPurchaseAmount Decimal?                      @map("TrackerMaxPurchaseAmount") @db.Decimal(10, 2)
+  TrackerMaxBidAmount      Decimal?                      @map("TrackerMaxBidAmount") @db.Decimal(10, 2)
+  TrackerMaxOfferItems     Int?                          @map("TrackerMaxOfferItems")
+  TrackerInventoryScope    WishlistTrackerInventoryScope @default(COPIES_AND_SHOWCASE) @map("TrackerInventoryScope")
+  TrackerGeoScope          WishlistTrackerGeoScope       @default(SAME_CITY) @map("TrackerGeoScope")
+  TrackerAllowAutoPurchase Boolean                       @default(false) @map("TrackerAllowAutoPurchase")
+  TrackerAllowAutoBid      Boolean                       @default(false) @map("TrackerAllowAutoBid")
+  TrackerAllowAutoTrade    Boolean                       @default(false) @map("TrackerAllowAutoTrade")
+  TrackerLastRunAt         DateTime?                     @map("TrackerLastRunAt")
+  TrackerMatchCount        Int                           @default(0) @map("TrackerMatchCount")
+  AddedAt                  DateTime                      @default(now()) @map("AddedAt")
 
-  actor      Actor              @relation(fields: [ActorId], references: [id], onDelete: Cascade)
+  actor Actor @relation(fields: [ActorId], references: [id], onDelete: Cascade)
 
   @@unique([ActorId, TargetType, TargetId])
   @@index([ActorId])
@@ -1618,20 +1650,20 @@ model Wishlist {
 }
 
 model PublicMeetingPlace {
-  Id            String    @id @default(uuid()) @map("Id")
-  Name          String    @map("Name") @db.VarChar(180)
-  City          String    @map("City") @db.VarChar(120)
-  Zone          String    @map("Zone") @db.VarChar(120)
-  Address       String?   @map("Address") @db.VarChar(255)
-  Latitude      Decimal?  @map("Latitude") @db.Decimal(10, 7)
-  Longitude     Decimal?  @map("Longitude") @db.Decimal(10, 7)
-  IsSponsored   Boolean   @default(false) @map("IsSponsored")
-  SponsorLabel  String?   @map("SponsorLabel") @db.VarChar(120)
-  IsActive      Boolean   @default(true) @map("IsActive")
-  CreatedAt     DateTime  @default(now()) @map("CreatedAt")
-  UpdatedAt     DateTime  @default(now()) @updatedAt @map("UpdatedAt")
+  Id           String   @id @default(uuid()) @map("Id")
+  Name         String   @map("Name") @db.VarChar(180)
+  City         String   @map("City") @db.VarChar(120)
+  Zone         String   @map("Zone") @db.VarChar(120)
+  Address      String?  @map("Address") @db.VarChar(255)
+  Latitude     Decimal? @map("Latitude") @db.Decimal(10, 7)
+  Longitude    Decimal? @map("Longitude") @db.Decimal(10, 7)
+  IsSponsored  Boolean  @default(false) @map("IsSponsored")
+  SponsorLabel String?  @map("SponsorLabel") @db.VarChar(120)
+  IsActive     Boolean  @default(true) @map("IsActive")
+  CreatedAt    DateTime @default(now()) @map("CreatedAt")
+  UpdatedAt    DateTime @default(now()) @updatedAt @map("UpdatedAt")
 
-  guideThreads  TradingTransactionGuideThread[]
+  guideThreads TradingTransactionGuideThread[]
 
   @@index([City, Zone])
   @@index([IsSponsored])
@@ -1655,13 +1687,13 @@ model Reputation {
 }
 
 model Review {
-  Id         String   @id @default(uuid()) @map("Id")
-  FromUserId String   @map("FromUserId")
-  ToUserId   String   @map("ToUserId")
-  Rating     Int      @map("Rating")
-  Comment    String?  @map("Comment") @db.Text
-  CreatedAt  DateTime @default(now()) @map("CreatedAt")
-  UpdatedAt  DateTime @default(now()) @updatedAt @map("UpdatedAt")
+  Id            String   @id @default(uuid()) @map("Id")
+  FromUserId    String   @map("FromUserId")
+  ToUserId      String   @map("ToUserId")
+  Rating        Int      @map("Rating")
+  Comment       String?  @map("Comment") @db.Text
+  CreatedAt     DateTime @default(now()) @map("CreatedAt")
+  UpdatedAt     DateTime @default(now()) @updatedAt @map("UpdatedAt")
   TransactionId String?  @map("TransactionId") @db.Text
   IsVerified    Boolean  @default(false) @map("IsVerified")
 
@@ -1695,26 +1727,26 @@ model Friendship {
 // ==========================================================================
 
 model Suggestion {
-  id                String                        @id @default(uuid()) @map("id")
-  entityType        GovernanceEntityType          @map("entityType")
-  tableName         String                        @map("tableName")
-  fieldName         String                        @map("fieldName")
-  entityId          String                        @map("entityId")
-  oldValue          String?                       @db.Text @map("oldValue")
-  newValue          String?                       @db.Text @map("newValue")
-  payload           Json?                         @map("payload")
-  proposedBy        String                        @map("proposedBy")
-  createdAt         DateTime                      @default(now()) @map("createdAt")
-  closedAt          DateTime?                     @map("closedAt")
-  status            GovernanceSuggestionStatus    @default(OPEN) @map("status")
-  votesApprove      Int                           @default(0) @map("votesApprove")
-  votesReject       Int                           @default(0) @map("votesReject")
-  reasonRejection   String?                       @db.Text @map("reasonRejection")
-  appliedAt         DateTime?                     @map("appliedAt")
+  id              String                     @id @default(uuid()) @map("id")
+  entityType      GovernanceEntityType       @map("entityType")
+  tableName       String                     @map("tableName")
+  fieldName       String                     @map("fieldName")
+  entityId        String                     @map("entityId")
+  oldValue        String?                    @map("oldValue") @db.Text
+  newValue        String?                    @map("newValue") @db.Text
+  payload         Json?                      @map("payload")
+  proposedBy      String                     @map("proposedBy")
+  createdAt       DateTime                   @default(now()) @map("createdAt")
+  closedAt        DateTime?                  @map("closedAt")
+  status          GovernanceSuggestionStatus @default(OPEN) @map("status")
+  votesApprove    Int                        @default(0) @map("votesApprove")
+  votesReject     Int                        @default(0) @map("votesReject")
+  reasonRejection String?                    @map("reasonRejection") @db.Text
+  appliedAt       DateTime?                  @map("appliedAt")
 
-  votes             SuggestionVote[]
-  notifications     Notification[]
-  audit             GovernanceAuditLog[]
+  votes         SuggestionVote[]
+  notifications Notification[]
+  audit         GovernanceAuditLog[]
 
   @@index([entityType])
   @@index([entityId])
@@ -1728,14 +1760,14 @@ model Suggestion {
 }
 
 model SuggestionVote {
-  id            String               @id @default(uuid()) @map("id")
-  suggestionId  String               @map("suggestionId")
-  voterId       String               @map("voterId")
-  voteType      GovernanceVoteType   @map("voteType")
-  reasoning     String?              @db.Text @map("reasoning")
-  votedAt       DateTime             @default(now()) @map("votedAt")
+  id           String             @id @default(uuid()) @map("id")
+  suggestionId String             @map("suggestionId")
+  voterId      String             @map("voterId")
+  voteType     GovernanceVoteType @map("voteType")
+  reasoning    String?            @map("reasoning") @db.Text
+  votedAt      DateTime           @default(now()) @map("votedAt")
 
-  suggestion    Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+  suggestion Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
 
   @@unique([suggestionId, voterId])
   @@index([suggestionId])
@@ -1747,23 +1779,23 @@ model SuggestionVote {
 }
 
 model Notification {
-  id               String                  @id @default(uuid()) @map("id")
-  suggestionId     String?                 @map("suggestionId")
-  recipientId      String                  @map("recipientId")
-  type             NotificationType        @map("type")
-  status           NotificationStatus      @default(UNREAD) @map("status")
-  title            String                  @map("title")
-  body             String?                 @db.Text @map("body")
-  actionUrl        String?                 @map("actionUrl")
-  createdAt        DateTime                @default(now()) @map("createdAt")
-  readAt           DateTime?               @map("readAt")
-  archivedAt       DateTime?               @map("archivedAt")
-  expiresAt        DateTime?               @map("expiresAt")
-  metadata         Json?                   @map("metadata")
-  referenceId      String?                 @map("referenceId") @db.Text
-  referenceType    String?                 @map("referenceType") @db.VarChar(50)
+  id            String             @id @default(uuid()) @map("id")
+  suggestionId  String?            @map("suggestionId")
+  recipientId   String             @map("recipientId")
+  type          NotificationType   @map("type")
+  status        NotificationStatus @default(UNREAD) @map("status")
+  title         String             @map("title")
+  body          String?            @map("body") @db.Text
+  actionUrl     String?            @map("actionUrl")
+  createdAt     DateTime           @default(now()) @map("createdAt")
+  readAt        DateTime?          @map("readAt")
+  archivedAt    DateTime?          @map("archivedAt")
+  expiresAt     DateTime?          @map("expiresAt")
+  metadata      Json?              @map("metadata")
+  referenceId   String?            @map("referenceId") @db.Text
+  referenceType String?            @map("referenceType") @db.VarChar(50)
 
-  suggestion       Suggestion?   @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+  suggestion Suggestion? @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
 
   @@index([suggestionId])
   @@index([recipientId])
@@ -1774,34 +1806,38 @@ model Notification {
   @@index([createdAt])
   @@index([type])
   @@index([expiresAt])
-    @@index([referenceId])
+  @@index([referenceId])
   @@map("Notification")
 }
+
 model GovernanceAuditLog {
-  id               String                  @id @default(uuid()) @map("id")
-  suggestionId     String                  @map("suggestionId")
-  action           String                  @map("action")
-  actor            String                  @map("actor")
-  details          String?                 @db.Text @map("details")
-  timestamp        DateTime                @default(now()) @map("timestamp")
-  suggestion       Suggestion    @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+  id           String     @id @default(uuid()) @map("id")
+  suggestionId String     @map("suggestionId")
+  action       String     @map("action")
+  actor        String     @map("actor")
+  details      String?    @map("details") @db.Text
+  timestamp    DateTime   @default(now()) @map("timestamp")
+  suggestion   Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+
   @@index([suggestionId])
   @@index([suggestionId, timestamp])
   @@index([actor])
   @@index([timestamp])
   @@map("GovernanceAuditLog")
 }
+
 model PushToken {
-  id        String   @id @default(uuid()) @map("id")
-  actorId   String   @map("actorId")
-  token     String   @unique @map("token")
-  platform  String   @map("platform")
-  createdAt DateTime @default(now()) @map("createdAt")
-  updatedAt DateTime @updatedAt @map("updatedAt")
-  deviceId   String?  @map("deviceId") @db.Text
-  appVersion String?  @map("appVersion") @db.VarChar(20)
-  isActive   Boolean  @default(true) @map("isActive")
+  id         String    @id @default(uuid()) @map("id")
+  actorId    String    @map("actorId")
+  token      String    @unique @map("token")
+  platform   String    @map("platform")
+  createdAt  DateTime  @default(now()) @map("createdAt")
+  updatedAt  DateTime  @updatedAt @map("updatedAt")
+  deviceId   String?   @map("deviceId") @db.Text
+  appVersion String?   @map("appVersion") @db.VarChar(20)
+  isActive   Boolean   @default(true) @map("isActive")
   lastSeenAt DateTime? @map("lastSeenAt")
+
   @@index([actorId])
   @@map("PushToken")
 }
@@ -1809,8 +1845,8 @@ model PushToken {
 model SystemSetting {
   id          String   @id @default(uuid()) @map("id")
   key         String   @unique @map("key")
-  value       String   @db.Text @map("value")
-  description String?  @db.Text @map("description")
+  value       String   @map("value") @db.Text
+  description String?  @map("description") @db.Text
   category    String?  @map("category")
   updatedBy   String?  @map("updatedBy")
   createdAt   DateTime @default(now()) @map("createdAt")
@@ -1826,25 +1862,25 @@ model SystemSetting {
 // ==========================================================================
 
 model TradingListing {
-  Id            String             @id @default(uuid()) @map("Id")
-  AssetType     TransferAssetType  @map("AssetType")
-  AssetRecordId String             @map("AssetRecordId") @db.Text
-  OwnerId       String             @map("OwnerId")
-  MarketType    TradingMarketType  @map("MarketType")
+  Id            String               @id @default(uuid()) @map("Id")
+  AssetType     TransferAssetType    @map("AssetType")
+  AssetRecordId String               @map("AssetRecordId") @db.Text
+  OwnerId       String               @map("OwnerId")
+  MarketType    TradingMarketType    @map("MarketType")
   Status        TradingListingStatus @default(Active) @map("Status")
-  AskingPrice   Decimal?           @map("AskingPrice") @db.Decimal(10, 2)
-  MinimumOffer  Decimal?           @map("MinimumOffer") @db.Decimal(10, 2)
-  Currency      String             @default("USD") @map("Currency") @db.Char(3)
-  Description   String?            @map("Description") @db.Text
-  ExpiresAt     DateTime?          @map("ExpiresAt")
-  ViewsCount    Int                @default(0) @map("ViewsCount")
-  OffersCount   Int                @default(0) @map("OffersCount")
-  SoldAt        DateTime?          @map("SoldAt")
-  SoldToUserId  String?            @map("SoldToUserId") @db.Text
-  SoldPrice     Decimal?           @map("SoldPrice") @db.Decimal(10, 2)
-  SoldCurrency  String?            @map("SoldCurrency") @db.Char(3)
-  CreatedAt     DateTime           @default(now()) @map("CreatedAt")
-  UpdatedAt     DateTime           @default(now()) @updatedAt @map("UpdatedAt")
+  AskingPrice   Decimal?             @map("AskingPrice") @db.Decimal(10, 2)
+  MinimumOffer  Decimal?             @map("MinimumOffer") @db.Decimal(10, 2)
+  Currency      String               @default("USD") @map("Currency") @db.Char(3)
+  Description   String?              @map("Description") @db.Text
+  ExpiresAt     DateTime?            @map("ExpiresAt")
+  ViewsCount    Int                  @default(0) @map("ViewsCount")
+  OffersCount   Int                  @default(0) @map("OffersCount")
+  SoldAt        DateTime?            @map("SoldAt")
+  SoldToUserId  String?              @map("SoldToUserId") @db.Text
+  SoldPrice     Decimal?             @map("SoldPrice") @db.Decimal(10, 2)
+  SoldCurrency  String?              @map("SoldCurrency") @db.Char(3)
+  CreatedAt     DateTime             @default(now()) @map("CreatedAt")
+  UpdatedAt     DateTime             @default(now()) @updatedAt @map("UpdatedAt")
 
   @@index([OwnerId])
   @@index([AssetType, AssetRecordId])
@@ -1865,8 +1901,8 @@ model Follow {
   followingActorId String   @map("FollowingActorId")
   createdAt        DateTime @default(now()) @map("CreatedAt")
 
-  follower         Actor    @relation("FollowerActor",  fields: [followerActorId],  references: [id], onDelete: Cascade)
-  following        Actor    @relation("FollowingActor", fields: [followingActorId], references: [id], onDelete: Cascade)
+  follower  Actor @relation("FollowerActor", fields: [followerActorId], references: [id], onDelete: Cascade)
+  following Actor @relation("FollowingActor", fields: [followingActorId], references: [id], onDelete: Cascade)
 
   @@unique([followerActorId, followingActorId])
   @@index([followerActorId])
@@ -1882,7 +1918,7 @@ model PostLike {
   actorId   String   @map("ActorId")
   createdAt DateTime @default(now()) @map("CreatedAt")
 
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@unique([postId, actorId])
   @@index([postId])
@@ -1891,18 +1927,18 @@ model PostLike {
 }
 
 model PostComment {
-  id              String    @id @default(uuid())
-  postId          String    @map("PostId")
-  authorActorId   String    @map("AuthorActorId")
-  content         String    @map("Content") @db.VarChar(2000)
-  parentCommentId String?   @map("ParentCommentId")
-  likesCount      Int       @default(0) @map("likesCount")
-  createdAt       DateTime  @default(now()) @map("CreatedAt")
-  updatedAt       DateTime  @default(now()) @updatedAt @map("UpdatedAt")
+  id              String   @id @default(uuid())
+  postId          String   @map("PostId")
+  authorActorId   String   @map("AuthorActorId")
+  content         String   @map("Content") @db.VarChar(2000)
+  parentCommentId String?  @map("ParentCommentId")
+  likesCount      Int      @default(0) @map("likesCount")
+  createdAt       DateTime @default(now()) @map("CreatedAt")
+  updatedAt       DateTime @default(now()) @updatedAt @map("UpdatedAt")
 
-  post            Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  parent          PostComment?  @relation("PostCommentReplies", fields: [parentCommentId], references: [id], onDelete: SetNull)
-  replies         PostComment[] @relation("PostCommentReplies")
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent  PostComment?  @relation("PostCommentReplies", fields: [parentCommentId], references: [id], onDelete: SetNull)
+  replies PostComment[] @relation("PostCommentReplies")
 
   @@index([postId])
   @@index([authorActorId])
@@ -1942,33 +1978,33 @@ enum ClientPlatform {
 }
 
 model ClientIncidentReport {
-  id              String                  @id @default(uuid())
-  actorId         String?                 @map("actorId")
-  authUserId      String?                 @map("authUserId")
-  tabKey          String                  @map("tabKey") @db.VarChar(80)
-  endpoint        String?                 @map("endpoint") @db.VarChar(255)
-  errorCode       String?                 @map("errorCode") @db.VarChar(80)
-  statusCode      Int?                    @map("statusCode")
-  message         String                  @db.VarChar(2000)
-  stack           String?                 @db.Text
-  context         Json?                   @map("context")
-  platform        ClientPlatform          @default(UNKNOWN)
-  appVersion      String?                 @map("appVersion") @db.VarChar(40)
-  buildNumber     String?                 @map("buildNumber") @db.VarChar(40)
-  osVersion       String?                 @map("osVersion") @db.VarChar(80)
-  deviceModel     String?                 @map("deviceModel") @db.VarChar(120)
-  locale          String?                 @db.VarChar(10)
-  countryCode     String?                 @map("countryCode") @db.Char(2)
-  userAgent       String?                 @map("userAgent") @db.VarChar(500)
-  traceId         String?                 @map("traceId") @db.VarChar(80)
-  severity        ClientIncidentSeverity  @default(MEDIUM)
-  status          ClientIncidentStatus    @default(NEW)
-  reportedFromIp  String?                 @map("reportedFromIp") @db.VarChar(64)
-  resolvedAt      DateTime?               @map("resolvedAt")
-  resolvedBy      String?                 @map("resolvedBy")
-  resolutionNote  String?                 @map("resolutionNote") @db.VarChar(1000)
-  createdAt       DateTime                @default(now()) @map("createdAt")
-  updatedAt       DateTime                @default(now()) @updatedAt @map("updatedAt")
+  id             String                 @id @default(uuid())
+  actorId        String?                @map("actorId")
+  authUserId     String?                @map("authUserId")
+  tabKey         String                 @map("tabKey") @db.VarChar(80)
+  endpoint       String?                @map("endpoint") @db.VarChar(255)
+  errorCode      String?                @map("errorCode") @db.VarChar(80)
+  statusCode     Int?                   @map("statusCode")
+  message        String                 @db.VarChar(2000)
+  stack          String?                @db.Text
+  context        Json?                  @map("context")
+  platform       ClientPlatform         @default(UNKNOWN)
+  appVersion     String?                @map("appVersion") @db.VarChar(40)
+  buildNumber    String?                @map("buildNumber") @db.VarChar(40)
+  osVersion      String?                @map("osVersion") @db.VarChar(80)
+  deviceModel    String?                @map("deviceModel") @db.VarChar(120)
+  locale         String?                @db.VarChar(10)
+  countryCode    String?                @map("countryCode") @db.Char(2)
+  userAgent      String?                @map("userAgent") @db.VarChar(500)
+  traceId        String?                @map("traceId") @db.VarChar(80)
+  severity       ClientIncidentSeverity @default(MEDIUM)
+  status         ClientIncidentStatus   @default(NEW)
+  reportedFromIp String?                @map("reportedFromIp") @db.VarChar(64)
+  resolvedAt     DateTime?              @map("resolvedAt")
+  resolvedBy     String?                @map("resolvedBy")
+  resolutionNote String?                @map("resolutionNote") @db.VarChar(1000)
+  createdAt      DateTime               @default(now()) @map("createdAt")
+  updatedAt      DateTime               @default(now()) @updatedAt @map("updatedAt")
 
   @@index([tabKey])
   @@index([status])
@@ -1979,4 +2015,154 @@ model ClientIncidentReport {
   @@index([tabKey, createdAt])
   @@index([status, severity, createdAt])
   @@map("ClientIncidentReport")
+}
+
+// ==========================================================================
+// AUDIT — Template changes (catalog) and admin actions
+// ==========================================================================
+
+enum TemplateAuditEntityType {
+  COLLECTION
+  ITEM
+  ITEM_VERSION
+}
+
+enum TemplateAuditActorType {
+  USER
+  SYSTEM
+  AUTOMATIC
+}
+
+enum TemplateAuditSource {
+  DIRECT
+  SUGGESTION
+  AGGREGATION
+  INVENTORY_COMPLETION
+  TRANSACTION_HOOK
+  CRON
+}
+
+enum TemplateAuditStatus {
+  PENDING
+  APPROVED
+  AUTO
+  REJECTED
+}
+
+model TemplateChangeAudit {
+  Id            String                  @id @default(uuid()) @map("Id")
+  EntityType    TemplateAuditEntityType @map("EntityType")
+  EntityId      String                  @map("EntityId")
+  Field         String                  @map("Field") @db.VarChar(120)
+  PreviousValue Json?                   @map("PreviousValue")
+  NewValue      Json?                   @map("NewValue")
+  ActorId       String?                 @map("ActorId")
+  ActorType     TemplateAuditActorType  @default(USER) @map("ActorType")
+  Source        TemplateAuditSource     @default(DIRECT) @map("Source")
+  SuggestionId  String?                 @map("SuggestionId")
+  TransactionId String?                 @map("TransactionId")
+  Reason        String?                 @map("Reason") @db.VarChar(500)
+  Metadata      Json?                   @map("Metadata")
+  Status        TemplateAuditStatus     @default(AUTO) @map("Status")
+  ReviewedBy    String?                 @map("ReviewedBy")
+  ReviewedAt    DateTime?               @map("ReviewedAt")
+  CreatedAt     DateTime                @default(now()) @map("CreatedAt")
+
+  @@index([EntityType, EntityId, CreatedAt])
+  @@index([EntityType, EntityId, Status, CreatedAt])
+  @@index([Source, CreatedAt])
+  @@index([ActorId, CreatedAt])
+  @@index([SuggestionId])
+  @@index([TransactionId])
+  @@index([Status, CreatedAt])
+  @@map("TemplateChangeAudit")
+}
+
+enum AdminActionSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model AdminActionAudit {
+  Id               String              @id @default(uuid()) @map("Id")
+  AdminActorId     String              @map("AdminActorId")
+  Action           String              @map("Action") @db.VarChar(120)
+  TargetEntityType String?             @map("TargetEntityType") @db.VarChar(80)
+  TargetEntityId   String?             @map("TargetEntityId")
+  PreviousState    Json?               @map("PreviousState")
+  NewState         Json?               @map("NewState")
+  Reason           String?             @map("Reason") @db.VarChar(1000)
+  Severity         AdminActionSeverity @default(INFO) @map("Severity")
+  IpAddress        String?             @map("IpAddress") @db.VarChar(64)
+  UserAgent        String?             @map("UserAgent") @db.VarChar(500)
+  Metadata         Json?               @map("Metadata")
+  CreatedAt        DateTime            @default(now()) @map("CreatedAt")
+
+  @@index([AdminActorId, CreatedAt])
+  @@index([Action, CreatedAt])
+  @@index([TargetEntityType, TargetEntityId])
+  @@index([Severity, CreatedAt])
+  @@map("AdminActionAudit")
+}
+
+// ==========================================================================
+// CONTENT REPORTS — user-submitted reports against catalog entities
+// (similarity check first, then escalates to community/system review).
+// ==========================================================================
+
+enum ContentReportEntityType {
+  COLLECTION
+  ITEM
+  ITEM_VERSION
+  COLLECTION_TAG
+  COLLECTION_TYPE
+  PUBLISHER
+}
+
+enum ContentReportReason {
+  COPY_OF_ORIGINAL // Copia o variante no autorizada de otra entrada
+  RULES_INFRINGEMENT // Infringe normas de la comunidad
+  INAPPROPRIATE_CONTENT // Contenido inapropiado / ofensivo
+  SPAM_OR_LOW_QUALITY // Spam o data muy pobre
+  WRONG_DATA // Datos incorrectos verificables
+  OTHER
+}
+
+enum ContentReportStatus {
+  PENDING // Recién creado, esperando filtro de similitud
+  AUTO_RESOLVED // Resuelto por algoritmo (acumulado bajo umbral)
+  ESCALATED_COMMUNITY // Pasa a votación comunitaria
+  ESCALATED_EXPERT // Escalado a panel experto
+  RESOLVED_VALID // Confirmado como válido (acción tomada)
+  RESOLVED_INVALID // Rechazado tras revisión
+  CANCELLED // Cancelado por el reportante
+}
+
+model ContentReport {
+  Id                 String                   @id @default(uuid()) @map("Id")
+  EntityType         ContentReportEntityType  @map("EntityType")
+  EntityId           String                   @map("EntityId")
+  ReporterActorId    String                   @map("ReporterActorId")
+  Reason             ContentReportReason      @map("Reason")
+  // For COPY_OF_ORIGINAL: id of the original entity being copied.
+  OriginalEntityType ContentReportEntityType? @map("OriginalEntityType")
+  OriginalEntityId   String?                  @map("OriginalEntityId")
+  Description        String?                  @map("Description") @db.VarChar(2000)
+  Status             ContentReportStatus      @default(PENDING) @map("Status")
+  // Aggregate counter — incremented when other reports target same EntityId+Reason.
+  AggregateCount     Int                      @default(1) @map("AggregateCount")
+  // Resolution metadata.
+  ResolvedAt         DateTime?                @map("ResolvedAt")
+  ResolvedByActorId  String?                  @map("ResolvedByActorId")
+  ResolutionNotes    String?                  @map("ResolutionNotes") @db.VarChar(2000)
+  CreatedAt          DateTime                 @default(now()) @map("CreatedAt")
+  UpdatedAt          DateTime                 @default(now()) @updatedAt @map("UpdatedAt")
+
+  @@index([EntityType, EntityId])
+  @@index([ReporterActorId, CreatedAt])
+  @@index([Status, CreatedAt])
+  @@index([Reason, Status])
+  @@index([EntityType, EntityId, Reason, Status])
+  @@map("ContentReport")
 }

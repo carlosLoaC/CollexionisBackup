@@ -152,4 +152,59 @@ export class UserCollectionController {
   ) {
     return this.userCollectionService.findByAcquisitionType(acquisitionType);
   }
+
+  @Post(':id/move-duplicates')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Move duplicate items to another UserCollection of the same template' })
+  @ApiResponse({ status: 200, description: 'Duplicates moved' })
+  async moveDuplicates(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: { targetUserCollectionId: string },
+  ) {
+    const actorId = resolveActorId(req);
+    const target = String(body?.targetUserCollectionId || '').trim();
+    if (!target) {
+      throw new ForbiddenException('targetUserCollectionId is required');
+    }
+    return this.userCollectionService.moveDuplicates(id, target, actorId);
+  }
+
+  @Post(':id/gift')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Gift a UserCollection to another actor (friend or clan member)' })
+  @ApiResponse({ status: 200, description: 'Collection gifted' })
+  async giftCollection(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: { recipientActorId: string },
+  ) {
+    const actorId = resolveActorId(req);
+    const recipient = String(body?.recipientActorId || '').trim();
+    if (!recipient) {
+      throw new ForbiddenException('recipientActorId is required');
+    }
+    return this.userCollectionService.giftToActor(id, recipient, actorId);
+  }
+
+  /**
+   * Distributes the bundle PricePaid across items marked as BundledWithCollection
+   * using rarity-weighted distribution with largest-remainder rounding.
+   * Only items without an existing PricePaid are targeted (unless force=true).
+   */
+  @Post(':id/distribute-bundle-price')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Distribute bundle PricePaid to BundledWithCollection items using rarity weighting' })
+  @ApiResponse({ status: 200, description: 'Distribution result: { distributed, skipped, totalAssigned }' })
+  @ApiResponse({ status: 400, description: 'Bundle PricePaid not set' })
+  @ApiResponse({ status: 404, description: 'UserCollection not found' })
+  async distributeBundlePrice(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: { force?: boolean },
+  ) {
+    const actorId = resolveActorId(req);
+    const force = body?.force === true;
+    return this.userCollectionService.distributeBundlePricePaid(id, actorId, force);
+  }
 }

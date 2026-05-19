@@ -26,9 +26,9 @@ export interface ItemChecklistProps {
   onLongPress?: (origin: { x: number; y: number }) => void;
 }
 
-const CHECKLIST_LONG_PRESS_DELAY = 650;
+const CHECKLIST_LONG_PRESS_DELAY = 180;
 
-export function ItemChecklist({
+function ItemChecklistImpl({
   id,
   number = '000',
   copiesCount = 0,
@@ -42,8 +42,14 @@ export function ItemChecklist({
   const palette = useThemePalette();
   const hasCopies = copiesCount > 0;
   const isFresh = hasCopies && isNew;
-  const showBadge = copiesCount > 1;
-  const badgeLabel = copiesCount > 9 ? '9+' : String(copiesCount);
+  // Badge semantics: the first copy IS the checkmark ("the one I own"). The
+  // badge shows ONLY the number of EXTRA copies beyond the first, so:
+  //   1 copy  → no badge (just ✓)
+  //   2 copies → badge "1" (one extra)
+  //   3 copies → badge "2"
+  const extraCopies = Math.max(0, copiesCount - 1);
+  const showBadge = extraCopies > 0;
+  const badgeLabel = extraCopies > 9 ? '9+' : String(extraCopies);
   const formattedNumber = formatItemNumber(number) || '000';
   const slotSize = 18;
 
@@ -145,9 +151,9 @@ export function ItemChecklist({
         style={[
           styles.circle,
           {
-            borderColor: hasCopies ? palette.uiCardBorder : ITEM_CHECK_GRAY.border,
+            borderColor: hasCopies ? withAlpha(palette.uiListBorder, 0.9) : ITEM_CHECK_GRAY.border,
             backgroundColor: hasCopies
-              ? withAlpha(palette.uiCardBgBottom, 0.92)
+              ? withAlpha(palette.uiListBg, 0.9)
               : ITEM_CHECK_GRAY.bg,
             shadowColor: isFresh ? palette.collectorAccent : 'transparent',
             shadowOpacity: isFresh ? 0.35 : 0,
@@ -221,6 +227,20 @@ export function ItemChecklist({
     </TouchableOpacity>
   );
 }
+
+// Memoize on the visual props only. Callback identity is intentionally ignored:
+// the parent recreates onAdd/onLongPress every render, but their behavior is
+// stable per id, so rows must NOT re-render when only callback identity changes.
+// Without this guard, every tap re-renders the entire grid (visible "pulse").
+export const ItemChecklist = React.memo(ItemChecklistImpl, (prev, next) => (
+  prev.id === next.id &&
+  prev.number === next.number &&
+  prev.copiesCount === next.copiesCount &&
+  prev.isNew === next.isNew &&
+  prev.newCount === next.newCount &&
+  prev.disabled === next.disabled &&
+  prev.isTransitioning === next.isTransitioning
+));
 
 const styles = StyleSheet.create({
   wrapper: {

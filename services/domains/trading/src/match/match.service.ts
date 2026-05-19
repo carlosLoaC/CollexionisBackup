@@ -1,8 +1,20 @@
-import { TradingItemDto, TradingStatsDto } from '@collexionis/lib/dtos';
+import { TradingStatsDto } from '@collexionis/lib/dtos';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 
 type TradingStatus = 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading';
+
+type TradingItemRecord = Record<string, any>;
+
+type TradingStatsRecord = {
+  totalItems: number;
+  needsItemCount: number;
+  mutualMatchCount: number;
+  perfectMatchCount: number;
+  forSaleCount: number;
+  forTradeCount: number;
+  forAuctionCount: number;
+};
 
 type InventorySnapshot = {
   ownedCollections: Set<string>;
@@ -25,8 +37,10 @@ type TradingExchangeOption = {
   entityId: string;
   name: string;
   imageUrl: string;
+  nickname?: string;
   collectionId?: string;
   collectionName?: string;
+  collectionTagName?: string;
   itemNumber?: string;
   rarity?: string;
   condition?: string;
@@ -110,6 +124,65 @@ const CITY_COUNTRY_CENTROIDS: Record<string, GeoPoint> = {
   'UY:MONTEVIDEO': { latitude: -34.9011, longitude: -56.1645 },
 };
 
+// Inverse lookup: given a city name (normalized — uppercase, no accents),
+// guess the ISO-3166 alpha-2 country code. We derive this dictionary from
+// the curated CITY_COUNTRY_CENTROIDS map so we never drift between the two,
+// and we add a handful of beta-market cities that we ALWAYS want to resolve
+// even before the user grants GPS permission (Cali → CO is the canonical
+// example: the Colombia closed-beta cohort lives there).
+const CITY_TO_COUNTRY: Record<string, string> = (() => {
+  const map: Record<string, string> = {};
+  for (const key of Object.keys(CITY_COUNTRY_CENTROIDS)) {
+    const [code, city] = key.split(':');
+    if (code && city && !map[city]) map[city] = code;
+  }
+  // Beta-market additions (cities NOT in the centroid map but that we still
+  // want to resolve, otherwise their owners appear country-less on the
+  // public showcase card). Keep this list short and curated.
+  const extras: Record<string, string> = {
+    CALI: 'CO',
+    BARRANQUILLA: 'CO',
+    CARTAGENA: 'CO',
+    BUCARAMANGA: 'CO',
+    PEREIRA: 'CO',
+    MANIZALES: 'CO',
+    IBAGUE: 'CO',
+    CUCUTA: 'CO',
+    SANTA_MARTA: 'CO',
+    'SANTA MARTA': 'CO',
+    MONTERREY: 'MX',
+    PUEBLA: 'MX',
+    QUITO: 'EC',
+    GUAYAQUIL: 'EC',
+    'SAN JOSE': 'CR',
+    PANAMA: 'PA',
+    'CIUDAD DE PANAMA': 'PA',
+    CARACAS: 'VE',
+    'LA PAZ': 'BO',
+    ASUNCION: 'PY',
+    'SAN JUAN': 'PR',
+  };
+  for (const [city, code] of Object.entries(extras)) {
+    if (!map[city]) map[city] = code;
+  }
+  return map;
+})();
+
+function normalizeCityKey(value?: string | null): string {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+function inferCountryFromCity(city?: string | null): string | undefined {
+  const key = normalizeCityKey(city);
+  if (!key) return undefined;
+  return CITY_TO_COUNTRY[key];
+}
+
 @Injectable()
 export class MatchService {
   private readonly logger = new Logger('MatchService');
@@ -135,11 +208,15 @@ export class MatchService {
       status?: TradingStatus[];
       limit?: number;
       offset?: number;
+      includeOwn?: boolean;
     },
-  ): Promise<{ items: TradingItemDto[]; total: number }> {
+  ): Promise<{ items: TradingItemRecord[]; total: number }> {
     const { items, total } = await this.fetchMarketplaceItems(userId, options);
+    const includeOwn = options?.includeOwn === true;
     const matched = await this.applyMatching(userId, items, { includeStats: false });
-    const rankedItems = await this.rankPublicShowcaseItems(userId, matched.items);
+    const rankedItems = includeOwn
+      ? matched.items
+      : await this.rankPublicShowcaseItems(userId, matched.items);
     return {
       items: rankedItems,
       total,
@@ -158,7 +235,7 @@ export class MatchService {
       offset?: number;
       onlyMatches?: boolean;
     },
-  ): Promise<{ items: TradingItemDto[]; total: number; stats: TradingStatsDto }> {
+  ): Promise<{ items: TradingItemRecord[]; total: number; stats: TradingStatsRecord }> {
     const limit = options?.limit ?? 50;
     const offset = options?.offset ?? 0;
 
@@ -191,8 +268,8 @@ export class MatchService {
 
   private async fetchMarketplaceItems(
     userId: string,
-    options?: { status?: TradingStatus[]; limit?: number; offset?: number },
-  ): Promise<{ items: TradingItemDto[]; total: number }> {
+    options?: { status?: TradingStatus[]; limit?: number; offset?: number; includeOwn?: boolean },
+  ): Promise<{ items: TradingItemRecord[]; total: number }> {
     const allowedStatus: TradingStatus[] = ['ForSale', 'ForTrade', 'ForAuction'];
     const statusFilter: TradingStatus[] =
       options?.status?.filter((status) => allowedStatus.includes(status))?.length
@@ -200,38 +277,42 @@ export class MatchService {
         : allowedStatus;
     const limit = options?.limit ?? 50;
     const offset = options?.offset ?? 0;
+    const includeOwn = options?.includeOwn === true;
+    const ownerScopeWhere = includeOwn ? { UserId: userId } : { UserId: { not: userId } };
 
-    this.logger.log(`[matching] 🔍 fetchMarketplaceItems: userId=${userId} status=${statusFilter.join(',')} limit=${limit} offset=${offset}`);
+    this.logger.log(`[matching] 🔍 fetchMarketplaceItems: userId=${userId} includeOwn=${includeOwn} status=${statusFilter.join(',')} limit=${limit} offset=${offset}`);
 
     const [totalCollections, totalItems, totalItemVersions, mySentOffers] = await Promise.all([
       this.prisma.userCollection.count({
         where: {
           Status: { in: statusFilter },
-          UserId: { not: userId },
+          ...ownerScopeWhere,
         },
       }),
       this.prisma.userItem.count({
         where: {
           Status: { in: statusFilter },
-          UserId: { not: userId },
+          ...ownerScopeWhere,
         },
       }),
       this.prisma.userItemVersion.count({
         where: {
           Status: { in: statusFilter },
-          UserId: { not: userId },
+          ...ownerScopeWhere,
         },
       }),
-      this.prisma.tradingOffer.findMany({
-        where: {
-          FromUserId: userId,
-        },
-        select: {
-          UserCollectionId: true,
-          UserItemId: true,
-          UserItemVersionId: true,
-        },
-      }),
+      includeOwn
+        ? Promise.resolve([])
+        : this.prisma.tradingOffer.findMany({
+            where: {
+              FromUserId: userId,
+            },
+            select: {
+              UserCollectionId: true,
+              UserItemId: true,
+              UserItemVersionId: true,
+            },
+          }),
     ]);
 
     const offeredCollectionRecordIds = new Set(
@@ -251,30 +332,30 @@ export class MatchService {
     );
 
     const [blockedCollections, blockedItems, blockedItemVersions] = await Promise.all([
-      offeredCollectionRecordIds.size
+      !includeOwn && offeredCollectionRecordIds.size
         ? this.prisma.userCollection.count({
             where: {
               Id: { in: Array.from(offeredCollectionRecordIds) },
               Status: { in: statusFilter },
-              UserId: { not: userId },
+              ...ownerScopeWhere,
             },
           })
         : Promise.resolve(0),
-      offeredItemRecordIds.size
+      !includeOwn && offeredItemRecordIds.size
         ? this.prisma.userItem.count({
             where: {
               Id: { in: Array.from(offeredItemRecordIds) },
               Status: { in: statusFilter },
-              UserId: { not: userId },
+              ...ownerScopeWhere,
             },
           })
         : Promise.resolve(0),
-      offeredItemVersionRecordIds.size
+      !includeOwn && offeredItemVersionRecordIds.size
         ? this.prisma.userItemVersion.count({
             where: {
               Id: { in: Array.from(offeredItemVersionRecordIds) },
               Status: { in: statusFilter },
-              UserId: { not: userId },
+              ...ownerScopeWhere,
             },
           })
         : Promise.resolve(0),
@@ -290,7 +371,7 @@ export class MatchService {
       this.prisma.userCollection.findMany({
         where: {
           Status: { in: statusFilter },
-          UserId: { not: userId },
+          ...ownerScopeWhere,
         },
         include: {
           collection: {
@@ -330,7 +411,7 @@ export class MatchService {
       this.prisma.userItem.findMany({
         where: {
           Status: { in: statusFilter },
-          UserId: { not: userId },
+          ...ownerScopeWhere,
         },
         include: {
           item: {
@@ -376,7 +457,7 @@ export class MatchService {
       this.prisma.userItemVersion.findMany({
         where: {
           Status: { in: statusFilter },
-          UserId: { not: userId },
+          ...ownerScopeWhere,
         },
         include: {
           itemVersion: {
@@ -441,7 +522,7 @@ export class MatchService {
       `[matching] 📊 Database query results: collections=${collections.length}/${totalCollections} items=${items.length}/${totalItems} versions=${itemVersions.length}/${totalItemVersions}`,
     );
 
-    const collectionItems: TradingItemDto[] = collections.map((uc: any) => {
+    const collectionItems: TradingItemRecord[] = collections.map((uc: any) => {
       return ({
       id: uc.Id,
       type: 'collection',
@@ -500,7 +581,7 @@ export class MatchService {
       });
     });
 
-    const itemItems: TradingItemDto[] = items.map((ui: any) => {
+    const itemItems: TradingItemRecord[] = items.map((ui: any) => {
       return ({
       id: ui.Id,
       type: 'item',
@@ -555,7 +636,7 @@ export class MatchService {
       });
     });
 
-    const itemVersionItems: TradingItemDto[] = itemVersions.map((uiv: any) => {
+    const itemVersionItems: TradingItemRecord[] = itemVersions.map((uiv: any) => {
       return ({
       id: uiv.Id,
       type: 'itemVersion',
@@ -628,19 +709,24 @@ export class MatchService {
       });
     });
 
-    const unofferedItems = [...collectionItems, ...itemItems, ...itemVersionItems].filter((entry) => {
-      if (entry.type === 'collection') {
-        return !offeredCollectionRecordIds.has(entry.id);
-      }
-      if (entry.type === 'item') {
-        return !offeredItemRecordIds.has(entry.id);
-      }
-      return !offeredItemVersionRecordIds.has(entry.id);
-    });
+    const allFetchedItems = [...collectionItems, ...itemItems, ...itemVersionItems];
+    const unofferedItems = includeOwn
+      ? allFetchedItems
+      : allFetchedItems.filter((entry) => {
+          if (entry.type === 'collection') {
+            return !offeredCollectionRecordIds.has(entry.id);
+          }
+          if (entry.type === 'item') {
+            return !offeredItemRecordIds.has(entry.id);
+          }
+          return !offeredItemVersionRecordIds.has(entry.id);
+        });
 
-    this.logger.log(
-      `[matching] 🚫 filtered already-offered listings: offers=${mySentOffers.length} before=${collectionItems.length + itemItems.length + itemVersionItems.length} after=${unofferedItems.length}`,
-    );
+    if (!includeOwn) {
+      this.logger.log(
+        `[matching] 🚫 filtered already-offered listings: offers=${mySentOffers.length} before=${allFetchedItems.length} after=${unofferedItems.length}`,
+      );
+    }
 
     const pagedItems = unofferedItems
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
@@ -763,9 +849,9 @@ export class MatchService {
 
   private async applyMatching(
     userId: string,
-    items: TradingItemDto[],
+    items: TradingItemRecord[],
     options: { onlyMatches?: boolean; includeStats: boolean },
-  ): Promise<{ items: TradingItemDto[]; total: number; stats: TradingStatsDto }>{
+  ): Promise<{ items: TradingItemRecord[]; total: number; stats: TradingStatsRecord }>{
     const snapshot = await this.getUserSnapshot(userId);
     const committedOfferedItemIds = await this.getCommittedOfferedItemIds(userId);
     const availableSurplusOptions = committedOfferedItemIds.size
@@ -800,7 +886,7 @@ export class MatchService {
       }
     }
 
-    const enrichedItems: TradingItemDto[] = [];
+    const enrichedItems: TradingItemRecord[] = [];
     let needsItemCount = 0;
     let mutualMatchCount = 0;
     let perfectMatchCount = 0;
@@ -834,7 +920,7 @@ export class MatchService {
 
       const perfectMatch = matchTier === 'FM';
 
-      const enriched: TradingItemDto = {
+      const enriched: TradingItemRecord = {
         ...item,
         needsItem,
         mutualMatch,
@@ -862,7 +948,7 @@ export class MatchService {
     const forTradeCount = enrichedItems.filter((i) => i.status === 'ForTrade').length;
     const forAuctionCount = enrichedItems.filter((i) => i.status === 'ForAuction').length;
 
-    const stats: TradingStatsDto = {
+    const stats: TradingStatsRecord = {
       totalItems: enrichedItems.length,
       needsItemCount,
       mutualMatchCount,
@@ -1027,8 +1113,10 @@ export class MatchService {
         entityId: uc.CollectionId,
         name: uc.collection?.name,
         imageUrl: uc.collection?.imageUrl || uc.collection?.thumbnailUrl || '',
+        nickname: uc.Nickname || undefined,
         collectionId: uc.CollectionId,
         collectionName: uc.collection?.name,
+        collectionTagName: uc.collection?.collectionTag?.name || undefined,
         rarity: uc.collection?.rarity || undefined,
         condition: uc.Condition,
         inventoryValue: uc.CurrentEstimatedValue
@@ -1050,8 +1138,10 @@ export class MatchService {
         entityId: ui.ItemId,
         name: ui.item?.name,
         imageUrl: ui.item?.imageUrl || '',
+        nickname: ui.Nickname || undefined,
         collectionId: ui.item?.collection?.id,
         collectionName: ui.item?.collection?.name,
+        collectionTagName: ui.item?.collection?.collectionTag?.name || undefined,
         itemNumber: ui.item?.number || undefined,
         rarity: ui.item?.rarity || undefined,
         condition: ui.Condition,
@@ -1074,8 +1164,10 @@ export class MatchService {
         entityId: uiv.ItemVersionId,
         name: uiv.itemVersion?.versionName || uiv.itemVersion?.item?.name,
         imageUrl: uiv.itemVersion?.imageUrl || uiv.itemVersion?.item?.imageUrl || '',
+        nickname: uiv.Nickname || undefined,
         collectionId: uiv.itemVersion?.item?.collection?.id,
         collectionName: uiv.itemVersion?.item?.collection?.name,
+        collectionTagName: uiv.itemVersion?.item?.collection?.collectionTag?.name || undefined,
         itemNumber: uiv.itemVersion?.item?.number || undefined,
         rarity: uiv.itemVersion?.rarity || uiv.itemVersion?.item?.rarity || undefined,
         condition: uiv.Condition,
@@ -1098,8 +1190,10 @@ export class MatchService {
         entityId: uc.CollectionId,
         name: uc.collection?.name,
         imageUrl: uc.collection?.imageUrl || uc.collection?.thumbnailUrl || '',
+        nickname: uc.Nickname || undefined,
         collectionId: uc.CollectionId,
         collectionName: uc.collection?.name,
+        collectionTagName: uc.collection?.collectionTag?.name || undefined,
         rarity: uc.collection?.rarity || undefined,
         condition: uc.Condition,
         inventoryValue: uc.CurrentEstimatedValue
@@ -1119,8 +1213,10 @@ export class MatchService {
         entityId: ui.ItemId,
         name: ui.item?.name,
         imageUrl: ui.item?.imageUrl || '',
+        nickname: ui.Nickname || undefined,
         collectionId: ui.item?.collection?.id,
         collectionName: ui.item?.collection?.name,
+        collectionTagName: ui.item?.collection?.collectionTag?.name || undefined,
         itemNumber: ui.item?.number || undefined,
         rarity: ui.item?.rarity || undefined,
         condition: ui.Condition,
@@ -1141,8 +1237,10 @@ export class MatchService {
         entityId: uiv.ItemVersionId,
         name: uiv.itemVersion?.versionName || uiv.itemVersion?.item?.name,
         imageUrl: uiv.itemVersion?.imageUrl || uiv.itemVersion?.item?.imageUrl || '',
+        nickname: uiv.Nickname || undefined,
         collectionId: uiv.itemVersion?.item?.collection?.id,
         collectionName: uiv.itemVersion?.item?.collection?.name,
+        collectionTagName: uiv.itemVersion?.item?.collection?.collectionTag?.name || undefined,
         itemNumber: uiv.itemVersion?.item?.number || undefined,
         rarity: uiv.itemVersion?.rarity || uiv.itemVersion?.item?.rarity || undefined,
         condition: uiv.Condition,
@@ -1318,7 +1416,7 @@ export class MatchService {
     }
   }
 
-  private isNeededByUser(item: TradingItemDto, snapshot: InventorySnapshot): boolean {
+  private isNeededByUser(item: TradingItemRecord, snapshot: InventorySnapshot): boolean {
     if (item.type === 'collection') {
       if (!item.collectionTagId) return false;
       return !snapshot.ownedCollections.has(item.entityId) && snapshot.ownedCollectionTags.has(item.collectionTagId);
@@ -1329,7 +1427,7 @@ export class MatchService {
     return snapshot.missingItemIds.has(item.entityId);
   }
 
-  private async rankPublicShowcaseItems(userId: string, items: TradingItemDto[]): Promise<TradingItemDto[]> {
+  private async rankPublicShowcaseItems(userId: string, items: TradingItemRecord[]): Promise<TradingItemRecord[]> {
     if (items.length <= 1) return items;
 
     const ownerIds = Array.from(new Set(items.map((item) => item.userId).filter(Boolean)));
@@ -1349,11 +1447,12 @@ export class MatchService {
           : undefined;
       const distanceKm = Number.isFinite(rawDistance) ? Number((rawDistance as number).toFixed(1)) : undefined;
       const ownerMeta = locationMetaMap.get(item.userId);
-      const distanceLabel =
-        this.resolveDistanceLabel(distanceKm) ||
-        (ownerMeta?.city && ownerMeta.city.trim()) ||
-        (ownerMeta?.countryCode && ownerMeta.countryCode.trim()) ||
-        undefined;
+      // distanceLabel is the qualitative micro-line ("Muy cerca", "Cerca",
+      // "Media distancia", "Lejos"). It must NEVER fall back to city or
+      // country code — those are exposed through dedicated `ownerCity`
+      // and `ownerCountry` fields so the client can compose the owner row
+      // as `Ciudad, País · 1.2 km · Muy cerca` without ambiguity.
+      const distanceLabel = this.resolveDistanceLabel(distanceKm);
 
       const hasSameCollection =
         (item.type === 'collection' && viewerSnapshot.ownedCollections.has(item.entityId)) ||
@@ -1365,11 +1464,17 @@ export class MatchService {
         ...item,
         distanceKm,
         distanceLabel,
+        // Owner public identity — see MarketplaceItem comments. These are
+        // explicitly preserved through projectToPublicShowcase.
+        ownerDisplayName: ownerMeta?.displayName,
+        ownerAvatarUrl: ownerMeta?.avatarUrl,
+        ownerCity: ownerMeta?.city,
+        ownerCountry: ownerMeta?.countryCode,
         _affinity: affinity,
-      };
+      } as TradingItemRecord & { distanceKm?: number; distanceLabel?: string; _affinity: number };
     });
 
-    enriched.sort((a, b) => {
+    enriched.sort((a: any, b: any) => {
       const aHasDistance = Number.isFinite(a.distanceKm as number);
       const bHasDistance = Number.isFinite(b.distanceKm as number);
 
@@ -1394,14 +1499,57 @@ export class MatchService {
       return 0;
     });
 
-    return enriched.map(({ _affinity, ...item }) => item as TradingItemDto);
+    return enriched.map(({ _affinity, ...item }) =>
+      this.projectToPublicShowcase(item as TradingItemRecord),
+    );
+  }
+
+  /**
+   * Strips inventory-private fields from a trading item before it leaves the
+   * server for a public-scope consumer (e.g. Vitrina Pública).
+   *
+   * Rationale: `fetchMarketplaceItems` rehydrates raw inventory rows including
+   * owner-only attributes (acquisition price, storage location, nickname,
+   * personal notes). Those must never cross the network on `scope=public`.
+   * This projection is the single chokepoint applied by
+   * `rankPublicShowcaseItems`, so any future field added to the inventory
+   * model needs an explicit decision here before it can leak.
+   */
+  private projectToPublicShowcase(item: TradingItemRecord): TradingItemRecord {
+    const {
+      // Fields explicitly stripped — owner-private inventory metadata.
+      pricePaid: _pricePaid,
+      acquisitionType: _acquisitionType,
+      nickname: _nickname,
+      location: _location,
+      storageReference: _storageReference,
+      notes: _notes,
+      specialCharacteristics: _specialCharacteristics,
+      inventoryValue: _inventoryValue,
+      ...publicProjection
+    } = item as Record<string, unknown>;
+    void _pricePaid;
+    void _acquisitionType;
+    void _nickname;
+    void _location;
+    void _storageReference;
+    void _notes;
+    void _specialCharacteristics;
+    void _inventoryValue;
+    return publicProjection as TradingItemRecord;
   }
 
   private async getUserLocations(userIds: string[]): Promise<Map<string, GeoPoint>> {
     const uniqueUserIds = Array.from(new Set(userIds.filter(Boolean)));
     if (!uniqueUserIds.length) return new Map<string, GeoPoint>();
 
-    const profiles = await this.prisma.profile.findMany({
+    // CRITICAL: Inventory tables (UserCollection.UserId, UserItem.UserId,
+    // UserItemVersion.UserId) reference Actor.id, NOT Profile.id. Likewise
+    // the controller resolves x-actor-id which is an Actor ID. We therefore
+    // must look up Actor → Profile → UserSettings, not Profile by id.
+    // Querying Profile.findMany by Actor IDs silently returns an empty set
+    // and was the root cause of distances never appearing for any user.
+    const actors = await this.prisma.actor.findMany({
       where: {
         id: {
           in: uniqueUserIds,
@@ -1409,36 +1557,42 @@ export class MatchService {
       },
       select: {
         id: true,
-        countryCode: true,
-        city: true,
-        geoCountryCode: true,
-        geoCity: true,
-        userSettings: {
+        profile: {
           select: {
-            locationPrecision: true,
-            lastLatitude: true,
-            lastLongitude: true,
+            countryCode: true,
+            city: true,
+            geoCountryCode: true,
+            geoCity: true,
+            userSettings: {
+              select: {
+                locationPrecision: true,
+                lastLatitude: true,
+                lastLongitude: true,
+              },
+            },
           },
         },
       },
     });
 
     const locations = new Map<string, GeoPoint>();
-    for (const profile of profiles) {
+    for (const actor of actors) {
+      const profile = actor.profile;
+      if (!profile) continue;
       const precision = String(profile.userSettings?.locationPrecision || '').toLowerCase();
-
-      // Real distance only: ignore profiles without an actual GPS fix.
-      // City / country labelling is handled separately by getUserLocationMeta.
-      if (precision === 'off') continue;
 
       const latitude = this.toFiniteNumber(profile.userSettings?.lastLatitude);
       const longitude = this.toFiniteNumber(profile.userSettings?.lastLongitude);
-      if (latitude === null || longitude === null) continue;
 
-      const point = { latitude, longitude };
-      if (profile.id) {
-        locations.set(profile.id, point);
-      }
+      const point =
+        precision !== 'off' && latitude !== null && longitude !== null
+          ? { latitude, longitude }
+          : this.getCityCountryFallbackPoint(profile.geoCountryCode || profile.countryCode, profile.geoCity || profile.city)
+            || this.getCountryFallbackPoint(profile.geoCountryCode || profile.countryCode);
+
+      if (!point) continue;
+
+      locations.set(actor.id, point);
     }
 
     return locations;
@@ -1446,28 +1600,52 @@ export class MatchService {
 
   private async getUserLocationMeta(
     userIds: string[],
-  ): Promise<Map<string, { city?: string; countryCode?: string }>> {
+  ): Promise<Map<string, { city?: string; countryCode?: string; displayName?: string; avatarUrl?: string }>> {
     const uniqueUserIds = Array.from(new Set(userIds.filter(Boolean)));
-    const meta = new Map<string, { city?: string; countryCode?: string }>();
+    const meta = new Map<string, { city?: string; countryCode?: string; displayName?: string; avatarUrl?: string }>();
     if (!uniqueUserIds.length) return meta;
 
-    const profiles = await this.prisma.profile.findMany({
+    // Same Actor → Profile chain as getUserLocations (see comment above).
+    // We also include `displayName` and `avatarUrl` so the public showcase
+    // can render an OwnerChip without a second round-trip to a profile
+    // service. These fields are explicitly public-safe.
+    const actors = await this.prisma.actor.findMany({
       where: { id: { in: uniqueUserIds } },
       select: {
         id: true,
-        city: true,
-        countryCode: true,
-        geoCity: true,
-        geoCountryCode: true,
+        profile: {
+          select: {
+            city: true,
+            countryCode: true,
+            geoCity: true,
+            geoCountryCode: true,
+            displayName: true,
+            avatarUrl: true,
+          },
+        },
       },
     });
 
-    for (const profile of profiles) {
-      if (!profile.id) continue;
+    for (const actor of actors) {
+      const profile = actor.profile;
+      if (!profile) continue;
       const city = (profile.geoCity || profile.city || '').trim() || undefined;
-      const countryCode = (profile.geoCountryCode || profile.countryCode || '').trim() || undefined;
-      if (city || countryCode) {
-        meta.set(profile.id, { city, countryCode });
+      // Country resolution chain:
+      //   1. profile.geoCountryCode (auto-detected from device GPS sync)
+      //   2. profile.countryCode    (user-entered or seeded from device locale)
+      //   3. inferCountryFromCity   (last-resort lookup so users that never
+      //                              granted location permission, or whose
+      //                              account predates the seeding logic, still
+      //                              show a country on the public showcase
+      //                              card instead of looking broken).
+      let countryCode = (profile.geoCountryCode || profile.countryCode || '').trim() || undefined;
+      if (!countryCode) {
+        countryCode = inferCountryFromCity(city);
+      }
+      const displayName = (profile.displayName || '').trim() || undefined;
+      const avatarUrl = (profile.avatarUrl || '').trim() || undefined;
+      if (city || countryCode || displayName || avatarUrl) {
+        meta.set(actor.id, { city, countryCode, displayName, avatarUrl });
       }
     }
 
@@ -1555,8 +1733,8 @@ export class MatchService {
   }
 
   private computeChainCandidates(
-    targetItem: TradingItemDto,
-    items: TradingItemDto[],
+    targetItem: TradingItemRecord,
+    items: TradingItemRecord[],
     ownerSnapshots: Map<string, OwnerSnapshot>,
     ownerNeedsFromMe: Map<string, TradingExchangeOption[]>,
   ): TradingChainCandidate[] {
@@ -1651,13 +1829,13 @@ export class MatchService {
     const totalItems = forSaleCount + forTradeCount + forAuctionCount;
 
     return {
-      totalItems,
-      needsItemCount: 0,
-      mutualMatchCount: 0,
-      perfectMatchCount: 0,
-      forSaleCount,
-      forTradeCount,
-      forAuctionCount,
+      TotalItems: totalItems,
+      NeedsItemCount: 0,
+      MutualMatchCount: 0,
+      PerfectMatchCount: 0,
+      ForSaleCount: forSaleCount,
+      ForTradeCount: forTradeCount,
+      ForAuctionCount: forAuctionCount,
     };
   }
 }

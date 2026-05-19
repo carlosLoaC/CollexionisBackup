@@ -19,6 +19,7 @@ export enum OwnershipStatus {
   Pending = 'Pending',
   New = 'New',
   Active = 'Active',
+  Unclassified = 'Unclassified',
   ForSale = 'ForSale',
   ForTrade = 'ForTrade',
   ForAuction = 'ForAuction',
@@ -27,6 +28,7 @@ export enum OwnershipStatus {
 }
 
 export enum AcquisitionType {
+  None = 'None',
   Purchase = 'Purchase',
   Trade = 'Trade',
   Gift = 'Gift',
@@ -35,6 +37,7 @@ export enum AcquisitionType {
   Inheritance = 'Inheritance',
   Promotion = 'Promotion',
   ManualEntry = 'ManualEntry',
+  BundledWithCollection = 'BundledWithCollection',
 }
 
 export enum ItemCondition {
@@ -75,7 +78,7 @@ export class CreateUserCollectionDto {
   @ApiPropertyOptional({
     enum: AcquisitionType,
     example: AcquisitionType.Purchase,
-    description: 'Defaults to ManualEntry if not provided',
+    description: 'Defaults to None if not provided',
   })
   @IsOptional()
   @IsEnum(AcquisitionType)
@@ -295,19 +298,46 @@ export class UserCollectionResponseDto {
   SourceTransactionId?: string;
 
   @ApiPropertyOptional({ description: 'Total de items requeridos para completar la colección' })
-  totalItemsCount?: number;
+  TotalItemsCount?: number;
 
   @ApiPropertyOptional({ description: 'Items que el usuario ya tiene para esta copia de colección' })
-  ownedItemsCount?: number;
+  OwnedItemsCount?: number;
 
   @ApiPropertyOptional({ description: 'Items faltantes para completar esta copia de colección' })
-  missingItemsCount?: number;
+  MissingItemsCount?: number;
 
   @ApiPropertyOptional({ description: 'Cantidad de copias de la misma colección que posee el usuario' })
-  copiesCount?: number;
+  CopiesCount?: number;
 
   @ApiPropertyOptional({ description: 'Porcentaje de completitud de la colección (0-100)' })
-  completionPercentage?: number;
+  CompletionPercentage?: number;
+
+  @ApiPropertyOptional({ description: 'Cantidad de items nuevos pendientes dentro de esta colección' })
+  IncomingNewItemsCount?: number;
+
+  @ApiPropertyOptional({ description: 'Cantidad de filas nuevas pendientes dentro de esta colección' })
+  IncomingNewRowsCount?: number;
+
+  @ApiPropertyOptional({ description: 'Indica si existen items nuevos pendientes en esta colección' })
+  HasIncomingNewItems?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Resumen de valoración de la colección del usuario',
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      TotalPricePaid: { type: 'number', nullable: true },
+      TotalEstimatedValue: { type: 'number', nullable: true },
+      AppraisedItemsCount: { type: 'number', nullable: true },
+      UnappraisedItemsCount: { type: 'number', nullable: true },
+    },
+  })
+  ValueSummary?: {
+    TotalPricePaid?: number;
+    TotalEstimatedValue?: number;
+    AppraisedItemsCount?: number;
+    UnappraisedItemsCount?: number;
+  };
 
   @ApiPropertyOptional({ description: 'URL de la imagen principal propia del inventario' })
   InventoryPrimaryImageUrl?: string;
@@ -317,6 +347,61 @@ export class UserCollectionResponseDto {
 
   @ApiPropertyOptional({ type: () => [InventoryImageDto] })
   InventoryImages?: InventoryImageDto[];
+
+  @ApiPropertyOptional({
+    description: 'Plantilla de item asociada a la copia de inventario',
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      Id: { type: 'string' },
+      Number: { oneOf: [{ type: 'string' }, { type: 'number' }], nullable: true },
+      Year: { type: 'number', nullable: true },
+      Name: { type: 'string' },
+      Slug: { type: 'string', nullable: true },
+      ImageUrl: { type: 'string', nullable: true },
+      Description: { type: 'string', nullable: true },
+      Rarity: { type: 'string', nullable: true },
+      Subset: { type: 'string', nullable: true },
+      IsChase: { type: 'boolean', nullable: true },
+      IsPromo: { type: 'boolean', nullable: true },
+      IsError: { type: 'boolean', nullable: true },
+      MarketPriceMin: { type: 'number', nullable: true },
+      MarketPriceMax: { type: 'number', nullable: true },
+      MarketPriceAvg: { type: 'number', nullable: true },
+      MarketPriceMedian: { type: 'number', nullable: true },
+      MarketPriceCurrency: { type: 'string', nullable: true },
+      MarketPriceCount: { type: 'number', nullable: true },
+      LastTransactionPrice: { type: 'number', nullable: true },
+      LastTransactionAt: { type: 'string', format: 'date-time', nullable: true },
+      LastTransactionCurrency: { type: 'string', nullable: true },
+      TotalOwners: { type: 'number', nullable: true },
+      TotalListings: { type: 'number', nullable: true },
+      TotalCopiesReported: { type: 'number', nullable: true },
+      ListingsForSaleCount: { type: 'number', nullable: true },
+      ListingsForTradeCount: { type: 'number', nullable: true },
+      ListingsForAuctionCount: { type: 'number', nullable: true },
+      WishlistCount: { type: 'number', nullable: true },
+      AdvisorTrackedCount: { type: 'number', nullable: true },
+      ListingsCreatedCount: { type: 'number', nullable: true },
+      ListingsRemovedCount: { type: 'number', nullable: true },
+      ClosedListingsCount: { type: 'number', nullable: true },
+      TotalListingDurationSeconds: { type: 'number', nullable: true },
+      FirstListingAt: { type: 'string', format: 'date-time', nullable: true },
+      LastListingAt: { type: 'string', format: 'date-time', nullable: true },
+      FirstDelistAt: { type: 'string', format: 'date-time', nullable: true },
+      LastDelistAt: { type: 'string', format: 'date-time', nullable: true },
+      SalePrice: { type: 'number', nullable: true },
+      AuctionMinimum: { type: 'number', nullable: true },
+      TotalTransactionsCount: { type: 'number', nullable: true },
+      TotalVolumeTraded: { type: 'number', nullable: true },
+      FirstTransactionAt: { type: 'string', format: 'date-time', nullable: true },
+      RarityScore: { type: 'number', nullable: true },
+      CollectionId: { type: 'string' },
+      CollectionName: { type: 'string', nullable: true },
+      PublisherName: { type: 'string', nullable: true },
+    },
+  })
+  Item?: Record<string, unknown>;
 }
 
 // =====================================================
@@ -332,6 +417,11 @@ export class CreateUserItemDto {
   @ApiProperty({ example: 'uuid-item-id' })
   @IsUUID()
   ItemId: string;
+
+  @ApiPropertyOptional({ example: 'uuid-item-version-id', description: 'Optional: classify this copy as a specific catalog version' })
+  @IsOptional()
+  @IsUUID()
+  ItemVersionId?: string;
 
   @ApiPropertyOptional({ example: 'uuid-user-collection-id', description: 'Optional: Link this item to a specific collection copy' })
   @IsOptional()
@@ -437,6 +527,11 @@ export class BulkUserItemEntryDto {
   @IsUUID()
   ItemId: string;
 
+  @ApiPropertyOptional({ example: 'uuid-item-version-id', description: 'Optional: classify the created copies as a specific catalog version' })
+  @IsOptional()
+  @IsUUID()
+  ItemVersionId?: string;
+
   @ApiPropertyOptional({ example: 'uuid-user-collection-id' })
   @IsOptional()
   @IsUUID()
@@ -462,6 +557,12 @@ export class BulkUserItemEntryDto {
   @IsOptional()
   @IsEnum(AcquisitionType)
   AcquisitionType?: AcquisitionType;
+
+  @ApiPropertyOptional({ example: 'USD', description: 'ISO 4217 currency code to seed the created copies with' })
+  @IsOptional()
+  @IsString()
+  @Length(3, 3)
+  Currency?: string;
 }
 
 export class BulkCreateUserItemsDto {
@@ -493,6 +594,10 @@ export class UpdateUserItemDto {
   @IsOptional()
   @IsEnum(OwnershipStatus)
   Status?: OwnershipStatus;
+
+  @ApiPropertyOptional({ example: 'uuid-item-version-id', description: 'Set or change the classified version. Use null/empty to clear.', nullable: true })
+  @IsOptional()
+  ItemVersionId?: string | null;
 
   @ApiPropertyOptional({
     enum: AcquisitionType,
@@ -576,6 +681,9 @@ export class UserItemResponseDto {
 
   @ApiProperty()
   ItemId: string;
+
+  @ApiPropertyOptional({ description: 'When set, this copy is classified as a specific catalog version' })
+  ItemVersionId?: string | null;
 
   @ApiPropertyOptional()
   UserCollectionId?: string;

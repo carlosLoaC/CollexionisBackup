@@ -12,6 +12,15 @@ const NUMBERING_TYPE_OPTIONS = [
   { value: 'NONE', label: 'Sin numeracion' },
 ] as const;
 
+const RARITY_OPTIONS = [
+  { value: 'COMMON', label: 'Comun' },
+  { value: 'UNCOMMON', label: 'Poco comun' },
+  { value: 'RARE', label: 'Rara' },
+  { value: 'EPIC', label: 'Epica' },
+  { value: 'LEGENDARY', label: 'Legendaria' },
+  { value: 'MYTHIC', label: 'Mitica' },
+] as const;
+
 const CONTAINER_TYPE_OPTIONS = [
   { value: 'ALBUM', label: 'Album' },
   { value: 'BINDER', label: 'Binder' },
@@ -64,6 +73,10 @@ export function CollectionSuggestForm({ query, actorId, onCreateNew, onAddToInve
     hasContainer: false,
     containerType: '',
     containerCapacity: '',
+    rarity: '' as '' | (typeof RARITY_OPTIONS)[number]['value'],
+    releaseDate: '',
+    isLimitedEdition: false,
+    totalPrintRun: '',
   });
 
   const [typeQuery, setTypeQuery] = useState('');
@@ -212,9 +225,10 @@ export function CollectionSuggestForm({ query, actorId, onCreateNew, onAddToInve
     try {
       setLoadingType(true);
       const created = await wikiApi.suggestCollectionType({
-        name,
-        description: cleanText(typeSuggest.description),
-        iconUrl: cleanText(typeSuggest.iconUrl),
+        Name: name,
+        Description: cleanText(typeSuggest.description),
+        IconUrl: cleanText(typeSuggest.iconUrl),
+        MetadataType: 'OTHER',
       });
       pickType(created);
       setTypeSuggest({ description: '', iconUrl: '' });
@@ -231,11 +245,11 @@ export function CollectionSuggestForm({ query, actorId, onCreateNew, onAddToInve
     try {
       setLoadingPublisher(true);
       const created = await wikiApi.suggestPublisher({
-        name,
-        description: cleanText(publisherSuggest.description),
-        logoUrl: cleanText(publisherSuggest.logoUrl),
-        websiteUrl: cleanText(publisherSuggest.websiteUrl),
-        countryCode: cleanText(publisherSuggest.countryCode)?.toUpperCase(),
+        Name: name,
+        Description: cleanText(publisherSuggest.description),
+        LogoUrl: cleanText(publisherSuggest.logoUrl),
+        WebsiteUrl: cleanText(publisherSuggest.websiteUrl),
+        CountryCode: cleanText(publisherSuggest.countryCode)?.toUpperCase(),
       });
       pickPublisher(created);
       setPublisherSuggest({
@@ -257,11 +271,11 @@ export function CollectionSuggestForm({ query, actorId, onCreateNew, onAddToInve
     try {
       setLoadingTag(true);
       const created = await wikiApi.suggestCollectionTag({
-        name,
-        slug: toSlug(name),
-        description: cleanText(tagSuggest.description),
-        imageUrl: cleanText(tagSuggest.imageUrl),
-        collectionTypeId: formData.collectionTypeId || undefined,
+        Name: name,
+        Slug: toSlug(name),
+        Description: cleanText(tagSuggest.description),
+        ImageUrl: cleanText(tagSuggest.imageUrl),
+        CollectionTypeId: formData.collectionTypeId || undefined,
       });
       pickTag(created);
       setTagSuggest({ description: '', imageUrl: '' });
@@ -305,23 +319,16 @@ export function CollectionSuggestForm({ query, actorId, onCreateNew, onAddToInve
         publisher: 'publisher',
         tag: 'collection-tag',
       };
-      const bucketByKind: Record<'type' | 'publisher' | 'tag', string> = {
-        type: 'collection-images',
-        publisher: 'profile-images',
-        tag: 'collection-images',
-      };
-
       const upload = await storageApi.upload({
-        scope: scopeByKind[kind],
-        base64: `data:${mimeType};base64,${asset.base64}`,
-        bucket: bucketByKind[kind],
-        mimeType,
-        fileName: asset.fileName || `${fileByKind[kind]}-${Date.now()}.jpg`,
-        persist: false,
-        makePublic: true,
+        Scope: scopeByKind[kind],
+        Base64: `data:${mimeType};base64,${asset.base64}`,
+        MimeType: mimeType,
+        FileName: asset.fileName || `${fileByKind[kind]}-${Date.now()}.jpg`,
+        Persist: false,
+        MakePublic: true,
       });
 
-      const url = upload.publicUrl || upload.signedUrl;
+      const url = upload.PublicUrl || upload.SignedUrl;
       if (!url) throw new Error('Storage no devolvió URL pública.');
 
       if (kind === 'type') {
@@ -364,15 +371,14 @@ export function CollectionSuggestForm({ query, actorId, onCreateNew, onAddToInve
       }
       const mimeType = asset.mimeType || 'image/jpeg';
       const upload = await storageApi.upload({
-        scope: 'collectionImage',
-        base64: `data:${mimeType};base64,${asset.base64}`,
-        bucket: 'collection-images',
-        mimeType,
-        fileName: asset.fileName || `collection-suggestion-${Date.now()}.jpg`,
-        persist: false,
-        makePublic: true,
+        Scope: 'collectionImage',
+        Base64: `data:${mimeType};base64,${asset.base64}`,
+        MimeType: mimeType,
+        FileName: asset.fileName || `collection-suggestion-${Date.now()}.jpg`,
+        Persist: false,
+        MakePublic: true,
       });
-      const url = upload.publicUrl || upload.signedUrl;
+      const url = upload.PublicUrl || upload.SignedUrl;
       if (!url) throw new Error('Storage no devolvió URL pública.');
       handleChange('imageUrl', url);
     } catch (err) {
@@ -408,23 +414,27 @@ export function CollectionSuggestForm({ query, actorId, onCreateNew, onAddToInve
     try {
       setLoading(true);
       const payload = {
-        name: formData.name.trim(),
-        slug: formData.slug.trim() || toSlug(formData.name),
-        description: formData.description.trim() || undefined,
-        collectionTypeId: formData.collectionTypeId.trim(),
-        publisherId: formData.publisherId.trim(),
-        collectionTagId: formData.collectionTagId.trim() || undefined,
-        year: Number(formData.year) || currentYear,
-        edition: formData.edition.trim() || undefined,
-        series: formData.series.trim() || undefined,
-        officialUrl: formData.officialUrl.trim() || undefined,
-        totalItems: formData.totalItems ? Number(formData.totalItems) : undefined,
-        imageUrl: formData.imageUrl.trim() || undefined,
-        hasNumbering: formData.hasNumbering,
-        numberingType: formData.hasNumbering ? formData.numberingType : 'NONE',
-        hasContainer: formData.hasContainer,
-        containerType: formData.hasContainer ? formData.containerType || undefined : undefined,
-        containerCapacity: formData.hasContainer && formData.containerCapacity ? Number(formData.containerCapacity) : undefined,
+        Name: formData.name.trim(),
+        Slug: formData.slug.trim() || toSlug(formData.name),
+        Description: formData.description.trim() || undefined,
+        CollectionTypeId: formData.collectionTypeId.trim(),
+        PublisherId: formData.publisherId.trim(),
+        CollectionTagId: formData.collectionTagId.trim() || undefined,
+        Year: Number(formData.year) || currentYear,
+        Edition: formData.edition.trim() || undefined,
+        Series: formData.series.trim() || undefined,
+        OfficialUrl: formData.officialUrl.trim() || undefined,
+        TotalItems: formData.totalItems ? Number(formData.totalItems) : undefined,
+        ImageUrl: formData.imageUrl.trim() || undefined,
+        HasNumbering: formData.hasNumbering,
+        NumberingType: formData.hasNumbering ? formData.numberingType : 'NONE',
+        HasContainer: formData.hasContainer,
+        ContainerType: formData.hasContainer ? formData.containerType || undefined : undefined,
+        ContainerCapacity: formData.hasContainer && formData.containerCapacity ? Number(formData.containerCapacity) : undefined,
+        Rarity: formData.rarity || undefined,
+        ReleaseDate: formData.releaseDate.trim() || undefined,
+        IsLimitedEdition: formData.isLimitedEdition,
+        TotalPrintRun: formData.totalPrintRun ? Number(formData.totalPrintRun) : undefined,
       };
 
       const createdCollection = await wikiApi.suggestCollection(payload);
@@ -878,6 +888,82 @@ export function CollectionSuggestForm({ query, actorId, onCreateNew, onAddToInve
             />
           </View>
         </>
+      ) : null}
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: palette.ivoryWhite }]}>Rareza</Text>
+        <View style={styles.choiceRow}>
+          {RARITY_OPTIONS.map((entry) => {
+            const active = formData.rarity === entry.value;
+            return (
+              <Pressable
+                key={entry.value}
+                onPress={() => handleChange('rarity', active ? '' : entry.value)}
+                style={[
+                  styles.choiceChip,
+                  {
+                    borderColor: active ? palette.accentGold : withAlpha(palette.uiListBorder, 0.9),
+                    backgroundColor: active ? withAlpha(palette.accentGold, 0.18) : 'transparent',
+                  },
+                ]}
+              >
+                <Text style={[styles.choiceText, { color: active ? palette.accentGold : palette.textSecondary }]}>{entry.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: palette.ivoryWhite }]}>Fecha de lanzamiento</Text>
+        <TextInput
+          value={formData.releaseDate}
+          onChangeText={(value) => handleChange('releaseDate', value)}
+          placeholder="YYYY-MM-DD"
+          placeholderTextColor={withAlpha(palette.textSecondary, 0.8)}
+          autoCapitalize="none"
+          style={[styles.input, { color: palette.ivoryWhite, borderColor: withAlpha(palette.uiListBorder, 0.9), backgroundColor: withAlpha(palette.obsidianBlack, 0.25) }]}
+        />
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <View style={styles.choiceRow}>
+          {[
+            { value: true, label: 'Edicion limitada' },
+            { value: false, label: 'Tiraje regular' },
+          ].map((entry) => {
+            const active = formData.isLimitedEdition === entry.value;
+            return (
+              <Pressable
+                key={String(entry.value)}
+                onPress={() => handleChange('isLimitedEdition', entry.value)}
+                style={[
+                  styles.choiceChip,
+                  {
+                    borderColor: active ? palette.accentGold : withAlpha(palette.uiListBorder, 0.9),
+                    backgroundColor: active ? withAlpha(palette.accentGold, 0.18) : 'transparent',
+                  },
+                ]}
+              >
+                <Text style={[styles.choiceText, { color: active ? palette.accentGold : palette.textSecondary }]}>{entry.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {formData.isLimitedEdition ? (
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.label, { color: palette.ivoryWhite }]}>Tiraje total</Text>
+          <TextInput
+            value={formData.totalPrintRun}
+            onChangeText={(value) => handleChange('totalPrintRun', value)}
+            keyboardType="number-pad"
+            placeholder="Ej: 5000"
+            placeholderTextColor={withAlpha(palette.textSecondary, 0.8)}
+            style={[styles.input, { color: palette.ivoryWhite, borderColor: withAlpha(palette.uiListBorder, 0.9), backgroundColor: withAlpha(palette.obsidianBlack, 0.25) }]}
+          />
+        </View>
       ) : null}
 
       <View style={styles.fieldGroup}>

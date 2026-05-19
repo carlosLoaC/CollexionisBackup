@@ -8,101 +8,101 @@ import type {
 
 export class PublicUrlRequestDto implements StoragePublicUrlRequest {
   @IsString()
-  path!: string;
+  Path!: string;
 
   @IsOptional()
   @IsString()
-  bucket?: string;
+  Bucket?: string;
 }
 
 export class SignedUrlRequestDto implements StorageSignedUrlRequest {
   @IsString()
-  path!: string;
+  Path!: string;
 
   @IsOptional()
   @IsString()
-  bucket?: string;
+  Bucket?: string;
 
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(86400)
-  expiresInSeconds?: number;
+  ExpiresInSeconds?: number;
 }
 
 export class UploadRequestDto implements StorageUploadRequest {
   @IsOptional()
   @IsString()
-  scope?: string;
+  Scope?: string;
 
   @IsOptional()
   @IsString()
-  file?: string;
+  File?: string;
 
   @IsOptional()
   @IsString()
-  entityId?: string;
+  EntityId?: string;
 
   @IsOptional()
   @IsString()
-  userId?: string;
+  UserId?: string;
 
   @IsOptional()
   @IsString()
-  path?: string;
+  Path?: string;
 
   @IsOptional()
   @IsString()
-  fileName?: string;
+  FileName?: string;
 
   @IsOptional()
   @IsString()
-  mimeType?: string;
+  MimeType?: string;
 
   @IsOptional()
   @IsString()
-  base64?: string;
+  Base64?: string;
 
   @IsOptional()
   @IsBoolean()
-  makePublic?: boolean;
+  MakePublic?: boolean;
 
   @IsOptional()
   @IsBoolean()
-  persist?: boolean;
+  Persist?: boolean;
 
   @IsOptional()
   @IsString()
-  bucket?: string;
+  Bucket?: string;
 
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(86400)
-  expiresInSeconds?: number;
+  ExpiresInSeconds?: number;
 
   @IsOptional()
   @IsBoolean()
-  upsert?: boolean;
+  Upsert?: boolean;
 }
 
 export class DeleteRequestDto implements StorageDeleteRequest {
   @IsOptional()
   @IsString()
-  scope?: string;
+  Scope?: string;
 
   @IsOptional()
   @IsString()
-  entityId?: string;
+  EntityId?: string;
 
   @IsString()
-  path!: string;
+  Path!: string;
 
   @IsOptional()
   @IsString()
-  bucket?: string;
+  Bucket?: string;
 
   @IsOptional()
   @IsBoolean()
-  clearPersistedLink?: boolean;
+  ClearPersistedLink?: boolean;
 }

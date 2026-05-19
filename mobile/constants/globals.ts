@@ -86,11 +86,12 @@ type MobilePalette = CanonicalMobileTokens & {
 
 const mapPalette = (theme: ThemePalette): MobilePalette => {
   const semantic = UiSemanticThemes[(theme.name as keyof typeof UiSemanticThemes) || 'petrolio'] || UiSemanticThemes.petrolio;
+  const listSurface = toHsl(semantic.uiListBg);
 
   const tokens: CanonicalMobileTokens = {
     background: toHsl(theme.tokens.background),
     foreground: toHsl(theme.tokens.foreground),
-    card: toHsl(theme.tokens.card),
+    card: listSurface,
     cardForeground: toHsl(theme.tokens.cardForeground),
     border: toHsl(theme.tokens.border),
     input: toHsl(theme.tokens.input),
@@ -241,4 +242,11 @@ export const BorderRadius = {
   xl: 16,
   full: 9999,
 };
+
+/**
+ * Shared motion timings for collector UX transitions.
+ */
+export const UxTiming = {
+  progressRevealBaseMs: 880,
+} as const;
 

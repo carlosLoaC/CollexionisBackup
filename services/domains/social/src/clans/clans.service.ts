@@ -167,11 +167,31 @@ export class ClansService {
 
   async getClanMembers(clanId: string, page = 1, limit = 50) {
     const skip = (page - 1) * limit;
-    return this.prisma.clanMember.findMany({
+    const members = await this.prisma.clanMember.findMany({
       where: { clanId },
       skip,
       take: limit,
       orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
+    });
+    if (members.length === 0) return [];
+    const actorIds = members.map((m) => m.actorId);
+    const actors = await this.prisma.actor.findMany({
+      where: { id: { in: actorIds } },
+      select: { id: true, nickname: true, profile: { select: { displayName: true, avatarUrl: true } } },
+    });
+    const byId = new Map(actors.map((a) => [a.id, a]));
+    return members.map((m) => {
+      const a = byId.get(m.actorId);
+      return {
+        id: m.id,
+        clanId: m.clanId,
+        actorId: m.actorId,
+        role: m.role,
+        joinedAt: m.joinedAt,
+        nickname: a?.nickname ?? null,
+        displayName: a?.profile?.displayName ?? a?.nickname ?? null,
+        avatarUrl: a?.profile?.avatarUrl ?? null,
+      };
     });
   }
 

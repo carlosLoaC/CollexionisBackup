@@ -10,14 +10,9 @@ import {
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 
-const IMAGE_ORDER_BY = [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }, { createdAt: 'asc' as const }];
-
-const ITEM_VERSION_INCLUDE = {
-  catalogImages: { orderBy: IMAGE_ORDER_BY },
-};
+const ITEM_VERSION_INCLUDE = {} as const;
 
 const ITEM_INCLUDE = {
-  catalogImages: { orderBy: IMAGE_ORDER_BY },
   versions: {
     orderBy: { createdAt: 'desc' as const },
     include: ITEM_VERSION_INCLUDE,
@@ -28,7 +23,6 @@ const COLLECTION_BASE_INCLUDE = {
   collectionType: true,
   publisher: true,
   collectionTag: true,
-  catalogImages: { orderBy: IMAGE_ORDER_BY },
 };
 
 const COLLECTION_DETAIL_INCLUDE = {
@@ -235,18 +229,18 @@ export class CollectionService {
 
   async create(data: any, userId?: string) {
     // Validar campos requeridos
-    if (!data.name || !data.name.trim()) {
+    if (!data.Name || !data.Name.trim()) {
       throw new BadRequestException('El nombre de la colección es requerido');
     }
-    if (!data.collectionTypeId) {
+    if (!data.CollectionTypeId) {
       throw new BadRequestException('El tipo de colección es requerido');
     }
-    if (!data.publisherId) {
+    if (!data.PublisherId) {
       throw new BadRequestException('El editor/publisher es requerido');
     }
 
     const existingCollections = await this.prisma.collection.findMany({
-      where: data.publisherId ? { publisherId: data.publisherId } : undefined,
+      where: data.PublisherId ? { publisherId: data.PublisherId } : undefined,
       select: {
         id: true,
         name: true,
@@ -267,19 +261,19 @@ export class CollectionService {
 
     const similarity = await evaluateSuggestionSimilarity(
       {
-        name: data.name,
-        description: data.description,
-        year: data.year,
-        edition: data.edition,
-        series: data.series,
-        totalItems: data.totalItems,
-        numberingType: data.numberingType,
-        containerType: data.containerType,
-        rarity: data.rarity,
-        collectionTypeId: data.collectionTypeId,
-        publisherId: data.publisherId,
-        collectionTagId: data.collectionTagId,
-        metadata: data.metadata,
+        name: data.Name,
+        description: data.Description,
+        year: data.Year,
+        edition: data.Edition,
+        series: data.Series,
+        totalItems: data.TotalItems,
+        numberingType: data.NumberingType,
+        containerType: data.ContainerType,
+        rarity: data.Rarity,
+        collectionTypeId: data.CollectionTypeId,
+        publisherId: data.PublisherId,
+        collectionTagId: data.CollectionTagId,
+        metadata: data.Metadata,
       },
       existingCollections.map((entry) => ({
         id: entry.id,
@@ -299,40 +293,40 @@ export class CollectionService {
 
     // Validar que el publisher existe
     const publisher = await this.prisma.publisher.findUnique({
-      where: { id: data.publisherId },
+      where: { id: data.PublisherId },
     });
     if (!publisher) {
-      throw new BadRequestException(`Publisher no encontrado: ${data.publisherId}`);
+      throw new BadRequestException(`Publisher no encontrado: ${data.PublisherId}`);
     }
 
     // Validar que el collectionType existe
     const collectionType = await this.prisma.collectionType.findUnique({
-      where: { id: data.collectionTypeId },
+      where: { id: data.CollectionTypeId },
     });
     if (!collectionType) {
-      throw new BadRequestException(`Tipo de colección no encontrado: ${data.collectionTypeId}`);
+      throw new BadRequestException(`Tipo de colección no encontrado: ${data.CollectionTypeId}`);
     }
 
     // Obtener el collectionTag si existe para incluirlo en el slug
     let collectionTag = null;
-    if (data.collectionTagId) {
+    if (data.CollectionTagId) {
       collectionTag = await this.prisma.collectionTag.findUnique({
-        where: { id: data.collectionTagId },
+        where: { id: data.CollectionTagId },
       });
     }
 
     // Resolver slug: incluir nombre del tag si existe, para mayor unicidad
-    let resolvedSlug = data.slug;
+    let resolvedSlug = data.Slug;
     if (!resolvedSlug) {
       if (collectionTag) {
-        resolvedSlug = `${this.generateSlug(collectionTag.name)}-${this.generateSlug(data.name)}`;
+        resolvedSlug = `${this.generateSlug(collectionTag.name)}-${this.generateSlug(data.Name)}`;
       } else {
-        resolvedSlug = this.generateSlug(data.name);
+        resolvedSlug = this.generateSlug(data.Name);
       }
     }
 
     const existingSameSlugAndType = await this.prisma.collection.findFirst({
-      where: { slug: resolvedSlug, collectionTypeId: data.collectionTypeId },
+      where: { slug: resolvedSlug, collectionTypeId: data.CollectionTypeId },
       select: { id: true, name: true, publisherId: true },
     });
     if (existingSameSlugAndType) {
@@ -346,31 +340,31 @@ export class CollectionService {
     // Crear la colección
     const collection = await this.prisma.collection.create({
       data: {
-        name: data.name,
+        name: data.Name,
         slug: resolvedSlug,
-        description: data.description,
-        collectionTypeId: data.collectionTypeId,
-        publisherId: data.publisherId,
-        collectionTagId: data.collectionTagId,
-        year: data.year,
-        edition: data.edition,
-        series: data.series,
-        totalItems: data.totalItems ?? null,
-        numberingType: data.numberingType ?? 'NONE',
-        containerType: data.containerType ?? null,
-        rarity: data.rarity,
-        releaseDate: data.releaseDate,
-        discontinuedDate: data.discontinuedDate,
-        isLimitedEdition: data.isLimitedEdition ?? false,
-        totalPrintRun: data.totalPrintRun,
-        metadata: data.metadata ?? {},
+        description: data.Description,
+        collectionTypeId: data.CollectionTypeId,
+        publisherId: data.PublisherId,
+        collectionTagId: data.CollectionTagId,
+        year: data.Year,
+        edition: data.Edition,
+        series: data.Series,
+        totalItems: data.TotalItems ?? null,
+        numberingType: data.NumberingType ?? 'NONE',
+        containerType: data.ContainerType ?? null,
+        rarity: data.Rarity,
+        releaseDate: data.ReleaseDate,
+        discontinuedDate: data.DiscontinuedDate,
+        isLimitedEdition: data.IsLimitedEdition ?? false,
+        totalPrintRun: data.TotalPrintRun,
+        metadata: data.Metadata ?? {},
         suggestedBy: userId,
         suggestionStatus: creationState.status,
         similarityMatches: similarity.matches as any,
         approvedAt: creationState.status === SuggestionStatus.APPROVED ? new Date() : null,
-        thumbnailUrl: data.thumbnailUrl,
-        imageUrl: data.imageUrl,
-        officialUrl: data.officialUrl,
+        thumbnailUrl: data.ThumbnailUrl,
+        imageUrl: data.ImageUrl,
+        officialUrl: data.OfficialUrl,
       },
       include: COLLECTION_BASE_INCLUDE,
     });
@@ -378,15 +372,24 @@ export class CollectionService {
     await this.syncCollectionCatalogImages(collection.id, data);
 
     // Si tiene totalItems > 0, crear items automáticamente
-    if (data.totalItems && data.totalItems > 0) {
-      this.logger.log(`[Collection Create] Creating ${data.totalItems} items for collection ${collection.id}`);
+    if (data.TotalItems && data.TotalItems > 0) {
+      this.logger.log(`[Collection Create] Creating ${data.TotalItems} items for collection ${collection.id}`);
       const itemsToCreate = [];
 
       // Generar slug base con nombre de la colección para unicidad global
       const collectionSlugBase = this.generateSlug(collection.name);
 
+      // Items derivados heredan el estado de gobernanza de la colección madre.
+      // Si la colección fue auto-aprobada (e.g. AUTO_APPROVED_FROM_NONE) sus
+      // items no deben quedar en PENDING — eso bloqueaba el flujo de inventario.
+      const inheritedStatus: SuggestionStatus = creationState.status;
+      const inheritedApprovedAt =
+        inheritedStatus === SuggestionStatus.APPROVED ? new Date() : null;
+      const inheritedApprovedBy =
+        inheritedStatus === SuggestionStatus.APPROVED ? userId : null;
+
       // Si tiene contenedor (hasContainer = true), crear item 0 como contenedor/álbum
-      if (data.hasContainer && data.containerType) {
+      if (data.HasContainer && data.ContainerType) {
         // Mapeo de ContainerType a nombre legible
         const containerTypeNames: Record<string, string> = {
           ALBUM: 'Álbum',
@@ -398,39 +401,45 @@ export class CollectionService {
           NONE: 'Contenedor',
         };
 
-        const containerName = containerTypeNames[data.containerType] || data.containerType;
+        const containerName = containerTypeNames[data.ContainerType] || data.ContainerType;
 
-        this.logger.log(`[Collection Create] Creating container item (Item 0) with type ${data.containerType} for collection ${collection.id}`);
+        this.logger.log(`[Collection Create] Creating container item (Item 0) with type ${data.ContainerType} for collection ${collection.id}`);
         itemsToCreate.push({
           collectionId: collection.id,
           name: containerName,
           slug: `${collectionSlugBase}-contenedor`,
           number: '0',
+          year: collection.year ?? null,
           description: `${containerName} de la colección`,
           isChase: false,
           isPromo: false,
           isError: false,
           metadata: {},
           similarityMatches: [],
-          suggestionStatus: SuggestionStatus.PENDING,
+          suggestionStatus: inheritedStatus,
           suggestedBy: userId,
+          approvedBy: inheritedApprovedBy,
+          approvedAt: inheritedApprovedAt,
         });
       }
 
       // Crear items desde 1 hasta totalItems
-      for (let i = 1; i <= data.totalItems; i++) {
+      for (let i = 1; i <= data.TotalItems; i++) {
         itemsToCreate.push({
           collectionId: collection.id,
           name: `Item ${i}`,
           slug: `${collectionSlugBase}-item-${i}`,
-          number: data.numberingType && data.numberingType !== 'NONE' ? String(i) : null,
+          number: data.NumberingType && data.NumberingType !== 'NONE' ? String(i) : null,
+          year: collection.year ?? null,
           isChase: false,
           isPromo: false,
           isError: false,
           metadata: {},
           similarityMatches: [],
-          suggestionStatus: SuggestionStatus.PENDING,
+          suggestionStatus: inheritedStatus,
           suggestedBy: userId,
+          approvedBy: inheritedApprovedBy,
+          approvedAt: inheritedApprovedAt,
         });
       }
 
@@ -461,28 +470,43 @@ export class CollectionService {
     await this.prisma.collection.update({
       where: { id },
       data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        year: data.year,
-        edition: data.edition,
-        series: data.series,
-        totalItems: data.totalItems,
-        numberingType: data.numberingType,
-        containerType: data.containerType,
-        rarity: data.rarity,
-        releaseDate: data.releaseDate,
-        discontinuedDate: data.discontinuedDate,
-        isLimitedEdition: data.isLimitedEdition,
-        totalPrintRun: data.totalPrintRun,
-        metadata: data.metadata,
+        name: data.Name,
+        slug: data.Slug,
+        description: data.Description,
+        year: data.Year,
+        edition: data.Edition,
+        series: data.Series,
+        totalItems: data.TotalItems,
+        numberingType: data.NumberingType,
+        containerType: data.ContainerType,
+        rarity: data.Rarity,
+        releaseDate: data.ReleaseDate,
+        discontinuedDate: data.DiscontinuedDate,
+        isLimitedEdition: data.IsLimitedEdition,
+        totalPrintRun: data.TotalPrintRun,
+        metadata: data.Metadata,
         updatedAt: new Date(),
-        thumbnailUrl: data.thumbnailUrl,
-        imageUrl: data.imageUrl,
-        officialUrl: data.officialUrl,
+        thumbnailUrl: data.ThumbnailUrl,
+        imageUrl: data.ImageUrl,
+        officialUrl: data.OfficialUrl,
       },
       include: COLLECTION_BASE_INCLUDE,
     });
+
+    if (data?.Year !== undefined && data?.Year !== null) {
+      const nextYear = Number(data.Year);
+      if (Number.isFinite(nextYear)) {
+        const normalizedYear = Math.trunc(nextYear);
+        await this.prisma.item.updateMany({
+          where: { collectionId: id },
+          data: { year: normalizedYear },
+        });
+        await this.prisma.itemVersion.updateMany({
+          where: { item: { collectionId: id } },
+          data: { year: normalizedYear },
+        });
+      }
+    }
 
     await this.syncCollectionCatalogImages(id, data);
 
@@ -582,7 +606,6 @@ export class CollectionService {
   async updateWithSuggestionLogic(id: string, data: any, actorId?: string) {
     const current = await this.prisma.collection.findUnique({
       where: { id },
-      include: { catalogImages: { orderBy: IMAGE_ORDER_BY } },
     });
     if (!current) throw new BadRequestException(`Collection ${id} not found`);
 
@@ -608,14 +631,13 @@ export class CollectionService {
 
     if (hasCatalogImageMutation(data)) {
       const catalogImages = buildCatalogImagesPayload(data);
-      const hasExistingCatalogImage = Boolean(current.imageUrl || current.thumbnailUrl || current.catalogImages?.length);
+      const hasExistingCatalogImage = Boolean(current.imageUrl || current.thumbnailUrl);
 
       if (!hasExistingCatalogImage) {
         directCatalogImageUpdate = {
           imageUrl: catalogImages[0]?.url,
           thumbnailUrl: catalogImages[0]?.thumbnailUrl,
           primaryImageUrl: catalogImages[0]?.url,
-          catalogImages,
         };
       } else {
         try {
@@ -630,23 +652,24 @@ export class CollectionService {
             body: JSON.stringify({
               entityType: 'COLLECTION',
               tableName: 'Collection',
-              fieldName: 'catalogImages',
+              fieldName: 'imageUrl',
               entityId: id,
               oldValue: current.imageUrl || current.thumbnailUrl || null,
               newValue: catalogImages[0]?.url || null,
               payload: {
-                operation: 'REPLACE_CATALOG_IMAGES',
-                catalogImages,
+                operation: 'REPLACE_PRIMARY_IMAGE',
+                imageUrl: catalogImages[0]?.url || null,
+                thumbnailUrl: catalogImages[0]?.thumbnailUrl || null,
               },
             }),
           });
 
           if (!response.ok) {
             const details = await response.text().catch(() => '');
-            governanceErrors.push(`catalogImages: ${response.status}${details ? ` ${details}` : ''}`);
+            governanceErrors.push(`imageUrl: ${response.status}${details ? ` ${details}` : ''}`);
           }
         } catch (e) {
-          governanceErrors.push(`catalogImages: ${e instanceof Error ? e.message : 'request failed'}`);
+          governanceErrors.push(`imageUrl: ${e instanceof Error ? e.message : 'request failed'}`);
         }
       }
     }
@@ -811,10 +834,15 @@ export class CollectionService {
     const containerName = this.containerTypeLabel(containerType);
     const collection = await this.prisma.collection.findUnique({
       where: { id: collectionId },
-      select: { name: true },
+      select: { name: true, year: true, suggestionStatus: true },
     });
 
     const collectionSlugBase = this.generateSlug(collection?.name || 'collection');
+    const inheritedStatus = collection?.suggestionStatus ?? SuggestionStatus.PENDING;
+    const inheritedApprovedAt =
+      inheritedStatus === SuggestionStatus.APPROVED ? new Date() : null;
+    const inheritedApprovedBy =
+      inheritedStatus === SuggestionStatus.APPROVED ? actorId ?? null : null;
 
     if (!existing) {
       await this.prisma.item.create({
@@ -823,14 +851,17 @@ export class CollectionService {
           name: containerName,
           slug: `${collectionSlugBase}-contenedor`,
           number: '0',
+          year: collection?.year ?? null,
           description: `${containerName} de la colección`,
           isChase: false,
           isPromo: false,
           isError: false,
           metadata: {},
           similarityMatches: [],
-          suggestionStatus: SuggestionStatus.PENDING,
+          suggestionStatus: inheritedStatus,
           suggestedBy: actorId,
+          approvedBy: inheritedApprovedBy,
+          approvedAt: inheritedApprovedAt,
         },
       });
       return;
@@ -849,11 +880,17 @@ export class CollectionService {
   private async materializeCollectionItemCount(collectionId: string, targetTotal: number, actorId?: string) {
     const collection = await this.prisma.collection.findUnique({
       where: { id: collectionId },
-      select: { name: true, numberingType: true },
+      select: { name: true, numberingType: true, year: true, suggestionStatus: true },
     });
     if (!collection) {
       throw new BadRequestException(`Collection ${collectionId} not found`);
     }
+
+    const inheritedStatus = collection.suggestionStatus ?? SuggestionStatus.PENDING;
+    const inheritedApprovedAt =
+      inheritedStatus === SuggestionStatus.APPROVED ? new Date() : null;
+    const inheritedApprovedBy =
+      inheritedStatus === SuggestionStatus.APPROVED ? actorId ?? null : null;
 
     const allItems = await this.prisma.item.findMany({
       where: { collectionId },
@@ -876,13 +913,16 @@ export class CollectionService {
               name: `Item ${index}`,
               slug: `${slugBase}-item-${index}`,
               number: null,
+              year: collection.year ?? null,
               isChase: false,
               isPromo: false,
               isError: false,
               metadata: {},
               similarityMatches: [],
-              suggestionStatus: SuggestionStatus.PENDING,
+              suggestionStatus: inheritedStatus,
               suggestedBy: actorId,
+              approvedBy: inheritedApprovedBy,
+              approvedAt: inheritedApprovedAt,
             },
           });
         }
@@ -922,13 +962,16 @@ export class CollectionService {
           name: `Item ${n}`,
           slug: `${slugBase}-item-${n}`,
           number: String(n),
+          year: collection.year ?? null,
           isChase: false,
           isPromo: false,
           isError: false,
           metadata: {},
           similarityMatches: [],
-          suggestionStatus: SuggestionStatus.PENDING,
+          suggestionStatus: inheritedStatus,
           suggestedBy: actorId,
+          approvedBy: inheritedApprovedBy,
+          approvedAt: inheritedApprovedAt,
         },
       });
     }
@@ -1042,37 +1085,12 @@ export class CollectionService {
     if (!hasCatalogImageMutation(data)) return;
 
     const images = buildCatalogImagesPayload(data);
-    await this.prisma.collectionImage.deleteMany({ where: { collectionId } });
-
-    if (!images.length) {
-      await this.prisma.collection.update({
-        where: { id: collectionId },
-        data: {
-          imageUrl: null,
-          thumbnailUrl: null,
-        },
-      });
-      return;
-    }
-
-    await this.prisma.collectionImage.createMany({
-      data: images.map((image) => ({
-        collectionId,
-        url: image.url,
-        thumbnailUrl: image.thumbnailUrl,
-        altText: image.altText,
-        caption: image.caption,
-        sortOrder: image.sortOrder,
-        isPrimary: image.isPrimary,
-      })),
-    });
-
     const primaryImage = images.find((image) => image.isPrimary) || images[0];
     await this.prisma.collection.update({
       where: { id: collectionId },
       data: {
-        imageUrl: primaryImage?.url || null,
-        thumbnailUrl: primaryImage?.thumbnailUrl || null,
+        imageUrl: primaryImage?.url ?? null,
+        thumbnailUrl: primaryImage?.thumbnailUrl ?? null,
       },
     });
   }

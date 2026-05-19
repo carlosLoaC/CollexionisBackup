@@ -59,18 +59,6 @@ export class WishlistController {
   }
 
   /**
-   * GET /trading/wishlist/check/:itemId
-   * Compatibilidad hacia atrás para items
-   */
-  @Get('check/:itemId')
-  async checkWishlist(@Req() req: Request, @Param('itemId') itemId: string) {
-    const actorId = this.resolveActorId(req);
-    return {
-      inWishlist: await this.wishlistService.isInWishlist(actorId, itemId, 'item'),
-    };
-  }
-
-  /**
    * GET /trading/wishlist/target/:targetType/:targetId
    * Obtener usuarios con target en wishlist
    */
@@ -81,17 +69,6 @@ export class WishlistController {
   ) {
     return {
       data: await this.wishlistService.getUsersWithTargetInWishlist(targetId, targetType),
-    };
-  }
-
-  /**
-   * GET /trading/wishlist/item/:itemId
-   * Compatibilidad hacia atrás para items
-   */
-  @Get('item/:itemId')
-  async getUsersWithItem(@Param('itemId') itemId: string) {
-    return {
-      data: await this.wishlistService.getUsersWithTargetInWishlist(itemId, 'item'),
     };
   }
 

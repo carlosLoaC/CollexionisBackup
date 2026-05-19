@@ -49,11 +49,11 @@ export function ItemSuggestForm({ query, onCreateNew, onAddToInventory, onCancel
 		try {
 			setLoading(true);
 			const createdItem = await wikiApi.suggestItem({
-				collectionId: formData.collectionId.trim(),
-				itemNumber,
-				name: formData.name?.trim() || undefined,
-				description: formData.description?.trim() || undefined,
-				imageUrl: formData.imageUrl?.trim() || undefined,
+				CollectionId: formData.collectionId.trim(),
+				ItemNumber: itemNumber,
+				Name: formData.name?.trim() || undefined,
+				Description: formData.description?.trim() || undefined,
+				ImageUrl: formData.imageUrl?.trim() || undefined,
 			});
 			if (mode === 'suggest-use' && onAddToInventory) {
 				await onAddToInventory(createdItem);

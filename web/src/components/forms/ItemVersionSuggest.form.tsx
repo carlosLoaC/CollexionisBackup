@@ -60,12 +60,12 @@ export function ItemVersionSuggestForm({ query, onCreateNew, onAddToInventory, o
 		try {
 			setLoading(true);
 			const createdItemVersion = await wikiApi.suggestItemVersion({
-				itemId: formData.itemId.trim(),
-				versionName: formData.versionName.trim(),
-				versionCode: formData.versionCode.trim() || undefined,
-				slug: formData.slug.trim(),
-				description: formData.description.trim() || undefined,
-				imageUrl: formData.imageUrl.trim() || undefined,
+				ItemId: formData.itemId.trim(),
+				VersionName: formData.versionName.trim(),
+				VersionCode: formData.versionCode.trim() || undefined,
+				Slug: formData.slug.trim(),
+				Description: formData.description.trim() || undefined,
+				ImageUrl: formData.imageUrl.trim() || undefined,
 			});
 			if (mode === 'suggest-use' && onAddToInventory) {
 				await onAddToInventory(createdItemVersion);

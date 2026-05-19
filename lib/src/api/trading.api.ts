@@ -562,12 +562,16 @@ export const tradingApi = {
   async getMarketplace(options?: {
     userId?: string;
     status?: ('ForSale' | 'ForTrade' | 'ForAuction' | 'Trading')[];
+    scope?: 'public' | 'mine';
     limit?: number;
     offset?: number;
   }): Promise<MarketplaceResponse> {
     const params = new URLSearchParams();
     if (options?.status) {
       options.status.forEach((s) => params.append('status', s));
+    }
+    if (options?.scope) {
+      params.set('scope', options.scope);
     }
     if (options?.limit) params.set('limit', String(options.limit));
     if (options?.offset) params.set('offset', String(options.offset));

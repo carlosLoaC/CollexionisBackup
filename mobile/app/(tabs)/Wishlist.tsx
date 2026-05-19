@@ -1,16 +1,18 @@
 import { AdSlotBanner } from '@/components/ads/AdSlotBanner';
-import { WishlistCollectionCard } from '@/components/features/WishlistCollection.card';
-import { WishlistCollectionList } from '@/components/features/WishlistCollection.list';
-import { WishlistItemCard } from '@/components/features/WishlistItem.card';
-import { WishlistItemList } from '@/components/features/WishlistItem.list';
-import { WishlistItemVersionCard } from '@/components/features/WishlistItemVersion.card';
-import { WishlistItemVersionList } from '@/components/features/WishlistItemVersion.list';
+import { CollectionCard } from '@/components/features/Collection.card';
+import { CollectionList } from '@/components/features/Collection.list';
+import { ItemCard } from '@/components/features/Item.card';
+import { ItemList } from '@/components/features/Item.list';
+import { ItemVersionCard } from '@/components/features/ItemVersion.card';
+import { ItemVersionList } from '@/components/features/ItemVersion.list';
+import { WishlistTrackerButton } from '@/components/features/WishlistTracker.button';
 import { CollectionInspector } from '@/components/inspectors/Collection.inspector';
 import { ItemInspector } from '@/components/inspectors/Item.inspector';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useWishlistViewMode } from '@/contexts/WishlistViewModeContext';
 import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { usePinchViewMode } from '@/hooks/use-pinch-view-mode';
+import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { shouldRefreshForTopic, subscribeInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { billingApi, tradingApi, wikiApi } from '@collexionis/lib';
 import type { PlanInfo, TokenBalance } from '@collexionis/lib';
@@ -63,7 +65,7 @@ export default function Screen() {
   const isFocused = useIsFocused();
   const { user, actorId } = useAuth();
   const userId = useMemo(() => actorId || user?.id || null, [actorId, user?.id]);
-  const { contentTopInset, menuHeight } = useTabLayer();
+  const { contentTopInset, menuHeight, screenHeight } = useTabLayer();
   const { viewMode, setViewMode } = useWishlistViewMode();
   const density = width < 360 ? 'xs' : width < 420 ? 'sm' : 'md';
   const isXs = density === 'xs';
@@ -82,8 +84,42 @@ export default function Screen() {
     setMode: (mode) => setViewMode(mode === 'checklist' ? 'list' : mode),
     allowedModes: ['card', 'list'],
   });
-  const listHeaderSpacer = useMemo(() => <View style={{ height: contentTopInset }} />, [contentTopInset]);
+  const globalTopInset = useMemo(
+    () => getGlobalTabPreContentInset(contentTopInset, screenHeight),
+    [contentTopInset, screenHeight],
+  );
+  const listHeaderSpacer = useMemo(() => <View style={{ height: globalTopInset }} />, [globalTopInset]);
   const listFooterSpacer = useMemo(() => <View style={{ height: menuHeight }} />, [menuHeight]);
+  const buildCollectionItemsParams = useCallback((raw: {
+    collectionId?: string | number;
+    collectionName?: string;
+    ownedItemsCount?: unknown;
+    totalItemsCount?: unknown;
+    copiesCount?: unknown;
+  }) => {
+    const collectionId = String(raw?.collectionId || '').trim();
+    const collectionName = raw?.collectionName;
+    const params: Record<string, string> = {
+      collectionId,
+      collectionName: String(collectionName || ''),
+    };
+
+    const owned = Number(raw?.ownedItemsCount);
+    const total = Number(raw?.totalItemsCount);
+    const copies = Number(raw?.copiesCount);
+
+    if (Number.isFinite(owned) && owned >= 0) {
+      params.initialOwnedItems = String(Math.round(owned));
+    }
+    if (Number.isFinite(total) && total >= 0) {
+      params.initialTotalItems = String(Math.round(total));
+    }
+    if (Number.isFinite(copies) && copies >= 0) {
+      params.initialCopiesCount = String(Math.round(copies));
+    }
+
+    return params;
+  }, []);
 
   // ── Advisor / Agent state ──────────────────────────────────────────────────
   const [advisorOpen, setAdvisorOpen] = useState(false);
@@ -331,37 +367,48 @@ export default function Screen() {
       const collectionId = details.id;
 
       return (
-        <WishlistCollectionCard
-          name={name}
-          tagName={
-            details.collectionTag?.name ||
-            details.tagName ||
-            details.collectionTagName
-          }
-          imageUrl={details.imageUrl}
-          manufacturer={details.publisherName}
-          year={details.year}
-          size={isSingleColumn ? 'md' : 'compact'}
-          cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
-          imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
-          containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
-          trackerEnabled={item.trackerEnabled}
-          onToggleTracker={() => void toggleTrackerForEntry(item)}
-          onSelect={() => {
-            if (!collectionId) return;
-            router.push({
-              pathname: '/MyItems',
-              params: { collectionId: String(collectionId), collectionName: name },
-            } as any);
-          }}
-          onLongPress={(event) =>
-            handleOpenCollectionInspector(item, {
-              x: event.nativeEvent.pageX,
-              y: event.nativeEvent.pageY,
-            })
-          }
-          delayLongPress={500}
-        />
+        <View style={styles.entryShell}>
+          <CollectionCard
+            name={name}
+            tagName={
+              details.collectionTag?.name ||
+              details.tagName ||
+              details.collectionTagName
+            }
+            imageUrl={details.imageUrl}
+            manufacturer={details.publisherName}
+            year={details.year}
+            size={isSingleColumn ? 'md' : 'compact'}
+            cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
+            imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
+            containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
+            nickname={undefined}
+            statusLabel={undefined}
+            onSelect={() => {
+              if (!collectionId) return;
+              router.push({
+                pathname: '/CollectionItems',
+                params: buildCollectionItemsParams({
+                  collectionId: String(collectionId),
+                  collectionName: name,
+                  ownedItemsCount: details.ownedItemsCount,
+                  totalItemsCount: details.totalItemsCount ?? details.collection?.totalItems,
+                  copiesCount: details.copiesCount,
+                }),
+              } as any);
+            }}
+            onLongPress={(event) =>
+              handleOpenCollectionInspector(item, {
+                x: event.nativeEvent.pageX,
+                y: event.nativeEvent.pageY,
+              })
+            }
+            delayLongPress={180}
+          />
+          <View style={styles.trackerWrapCard}>
+            <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} />
+          </View>
+        </View>
       );
     }
 
@@ -377,7 +424,46 @@ export default function Screen() {
 
     if (isVersion) {
       return (
-        <WishlistItemVersionCard
+        <View style={styles.entryShell}>
+          <ItemVersionCard
+            name={displayName}
+            number={displayNumber}
+            imageUrl={details.imageUrl}
+            collectionName={collectionName}
+            manufacturer={publisherName}
+            year={publicationYear}
+            condition={condition}
+            rarity={details.rarity}
+            size={isSingleColumn ? 'md' : 'compact'}
+            cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
+            imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
+            containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
+            owned={false}
+            onSelect={() => {
+              if (!collectionId) return;
+              router.push({
+                pathname: '/CollectionItems',
+                params: buildCollectionItemsParams({ collectionId: String(collectionId), collectionName }),
+              } as any);
+            }}
+            onLongPress={(event) =>
+              handleOpenItemInspector(item, {
+                x: event.nativeEvent.pageX,
+                y: event.nativeEvent.pageY,
+              })
+            }
+            delayLongPress={180}
+          />
+          <View style={styles.trackerWrapCard}>
+            <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} />
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.entryShell}>
+        <ItemCard
           name={displayName}
           number={displayNumber}
           imageUrl={details.imageUrl}
@@ -390,13 +476,14 @@ export default function Screen() {
           cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
           imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
           containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
-          trackerEnabled={item.trackerEnabled}
-          onToggleTracker={() => void toggleTrackerForEntry(item)}
+          nickname={undefined}
+          statusLabel={undefined}
+          owned={false}
           onSelect={() => {
             if (!collectionId) return;
             router.push({
-              pathname: '/MyItems',
-              params: { collectionId: String(collectionId), collectionName },
+              pathname: '/CollectionItems',
+              params: buildCollectionItemsParams({ collectionId: String(collectionId), collectionName }),
             } as any);
           }}
           onLongPress={(event) =>
@@ -405,42 +492,12 @@ export default function Screen() {
               y: event.nativeEvent.pageY,
             })
           }
-          delayLongPress={500}
+          delayLongPress={180}
         />
-      );
-    }
-
-    return (
-      <WishlistItemCard
-        name={displayName}
-        number={displayNumber}
-        imageUrl={details.imageUrl}
-        collectionName={collectionName}
-        manufacturer={publisherName}
-        year={publicationYear}
-        condition={condition}
-        rarity={details.rarity}
-        size={isSingleColumn ? 'md' : 'compact'}
-        cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
-        imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
-        containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
-        trackerEnabled={item.trackerEnabled}
-        onToggleTracker={() => void toggleTrackerForEntry(item)}
-        onSelect={() => {
-          if (!collectionId) return;
-          router.push({
-            pathname: '/MyItems',
-            params: { collectionId: String(collectionId), collectionName },
-          } as any);
-        }}
-        onLongPress={(event) =>
-          handleOpenItemInspector(item, {
-            x: event.nativeEvent.pageX,
-            y: event.nativeEvent.pageY,
-          })
-        }
-        delayLongPress={500}
-      />
+        <View style={styles.trackerWrapCard}>
+          <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} />
+        </View>
+      </View>
     );
   };
 
@@ -450,37 +507,47 @@ export default function Screen() {
       const id = String(details.id || item.key);
 
       return (
-        <WishlistCollectionList
-          id={id}
-          name={details.name}
-          tagName={
-            details.collectionTag?.name ||
-            details.tagName ||
-            details.collectionTagName
-          }
-          imageUrl={details.imageUrl}
-          manufacturer={details.publisherName}
-          year={details.year}
-          density={density}
-          trackerEnabled={item.trackerEnabled}
-          onToggleTracker={() => void toggleTrackerForEntry(item)}
-          onSelect={() => {
-            const collectionId = details.id;
-            const collectionName = details.name;
-            if (!collectionId) return;
-            router.push({
-              pathname: '/MyItems',
-              params: { collectionId: String(collectionId), collectionName },
-            } as any);
-          }}
-          onLongPress={(event) =>
-            handleOpenCollectionInspector(item, {
-              x: event.nativeEvent.pageX,
-              y: event.nativeEvent.pageY,
-            })
-          }
-          delayLongPress={500}
-        />
+        <View style={styles.entryShellList}>
+          <CollectionList
+            id={id}
+            name={details.name}
+            tagName={
+              details.collectionTag?.name ||
+              details.tagName ||
+              details.collectionTagName
+            }
+            imageUrl={details.imageUrl}
+            manufacturer={details.publisherName}
+            year={details.year}
+            density={density}
+            nickname={undefined}
+            onSelect={() => {
+              const collectionId = details.id;
+              const collectionName = details.name;
+              if (!collectionId) return;
+              router.push({
+                pathname: '/CollectionItems',
+                params: buildCollectionItemsParams({
+                  collectionId: String(collectionId),
+                  collectionName,
+                  ownedItemsCount: details.ownedItemsCount,
+                  totalItemsCount: details.totalItemsCount ?? details.collection?.totalItems,
+                  copiesCount: details.copiesCount,
+                }),
+              } as any);
+            }}
+            onLongPress={(event) =>
+              handleOpenCollectionInspector(item, {
+                x: event.nativeEvent.pageX,
+                y: event.nativeEvent.pageY,
+              })
+            }
+            delayLongPress={180}
+          />
+          <View style={styles.trackerWrapList}>
+            <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} compact />
+          </View>
+        </View>
       );
     }
 
@@ -496,7 +563,44 @@ export default function Screen() {
 
     if (isVersion) {
       return (
-        <WishlistItemVersionList
+        <View style={styles.entryShellList}>
+          <ItemVersionList
+            id={String(details.id || item.targetId || item.key)}
+            name={displayName}
+            number={displayNumber}
+            imageUrl={details.imageUrl}
+            collectionName={collectionName}
+            manufacturer={publisherName}
+            year={publicationYear}
+            condition={condition}
+            rarity={details.rarity}
+            density={density}
+            userStatus="WISHLISTED"
+            onSelect={() => {
+              if (!collectionId) return;
+              router.push({
+                pathname: '/CollectionItems',
+                params: buildCollectionItemsParams({ collectionId: String(collectionId), collectionName }),
+              } as any);
+            }}
+            onLongPress={(event) =>
+              handleOpenItemInspector(item, {
+                x: event.nativeEvent.pageX,
+                y: event.nativeEvent.pageY,
+              })
+            }
+            delayLongPress={180}
+          />
+          <View style={styles.trackerWrapList}>
+            <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} compact />
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.entryShellList}>
+        <ItemList
           id={String(details.id || item.targetId || item.key)}
           name={displayName}
           number={displayNumber}
@@ -507,13 +611,14 @@ export default function Screen() {
           condition={condition}
           rarity={details.rarity}
           density={density}
-          trackerEnabled={item.trackerEnabled}
-          onToggleTracker={() => void toggleTrackerForEntry(item)}
+          nickname={undefined}
+          statusLabel={undefined}
+          userStatus="WISHLISTED"
           onSelect={() => {
             if (!collectionId) return;
             router.push({
-              pathname: '/MyItems',
-              params: { collectionId: String(collectionId), collectionName },
+              pathname: '/CollectionItems',
+              params: buildCollectionItemsParams({ collectionId: String(collectionId), collectionName }),
             } as any);
           }}
           onLongPress={(event) =>
@@ -522,40 +627,12 @@ export default function Screen() {
               y: event.nativeEvent.pageY,
             })
           }
-          delayLongPress={500}
+          delayLongPress={180}
         />
-      );
-    }
-
-    return (
-      <WishlistItemList
-        id={String(details.id || item.targetId || item.key)}
-        name={displayName}
-        number={displayNumber}
-        imageUrl={details.imageUrl}
-        collectionName={collectionName}
-        manufacturer={publisherName}
-        year={publicationYear}
-        condition={condition}
-        rarity={details.rarity}
-        density={density}
-        trackerEnabled={item.trackerEnabled}
-        onToggleTracker={() => void toggleTrackerForEntry(item)}
-        onSelect={() => {
-          if (!collectionId) return;
-          router.push({
-            pathname: '/MyItems',
-            params: { collectionId: String(collectionId), collectionName },
-          } as any);
-        }}
-        onLongPress={(event) =>
-          handleOpenItemInspector(item, {
-            x: event.nativeEvent.pageX,
-            y: event.nativeEvent.pageY,
-          })
-        }
-        delayLongPress={500}
-      />
+        <View style={styles.trackerWrapList}>
+          <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} compact />
+        </View>
+      </View>
     );
   };
 
@@ -962,8 +1039,20 @@ const styles = StyleSheet.create({
   entryShell: {
     position: 'relative',
   },
+  trackerWrapCard: {
+    position: 'absolute',
+    right: 8,
+    bottom: 8,
+    zIndex: 7,
+  },
   entryShellList: {
     position: 'relative',
     marginBottom: 2,
+  },
+  trackerWrapList: {
+    position: 'absolute',
+    right: 8,
+    top: 6,
+    zIndex: 7,
   },
 });

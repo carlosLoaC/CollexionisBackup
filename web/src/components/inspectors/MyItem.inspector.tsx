@@ -77,7 +77,6 @@ function buildInventoryImageInputs(images: string[]) {
     isPrimary: index === 0,
     sortOrder: index,
     visibility: 'OWNER_ONLY' as const,
-    source: 'collector_upload',
   }));
 }
 
@@ -240,9 +239,9 @@ export function MyItemInspector({
         value,
         `Actualización de ${label} desde inspector de items`,
         {
-          entityType: 'ITEM',
-          tableName: 'Item',
-          entityId: String(entityId),
+          EntityType: 'ITEM',
+          TableName: 'Item',
+          EntityId: String(entityId),
         },
       );
 
@@ -296,7 +295,7 @@ export function MyItemInspector({
       const newStatus = currentlyActive ? 'Active' : statusMap[type];
 
       await inventoryApi.updateInventoryItem(targetItemId, {
-        status: newStatus,
+        Status: newStatus,
       });
 
       const newMarketStatus: MarketStatus = {
@@ -364,7 +363,7 @@ export function MyItemInspector({
     setIsAdding(true);
     try {
       if (status === 'Active' && resolvedStatus === 'InWishlist' && targetItemId) {
-        await inventoryApi.updateInventoryItem(targetItemId, { status: 'Active' });
+        await inventoryApi.updateInventoryItem(targetItemId, { Status: 'Active' });
         if (setInspectorData) {
           const currentData = inspectorData || {};
           const updatedItems = Array.isArray(currentData.userItems)
@@ -489,15 +488,15 @@ export function MyItemInspector({
     try {
       const fileContent = await fileToBase64(file);
       const upload = await storageApi.upload({
-        scope: 'itemImage',
-        entityId: resolvedItemId,
-        fileName: file.name,
-        mimeType: file.type || 'image/jpeg',
-        file: fileContent,
-        makePublic: true,
+        Scope: 'itemImage',
+        EntityId: resolvedItemId,
+        FileName: file.name,
+        MimeType: file.type || 'image/jpeg',
+        File: fileContent,
+        MakePublic: true,
       });
 
-      const uploadedUrl = upload.publicUrl || upload.signedUrl;
+      const uploadedUrl = upload.PublicUrl || upload.SignedUrl;
       if (!uploadedUrl) {
         throw new Error('No se obtuvo URL pública de la imagen cargada.');
       }
@@ -508,12 +507,12 @@ export function MyItemInspector({
           buildCatalogImageSuggestionPayload(uploadedUrl).catalogImages,
           'Usuario sugiere nueva imagen para la plantilla del item',
           {
-            entityType: 'ITEM',
-            tableName: 'Item',
-            entityId: String(resolvedItemId),
-            oldValue: imageUrl || undefined,
-            newValueOverride: uploadedUrl,
-            payload: buildCatalogImageSuggestionPayload(uploadedUrl),
+            EntityType: 'ITEM',
+            TableName: 'Item',
+            EntityId: String(resolvedItemId),
+            OldValue: imageUrl || undefined,
+            NewValueOverride: uploadedUrl,
+            Payload: buildCatalogImageSuggestionPayload(uploadedUrl),
           },
         );
         alert('Sugerencia de imagen enviada a governance.');
@@ -523,9 +522,9 @@ export function MyItemInspector({
       const nextImages = Array.from(new Set([...inventoryImages, uploadedUrl]));
       const legacyPayload = buildInventoryImagesPayload(nextImages);
       await inventoryApi.updateInventoryItem(String(targetItemId), {
-        storageReference: legacyPayload,
-        inventoryPrimaryImageUrl: nextImages[0],
-        inventoryImages: buildInventoryImageInputs(nextImages),
+        StorageReference: legacyPayload,
+        InventoryPrimaryImageUrl: nextImages[0],
+        InventoryImages: buildInventoryImageInputs(nextImages),
       });
       setInventoryImages(nextImages);
 
@@ -536,7 +535,6 @@ export function MyItemInspector({
               idx === copyIndex
                 ? ({
                     ...item,
-                    storageReference: legacyPayload,
                     StorageReference: legacyPayload,
                     inventoryPrimaryImageUrl: nextImages[0],
                     inventoryImages: buildInventoryImageInputs(nextImages),

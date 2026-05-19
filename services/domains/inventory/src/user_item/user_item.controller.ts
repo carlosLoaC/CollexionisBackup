@@ -6,19 +6,24 @@ import {
     OwnershipStatus,
     UpdateUserItemDto,
 } from '@collexionis/lib/dtos';
+import { NotificationType } from '@collexionis/lib/enums';
+import { dispatchSystemNotification } from '@collexionis/lib/nestjs';
 import {
     Body,
     Controller,
     Delete,
   ForbiddenException,
     Get,
+  Headers,
     HttpCode,
     HttpStatus,
+  Logger,
     Param,
     Patch,
     Post,
     Query,
-    Req
+    Req,
+  UnauthorizedException
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
@@ -28,7 +33,75 @@ import { UserItemService } from './user_item.service';
 @ApiTags('inventory/user-items')
 @Controller('inventory/user-items')
 export class UserItemController {
+  private readonly logger = new Logger(UserItemController.name);
+
   constructor(private readonly userItemService: UserItemService) {}
+
+  /**
+   * Internal endpoint: flag every classified-or-unclassified copy of an Item
+   * as `Unclassified`, so the owner re-picks the appropriate ItemVersion.
+   *
+   * Triggered by wiki/governance after a NEW ItemVersion is approved for an
+   * Item that already has UserItems in circulation. Auth: x-system-key header.
+   *
+   * Side effect: dispatches `INVENTORY_NEEDS_RECLASSIFICATION` push to every
+   * affected owner so the mobile UI can surface the aura/pulse pattern in the
+   * Variants tab.
+   */
+  @Post('internal/mark-reclassification')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Internal: mark item copies as Unclassified after a new version is approved' })
+  @ApiResponse({ status: 200, description: 'Reclassification triggered' })
+  async markReclassification(
+    @Headers('x-system-key') systemKey: string,
+    @Body() body: { itemId: string; itemVersionId?: string; actorId?: string },
+  ) {
+    const expected = process.env.SYSTEM_API_KEY || '';
+    if (!expected || String(systemKey || '').trim() !== expected) {
+      throw new UnauthorizedException('Invalid system key');
+    }
+
+    const itemId = String(body?.itemId || '').trim();
+    if (!itemId) {
+      throw new ForbiddenException('itemId is required');
+    }
+
+    const affected = await this.userItemService.markItemsForReclassification(
+      itemId,
+      body?.actorId,
+    );
+
+    // Fire-and-forget per-user notification. Notifications are
+    // informational; failure must not break the governance approval flow.
+    if (affected.length > 0) {
+      void dispatchSystemNotification(
+        {
+          recipientIds: affected.map((row) => row.userId),
+          type: NotificationType.INVENTORY_NEEDS_RECLASSIFICATION,
+          title: 'Nueva versión disponible',
+          body: 'Se aprobó una nueva variante de un item que tienes. Toca para clasificarlo.',
+          actionUrl: `collexionis://variants?itemId=${encodeURIComponent(itemId)}`,
+          pushData: {
+            type: NotificationType.INVENTORY_NEEDS_RECLASSIFICATION,
+            itemId,
+            itemVersionId: body?.itemVersionId ?? null,
+          },
+        },
+        {
+          logger: {
+            warn: (message: string) =>
+              this.logger.warn(`[reclassification:notify] ${message}`),
+          },
+        },
+      ).catch((err) =>
+        this.logger.warn(
+          `[reclassification:notify] dispatch failed: ${err instanceof Error ? err.message : String(err)}`,
+        ),
+      );
+    }
+
+    return { ok: true, affectedUsers: affected.length, totalCopies: affected.reduce((s, r) => s + r.count, 0) };
+  }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -89,6 +162,7 @@ export class UserItemController {
     @Query('limit') limit?: string,
     @Query('userCollectionId') userCollectionId?: string,
     @Query('collectionId') collectionId?: string,
+    @Query('itemId') itemId?: string,
     @Query('status') status?: OwnershipStatus,
     @Query('condition') condition?: ItemCondition,
     @Query('acquisitionType') acquisitionType?: AcquisitionType,
@@ -109,6 +183,7 @@ export class UserItemController {
         limit: parsedLimit,
         userCollectionId,
         collectionId,
+        itemId,
       },
     );
   }
@@ -214,5 +289,56 @@ export class UserItemController {
     @Param('acquisitionType') acquisitionType: AcquisitionType,
   ) {
     return this.userItemService.findByAcquisitionType(acquisitionType);
+  }
+
+  @Post(':id/move')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Move a UserItem to another UserCollection of the same template' })
+  @ApiResponse({ status: 200, description: 'Item moved' })
+  async moveItem(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: { targetUserCollectionId: string },
+  ) {
+    const actorId = resolveActorId(req);
+    const target = String(body?.targetUserCollectionId || '').trim();
+    if (!target) {
+      throw new ForbiddenException('targetUserCollectionId is required');
+    }
+    return this.userItemService.moveToUserCollection(id, target, actorId);
+  }
+
+  @Post(':id/gift')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Gift a UserItem to another actor (friend or clan member)' })
+  @ApiResponse({ status: 200, description: 'Item gifted' })
+  async giftItem(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: { recipientActorId: string },
+  ) {
+    const actorId = resolveActorId(req);
+    const recipient = String(body?.recipientActorId || '').trim();
+    if (!recipient) {
+      throw new ForbiddenException('recipientActorId is required');
+    }
+    return this.userItemService.giftToActor(id, recipient, actorId);
+  }
+
+  @Patch(':id/purchase-price')
+  @ApiOperation({ summary: 'Set the per-item purchase price (appraisal)' })
+  @ApiResponse({ status: 200, description: 'Purchase price updated' })
+  async setPurchasePrice(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: { price: number | null; currency?: string },
+  ) {
+    const actorId = resolveActorId(req);
+    const rawPrice = body?.price;
+    const price = rawPrice === null || rawPrice === undefined ? null : Number(rawPrice);
+    if (price !== null && (!Number.isFinite(price) || price < 0)) {
+      throw new ForbiddenException('Invalid price');
+    }
+    return this.userItemService.setPurchasePrice(id, price, body?.currency, actorId);
   }
 }

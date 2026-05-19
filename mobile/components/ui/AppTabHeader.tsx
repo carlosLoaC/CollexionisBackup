@@ -32,7 +32,9 @@ function resolveTabTitle(
   return fallbackLabel || key;
 }
 
-function resolveSuggestTitle(suggestType: 'collection' | 'item' | 'itemVersion'): string {
+function resolveSuggestTitle(suggestType: 'collection' | 'item' | 'itemVersion' | 'collectionTag' | 'publisher'): string {
+  if (suggestType === 'collectionTag') return 'suggest.titleCollectionTag';
+  if (suggestType === 'publisher') return 'suggest.titlePublisher';
   if (suggestType === 'item') return 'suggest.titleItem';
   if (suggestType === 'itemVersion') return 'suggest.titleItemVersion';
   return 'suggest.titleCollection';
@@ -61,7 +63,7 @@ export function AppTabHeader() {
     if (activeTab === 'Suggest') {
       return resolveSuggestTitle(suggestType);
     }
-    if (activeTab === 'MyItems') {
+    if (activeTab === 'CollectionItems') {
       const collectionName = String(globalParams?.collectionName || '').trim();
       if (collectionName) return collectionName;
     }

@@ -10,15 +10,15 @@ import { CompanyProfileWelcome } from '@/components/welcome/CompanyProfile.welco
 import { ConversationsWelcome } from '@/components/welcome/Conversations.welcome';
 import { CustomersWelcome } from '@/components/welcome/Customers.welcome';
 import { DashboardWelcome } from '@/components/welcome/Dashboard.welcome';
-import { DiscoverWelcome } from '@/components/welcome/Discover.welcome';
+import { ExplorarWelcome } from '@/components/welcome/Explorar.welcome';
 import { EmployeesWelcome } from '@/components/welcome/Employees.welcome';
 import { HealthWelcome } from '@/components/welcome/Health.welcome';
 import { HomeWelcome } from '@/components/welcome/Home.welcome';
 import { ItemsWelcome } from '@/components/welcome/Items.welcome';
 import { LicensesWelcome } from '@/components/welcome/Licenses.welcome';
 import { MetricsWelcome } from '@/components/welcome/Metrics.welcome';
-import { MyCollectionsWelcome } from '@/components/welcome/MyCollections.welcome';
-import { MyItemsWelcome } from '@/components/welcome/MyItems.welcome';
+import { LibraryWelcome } from '@/components/welcome/Library.welcome';
+import { CollectionItemsWelcome } from '@/components/welcome/CollectionItems.welcome';
 import { MyShowcaseWelcome } from '@/components/welcome/MyShowcase.welcome';
 import { NotificationsWelcome } from '@/components/welcome/Notifications.welcome';
 import { OffersWelcome } from '@/components/welcome/Offers.welcome';
@@ -56,8 +56,8 @@ const REGISTRY: Record<string, WelcomeContent> = {
   Wiki: WikiWelcome,
   Votations: VotationsWelcome,
   Wishlist: WishlistWelcome,
-  MyCollections: MyCollectionsWelcome,
-  MyItems: MyItemsWelcome,
+  Library: LibraryWelcome,
+  CollectionItems: CollectionItemsWelcome,
   MyShowcase: MyShowcaseWelcome,
   PublicShowcase: PublicShowcaseWelcome,
   Preferences: PreferencesWelcome,
@@ -67,7 +67,7 @@ const REGISTRY: Record<string, WelcomeContent> = {
   Transactions: TransactionsWelcome,
   Offers: OffersWelcome,
   Dashboard: DashboardWelcome,
-  Discover: DiscoverWelcome,
+  Explorar: ExplorarWelcome,
   Items: ItemsWelcome,
   Reputation: ReputationWelcome,
   Trades: TradesWelcome,

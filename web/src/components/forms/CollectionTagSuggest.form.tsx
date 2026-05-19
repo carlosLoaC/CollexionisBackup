@@ -89,13 +89,21 @@ export function CollectionTagSuggestForm({
     }
 
     try {
+      const payload = {
+        Name: formData.name,
+        Slug: formData.slug,
+        Description: formData.description || undefined,
+        CollectionTypeId: formData.collectionTypeId,
+        ParentTagId: formData.parentTagId,
+      };
+
       const response = await fetch('/api/wiki/collection-tags', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Actor-Id': actorId,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) {

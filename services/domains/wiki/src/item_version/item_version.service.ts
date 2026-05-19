@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 import { calculateRarityFromSignals, calculateValueSummary } from '../algorithms/rarity-valuation.util';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
@@ -8,13 +8,14 @@ import { evaluateSuggestionSimilarity } from '../wiki_suggestions/suggestion-sim
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
 
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
-const IMAGE_ORDER_BY = [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }, { createdAt: 'asc' as const }];
-const ITEM_VERSION_INCLUDE = {
-  catalogImages: { orderBy: IMAGE_ORDER_BY },
-};
+const INVENTORY_API_URL = process.env.INVENTORY_API_URL || 'http://localhost:3012';
+const SYSTEM_API_KEY = process.env.SYSTEM_API_KEY || '';
+const ITEM_VERSION_INCLUDE = {} as const;
 
 @Injectable()
 export class ItemVersionService {
+  private readonly logger = new Logger(ItemVersionService.name);
+
   constructor(private prisma: PrismaService) {}
 
   async findAll(itemId: string) {
@@ -35,8 +36,22 @@ export class ItemVersionService {
   }
 
   async create(data: any, userId?: string) {
+    const parentItem = await this.prisma.item.findUnique({
+      where: { id: data.ItemId },
+      select: {
+        year: true,
+        collection: {
+          select: { year: true },
+        },
+      },
+    });
+    const requestedYear = Number(data?.Year);
+    const resolvedVersionYear = Number.isFinite(requestedYear)
+      ? Math.trunc(requestedYear)
+      : (parentItem?.year ?? parentItem?.collection?.year ?? null);
+
     const existing = await this.prisma.itemVersion.findMany({
-      where: { itemId: data.itemId },
+      where: { itemId: data.ItemId },
       select: {
         id: true,
         versionName: true,
@@ -59,22 +74,22 @@ export class ItemVersionService {
 
     const similarity = await evaluateSuggestionSimilarity(
       {
-        itemId: data.itemId,
-        versionName: data.versionName,
-        versionCode: data.versionCode,
-        description: data.description,
-        colorVariant: data.colorVariant,
-        finish: data.finish,
-        serialNumberRange: data.serialNumberRange,
-        autographDetails: data.autographDetails,
-        gradingService: data.gradingService,
-        gradeValue: data.gradeValue,
-        estimatedValue: data.estimatedValue,
-        currency: data.currency,
-        numberingType: data.numberingType,
-        numberingRange: data.numberingRange,
-        rarity: data.rarity,
-        metadata: data.metadata,
+        itemId: data.ItemId,
+        versionName: data.VersionName,
+        versionCode: data.VersionCode,
+        description: data.Description,
+        colorVariant: data.ColorVariant,
+        finish: data.Finish,
+        serialNumberRange: data.SerialNumberRange,
+        autographDetails: data.AutographDetails,
+        gradingService: data.GradingService,
+        gradeValue: data.GradeValue,
+        estimatedValue: data.EstimatedValue,
+        currency: data.Currency,
+        numberingType: data.NumberingType,
+        numberingRange: data.NumberingRange,
+        rarity: data.Rarity,
+        metadata: data.Metadata,
       },
       existing.map((entry) => ({
         id: entry.id,
@@ -89,7 +104,7 @@ export class ItemVersionService {
       this.prisma,
       [
         ...existing.map((entry) => Number(entry.estimatedValue ?? 0)),
-        Number(data.estimatedValue ?? 0),
+        Number(data.EstimatedValue ?? 0),
       ],
     );
 
@@ -97,28 +112,29 @@ export class ItemVersionService {
       totalOwners: 0,
       totalListings: 0,
       popularityScore: 0,
-      estimatedValue: Number(data.estimatedValue ?? valueSummary.avg ?? 0),
+      estimatedValue: Number(data.EstimatedValue ?? valueSummary.avg ?? 0),
     });
 
     const version = await this.prisma.itemVersion.create({
       data: {
-        itemId: data.itemId,
-        versionName: data.versionName,
-        versionCode: data.versionCode || '',
-        slug: data.slug || this.generateSlug(data.versionName),
-        description: data.description,
-        imageUrl: data.imageUrl,
-        rarity: data.rarity || computedRarity,
-        colorVariant: data.colorVariant,
-        finish: data.finish,
-        serialNumberRange: data.serialNumberRange,
-        autographDetails: data.autographDetails,
-        gradingService: data.gradingService,
-        gradeValue: data.gradeValue,
-        estimatedValue: data.estimatedValue,
-        currency: data.currency ?? 'USD',
+        itemId: data.ItemId,
+        versionName: data.VersionName,
+        versionCode: data.VersionCode || '',
+        slug: data.Slug || this.generateSlug(data.VersionName),
+        description: data.Description,
+        imageUrl: data.ImageUrl,
+        rarity: data.Rarity || computedRarity,
+        year: resolvedVersionYear,
+        colorVariant: data.ColorVariant,
+        finish: data.Finish,
+        serialNumberRange: data.SerialNumberRange,
+        autographDetails: data.AutographDetails,
+        gradingService: data.GradingService,
+        gradeValue: data.GradeValue,
+        estimatedValue: data.EstimatedValue,
+        currency: data.Currency ?? 'USD',
         metadata: {
-          ...(data.metadata ?? {}),
+          ...(data.Metadata ?? {}),
           valueSummary,
           rarityComputed: computedRarity,
         },
@@ -126,39 +142,85 @@ export class ItemVersionService {
         suggestionStatus: creationState.status,
         similarityMatches: similarity.matches as any,
         approvedAt: creationState.status === SuggestionStatus.APPROVED ? new Date() : null,
-        numberingType: data.numberingType,
-        numberingRange: data.numberingRange,
+        numberingType: data.NumberingType,
+        numberingRange: data.NumberingRange,
       },
       include: ITEM_VERSION_INCLUDE,
     });
 
     await this.syncVersionCatalogImages(version.id, data);
     const refreshedVersion = await this.prisma.itemVersion.findUnique({ where: { id: version.id }, include: ITEM_VERSION_INCLUDE });
+
+    // When a brand-new ItemVersion is auto-approved (no governance vote
+    // required), every existing UserItem of the parent Item that is NOT yet
+    // pinned to a specific ItemVersionId must be flagged for reclassification
+    // so the owner can pick the right variant. Mirrors the `New` aura/pulse
+    // pattern in mobile via the `Unclassified` ownership status.
+    if (creationState.status === SuggestionStatus.APPROVED) {
+      void this.notifyInventoryReclassification(data.ItemId, version.id, userId).catch((err) =>
+        this.logger.warn(
+          `[itemVersion.create] reclassification dispatch failed: ${err instanceof Error ? err.message : String(err)}`,
+        ),
+      );
+    }
+
     return this.enrichVersion(refreshedVersion);
+  }
+
+  /**
+   * Fire-and-forget call to inventory service to flag UserItems of `itemId`
+   * as `Unclassified`. Never throws — failure is logged and ignored so the
+   * wiki create flow stays atomic from the caller's perspective.
+   */
+  private async notifyInventoryReclassification(
+    itemId: string,
+    itemVersionId: string,
+    actorId?: string,
+  ): Promise<void> {
+    if (!INVENTORY_API_URL) return;
+    const url = `${INVENTORY_API_URL.replace(/\/$/, '')}/api/inventory/user-items/internal/mark-reclassification`;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (SYSTEM_API_KEY) headers['x-system-key'] = SYSTEM_API_KEY;
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ itemId, itemVersionId, actorId: actorId ?? null }),
+      // Render cold-start safe (~60s wake) for inter-service call.
+      signal: AbortSignal.timeout(90_000),
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      this.logger.warn(
+        `[itemVersion.create] inventory reclassification responded ${response.status}: ${text}`,
+      );
+    }
   }
 
   async update(id: string, data: any) {
     await this.prisma.itemVersion.update({
       where: { id },
       data: {
-        versionName: data.versionName,
-        versionCode: data.versionCode,
-        slug: data.slug,
-        description: data.description,
-        imageUrl: data.imageUrl,
-        rarity: data.rarity,
-        colorVariant: data.colorVariant,
-        finish: data.finish,
-        serialNumberRange: data.serialNumberRange,
-        autographDetails: data.autographDetails,
-        gradingService: data.gradingService,
-        gradeValue: data.gradeValue,
-        estimatedValue: data.estimatedValue,
-        currency: data.currency,
-        metadata: data.metadata,
+        versionName: data.VersionName,
+        versionCode: data.VersionCode,
+        slug: data.Slug,
+        description: data.Description,
+        imageUrl: data.ImageUrl,
+        rarity: data.Rarity,
+        year: data.Year,
+        colorVariant: data.ColorVariant,
+        finish: data.Finish,
+        serialNumberRange: data.SerialNumberRange,
+        autographDetails: data.AutographDetails,
+        gradingService: data.GradingService,
+        gradeValue: data.GradeValue,
+        estimatedValue: data.EstimatedValue,
+        currency: data.Currency,
+        metadata: data.Metadata,
         updatedAt: new Date(),
-        numberingType: data.numberingType,
-        numberingRange: data.numberingRange,
+        numberingType: data.NumberingType,
+        numberingRange: data.NumberingRange,
       },
     });
 
@@ -170,7 +232,6 @@ export class ItemVersionService {
   async updateWithSuggestionLogic(id: string, data: any, actorId?: string) {
     const current = await this.prisma.itemVersion.findUnique({
       where: { id },
-      include: { catalogImages: { orderBy: IMAGE_ORDER_BY } },
     });
     if (!current) throw new BadRequestException(`ItemVersion ${id} not found`);
 
@@ -197,13 +258,12 @@ export class ItemVersionService {
 
     if (hasCatalogImageMutation(data)) {
       const catalogImages = buildCatalogImagesPayload(data);
-      const hasExistingCatalogImage = Boolean(current.imageUrl || current.catalogImages?.length);
+      const hasExistingCatalogImage = Boolean(current.imageUrl);
 
       if (!hasExistingCatalogImage) {
         directCatalogImageUpdate = {
           imageUrl: catalogImages[0]?.url,
           primaryImageUrl: catalogImages[0]?.url,
-          catalogImages,
         };
       } else {
         try {
@@ -218,23 +278,23 @@ export class ItemVersionService {
             body: JSON.stringify({
               entityType: 'ITEM_VERSION',
               tableName: 'ItemVersion',
-              fieldName: 'catalogImages',
+              fieldName: 'imageUrl',
               entityId: id,
               oldValue: current.imageUrl || null,
               newValue: catalogImages[0]?.url || null,
               payload: {
-                operation: 'REPLACE_CATALOG_IMAGES',
-                catalogImages,
+                operation: 'REPLACE_PRIMARY_IMAGE',
+                imageUrl: catalogImages[0]?.url || null,
               },
             }),
           });
 
           if (!response.ok) {
             const details = await response.text().catch(() => '');
-            governanceErrors.push(`catalogImages: ${response.status}${details ? ` ${details}` : ''}`);
+            governanceErrors.push(`imageUrl: ${response.status}${details ? ` ${details}` : ''}`);
           }
         } catch (e) {
-          governanceErrors.push(`catalogImages: ${e instanceof Error ? e.message : 'request failed'}`);
+          governanceErrors.push(`imageUrl: ${e instanceof Error ? e.message : 'request failed'}`);
         }
       }
     }
@@ -311,27 +371,11 @@ export class ItemVersionService {
     if (!hasCatalogImageMutation(data)) return;
 
     const images = buildCatalogImagesPayload(data);
-    await this.prisma.itemVersionImage.deleteMany({ where: { itemVersionId } });
-
-    if (!images.length) {
-      await this.prisma.itemVersion.update({ where: { id: itemVersionId }, data: { imageUrl: null } });
-      return;
-    }
-
-    await this.prisma.itemVersionImage.createMany({
-      data: images.map((image) => ({
-        itemVersionId,
-        url: image.url,
-        thumbnailUrl: image.thumbnailUrl,
-        altText: image.altText,
-        caption: image.caption,
-        sortOrder: image.sortOrder,
-        isPrimary: image.isPrimary,
-      })),
-    });
-
     const primaryImage = images.find((image) => image.isPrimary) || images[0];
-    await this.prisma.itemVersion.update({ where: { id: itemVersionId }, data: { imageUrl: primaryImage?.url || null } });
+    await this.prisma.itemVersion.update({
+      where: { id: itemVersionId },
+      data: { imageUrl: primaryImage?.url ?? null },
+    });
   }
 
   private enrichVersion(version: any) {

@@ -131,11 +131,11 @@ export function CollectionTagAutocomplete({
     setSuggestError('');
     try {
       const newTag = await wikiApi.suggestCollectionTag({
-        name: query,
-        slug: query.toLowerCase().replace(/\s+/g, '-'),
-        description: suggestFormData.description || undefined,
-        collectionTypeId,
-        imageUrl: suggestFormData.imageUrl || undefined,
+        Name: query,
+        Slug: query.toLowerCase().replace(/\s+/g, '-'),
+        Description: suggestFormData.description || undefined,
+        CollectionTypeId: collectionTypeId,
+        ImageUrl: suggestFormData.imageUrl || undefined,
       });
 
       if (newTag?.id) {

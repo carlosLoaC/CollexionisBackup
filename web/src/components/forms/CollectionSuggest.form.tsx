@@ -103,22 +103,22 @@ export function CollectionSuggestForm({
 
       // collectionTagId es opcional
       const payload = {
-        collectionTypeId: formData.collectionTypeId,
-        publisherId: formData.publisherId,
-        name: formData.name.trim(),
-        slug: formData.slug.trim() || toSlug(formData.name),
-        collectionTagId: formData.collectionTagId || undefined,
-        description: formData.description?.trim() || undefined,
-        imageUrl: formData.imageUrl?.trim() || undefined,
-        year: Number.isFinite(Number(formData.year)) ? Number(formData.year) : undefined,
-        edition: formData.edition?.trim() || undefined,
-        series: formData.series?.trim() || undefined,
-        totalItems: formData.totalItems ? parseInt(formData.totalItems, 10) : undefined,
-        hasNumbering: Boolean(formData.hasNumbering),
-        numberingType: formData.hasNumbering ? formData.numberingType : 'NONE',
-        hasContainer: Boolean(formData.hasContainer),
-        containerType: formData.hasContainer ? formData.containerType || undefined : undefined,
-        suggestedBy: actorId,
+        CollectionTypeId: formData.collectionTypeId,
+        PublisherId: formData.publisherId,
+        Name: formData.name.trim(),
+        Slug: formData.slug.trim() || toSlug(formData.name),
+        CollectionTagId: formData.collectionTagId || undefined,
+        Description: formData.description?.trim() || undefined,
+        ImageUrl: formData.imageUrl?.trim() || undefined,
+        Year: Number.isFinite(Number(formData.year)) ? Number(formData.year) : undefined,
+        Edition: formData.edition?.trim() || undefined,
+        Series: formData.series?.trim() || undefined,
+        TotalItems: formData.totalItems ? parseInt(formData.totalItems, 10) : undefined,
+        HasNumbering: Boolean(formData.hasNumbering),
+        NumberingType: formData.hasNumbering ? formData.numberingType : 'NONE',
+        HasContainer: Boolean(formData.hasContainer),
+        ContainerType: formData.hasContainer ? formData.containerType || undefined : undefined,
+        SuggestedBy: actorId,
       };
 
       console.log('[CollectionSuggestForm] Submitting:', payload);

@@ -6,324 +6,324 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class TradingItemDto {
   @ApiProperty({ description: 'ID del registro de inventario (UserCollection o UserItem)' })
-  id: string;
+  Id: string;
 
   @ApiProperty({ enum: ['collection', 'item', 'itemVersion'], description: 'Tipo de entidad' })
-  type: 'collection' | 'item' | 'itemVersion';
+  Type: 'collection' | 'item' | 'itemVersion';
 
   @ApiProperty({ description: 'ID del usuario dueño del item' })
-  userId: string;
+  UserId: string;
 
   @ApiProperty({
     enum: ['ForSale', 'ForTrade', 'ForAuction', 'Trading'],
     description: 'Estado del item en trading',
   })
-  status: 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading';
+  Status: 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading';
 
   @ApiProperty({ description: 'ID de la entidad (CollectionId o ItemId)' })
-  entityId: string;
+  EntityId: string;
 
   @ApiProperty({ required: false, description: 'ID de colección asociada al listing' })
-  collectionId?: string;
+  CollectionId?: string;
 
   @ApiProperty({ description: 'Nombre del item o colección' })
-  name: string;
+  Name: string;
 
   @ApiProperty({ description: 'Slug del item o colección' })
-  slug: string;
+  Slug: string;
 
   @ApiProperty({ description: 'URL de la imagen' })
-  imageUrl: string;
+  ImageUrl: string;
 
   @ApiProperty({ required: false, description: 'Número del item (solo para items)' })
-  itemNumber?: string;
+  ItemNumber?: string;
 
   @ApiProperty({ description: 'Nombre de la colección' })
-  collectionName?: string;
+  CollectionName?: string;
 
   @ApiProperty({ required: false, description: 'Año de la colección' })
-  collectionYear?: number;
+  CollectionYear?: number;
 
   @ApiProperty({ required: false, description: 'Total de ítems en la colección de plantilla' })
-  itemsCount?: number;
+  ItemsCount?: number;
 
   @ApiProperty({ required: false, description: 'Total de ítems en inventario para esa colección' })
-  ownedItemsCount?: number;
+  OwnedItemsCount?: number;
 
   @ApiProperty({ required: false, description: 'Rareza' })
-  rarity?: string;
+  Rarity?: string;
 
   @ApiProperty({ required: false, description: 'Nombre del tipo (solo para collections)' })
-  typeName?: string;
+  TypeName?: string;
 
   @ApiProperty({ description: 'Condición del item' })
-  condition: string;
+  Condition: string;
 
   @ApiProperty({ required: false, description: 'Tipo de consecución en inventario' })
-  acquisitionType?: string;
+  AcquisitionType?: string;
 
   @ApiProperty({ required: false, description: 'Precio pagado' })
-  pricePaid?: number;
+  PricePaid?: number;
 
   @ApiProperty({ required: false, description: 'Precio de venta asignado en inventario (listing)' })
-  askingPrice?: number;
+  AskingPrice?: number;
 
   @ApiProperty({ required: false, description: 'Mínimo de mercado para esta entidad' })
-  marketMinPrice?: number;
+  MarketMinPrice?: number;
 
   @ApiProperty({ required: false, description: 'Promedio de mercado para esta entidad' })
-  marketAvgPrice?: number;
+  MarketAvgPrice?: number;
 
   @ApiProperty({ required: false, description: 'Máximo de mercado para esta entidad' })
-  marketMaxPrice?: number;
+  MarketMaxPrice?: number;
 
   @ApiProperty({ required: false, description: 'Valor estimado actual' })
-  currentEstimatedValue?: number;
+  CurrentEstimatedValue?: number;
 
   @ApiProperty({ required: false, description: 'Valor de mercado desde plantilla (item/itemVersion)' })
-  templateMarketValue?: number;
+  TemplateMarketValue?: number;
 
   @ApiProperty({ required: false, description: 'Valor de inventario del registro listado' })
-  inventoryValue?: number;
+  InventoryValue?: number;
 
   @ApiProperty({ required: false, description: 'Completitud de la colección (0-100)' })
-  collectionCompletion?: number;
+  CollectionCompletion?: number;
 
   @ApiProperty({ required: false, description: 'Valor de mercado agregado de la colección' })
-  collectionMarketValue?: number;
+  CollectionMarketValue?: number;
 
   @ApiProperty({ required: false, description: 'Valor agregado de inventario para la colección' })
-  collectionInventoryValue?: number;
+  CollectionInventoryValue?: number;
 
   @ApiProperty({ description: 'Moneda' })
-  currency: string;
+  Currency: string;
 
   @ApiProperty({ required: false, description: 'Apodo personalizado' })
-  nickname?: string;
+  Nickname?: string;
 
   @ApiProperty({ required: false, description: 'Ubicación física' })
-  location?: string;
+  Location?: string;
 
   @ApiProperty({ required: false, description: 'Referencia de almacenamiento' })
-  storageReference?: string;
+  StorageReference?: string;
 
   @ApiProperty({ required: false, description: 'Distancia aproximada al viewer, en kilómetros' })
-  distanceKm?: number;
+  DistanceKm?: number;
 
   @ApiProperty({ required: false, description: 'Etiqueta descriptiva de cercanía para UI' })
-  distanceLabel?: string;
+  DistanceLabel?: string;
 
   @ApiProperty({ required: false, description: 'Notas del inventario' })
-  notes?: string;
+  Notes?: string;
 
   @ApiProperty({ required: false, description: 'Características especiales' })
-  specialCharacteristics?: string;
+  SpecialCharacteristics?: string;
 
   @ApiProperty({ required: false, description: 'Descripción bibliográfica' })
-  description?: string;
+  Description?: string;
 
   @ApiProperty({ required: false, description: 'Editorial/Fabricante' })
-  publisherName?: string;
+  PublisherName?: string;
 
   @ApiProperty({ required: false, description: 'Edición' })
-  edition?: string;
+  Edition?: string;
 
   @ApiProperty({ required: false, description: 'Serie' })
-  series?: string;
+  Series?: string;
 
   @ApiProperty({ required: false, description: 'URL oficial' })
-  officialUrl?: string;
+  OfficialUrl?: string;
 
   @ApiProperty({ required: false, description: 'Fecha de lanzamiento' })
-  releaseDate?: Date;
+  ReleaseDate?: Date;
 
   @ApiProperty({ required: false, description: 'Edición limitada' })
-  isLimitedEdition?: boolean;
+  IsLimitedEdition?: boolean;
 
   @ApiProperty({ required: false, description: 'Tirada total' })
-  totalPrintRun?: number;
+  TotalPrintRun?: number;
 
   @ApiProperty({ required: false, description: 'Subset/colección interna del ítem' })
-  subset?: string;
+  Subset?: string;
 
   @ApiProperty({ required: false, description: 'Es chase' })
-  isChase?: boolean;
+  IsChase?: boolean;
 
   @ApiProperty({ required: false, description: 'Es promo' })
-  isPromo?: boolean;
+  IsPromo?: boolean;
 
   @ApiProperty({ required: false, description: 'Es error card/item' })
-  isError?: boolean;
+  IsError?: boolean;
 
   @ApiProperty({ required: false, description: 'Nombre de versión (itemVersion)' })
-  versionName?: string;
+  VersionName?: string;
 
   @ApiProperty({ required: false, description: 'Código de versión (itemVersion)' })
-  versionCode?: string;
+  VersionCode?: string;
 
   @ApiProperty({ required: false, description: 'Variante de color (itemVersion)' })
-  colorVariant?: string;
+  ColorVariant?: string;
 
   @ApiProperty({ required: false, description: 'Acabado (itemVersion)' })
-  finish?: string;
+  Finish?: string;
 
   @ApiProperty({ required: false, description: 'Rango de serial (itemVersion)' })
-  serialNumberRange?: string;
+  SerialNumberRange?: string;
 
   @ApiProperty({ required: false, description: 'Detalles de autógrafo (itemVersion)' })
-  autographDetails?: string;
+  AutographDetails?: string;
 
   @ApiProperty({ required: false, description: 'Servicio de gradación (itemVersion)' })
-  gradingService?: string;
+  GradingService?: string;
 
   @ApiProperty({ required: false, description: 'Valor de gradación (itemVersion)' })
-  gradeValue?: string;
+  GradeValue?: string;
 
   @ApiProperty({ description: 'Fecha de actualización' })
-  updatedAt: Date;
+  UpdatedAt: Date;
 
   @ApiProperty({ description: 'Fecha de creación' })
-  createdAt: Date;
+  CreatedAt: Date;
 
   @ApiProperty({
     description: 'TRUE si el usuario necesita este item (no lo tiene con Status Active)',
   })
-  needsItem: boolean;
+  NeedsItem: boolean;
 
   @ApiProperty({
     description:
       'TRUE si mutual match: item ForTrade + usuario lo necesita + dueño necesita algo del usuario',
   })
-  mutualMatch: boolean;
+  MutualMatch: boolean;
 
   @ApiProperty({
     required: false,
     description: 'TRUE si es un match perfecto (ambos tienen exactamente lo que el otro necesita)',
   })
-  perfectMatch?: boolean;
+  PerfectMatch?: boolean;
 
   @ApiProperty({ required: false, description: 'ID del CollectionTag (si aplica)' })
-  collectionTagId?: string;
+  CollectionTagId?: string;
 
   @ApiProperty({ required: false, description: 'Nombre del CollectionTag (si aplica)' })
-  collectionTagName?: string;
+  CollectionTagName?: string;
 
   @ApiProperty({
     required: false,
     enum: ['none', 'needs', 'mutual', 'chain'],
     description: 'Nivel de matching para el UI',
   })
-  matchLevel?: 'none' | 'needs' | 'mutual' | 'chain';
+  MatchLevel?: 'none' | 'needs' | 'mutual' | 'chain';
 
   @ApiProperty({
     required: false,
     enum: ['none', 'gold', 'orange'],
     description: 'Highlight visual recomendado para la tarjeta',
   })
-  highlight?: 'none' | 'gold' | 'orange';
+  Highlight?: 'none' | 'gold' | 'orange';
 
   @ApiProperty({ required: false, description: 'TRUE si la tarjeta debe pulsar' })
-  pulse?: boolean;
+  Pulse?: boolean;
 
   @ApiProperty({
     required: false,
     enum: ['NA', 'M', 'FM'],
     description: 'Tier de matching para UI: NA (no aplica), M (match), FM (full match)',
   })
-  matchTier?: 'NA' | 'M' | 'FM';
+  MatchTier?: 'NA' | 'M' | 'FM';
 
   @ApiProperty({ required: false, type: () => [TradingExchangeOptionDto] })
-  exchangeOptions?: TradingExchangeOptionDto[];
+  ExchangeOptions?: TradingExchangeOptionDto[];
 
   @ApiProperty({ required: false, type: () => [TradingChainCandidateDto] })
-  chainCandidates?: TradingChainCandidateDto[];
+  ChainCandidates?: TradingChainCandidateDto[];
 }
 
 export class TradingExchangeOptionDto {
   @ApiProperty({ enum: ['collection', 'item', 'itemVersion'] })
-  type: 'collection' | 'item' | 'itemVersion';
+  Type: 'collection' | 'item' | 'itemVersion';
 
   @ApiProperty({ description: 'ID del registro de inventario del usuario (UserCollection/UserItem/UserItemVersion)' })
-  userItemId: string;
+  UserItemId: string;
 
   @ApiProperty({ description: 'ID de la entidad base (CollectionId/ItemId/ItemVersionId)' })
-  entityId: string;
+  EntityId: string;
 
   @ApiProperty({ description: 'Nombre de la entidad' })
-  name: string;
+  Name: string;
 
   @ApiProperty({ description: 'URL de imagen' })
-  imageUrl: string;
+  ImageUrl: string;
 
   @ApiProperty({ required: false, description: 'ID de la colección a la que pertenece la opción' })
-  collectionId?: string;
+  CollectionId?: string;
 
   @ApiProperty({ required: false, description: 'Nombre de la colección' })
-  collectionName?: string;
+  CollectionName?: string;
 
   @ApiProperty({ required: false, description: 'Número del item' })
-  itemNumber?: string;
+  ItemNumber?: string;
 
   @ApiProperty({ required: false, description: 'Rareza' })
-  rarity?: string;
+  Rarity?: string;
 
   @ApiProperty({ required: false, description: 'Condición del registro de inventario ofrecible' })
-  condition?: string;
+  Condition?: string;
 
   @ApiProperty({ required: false, description: 'Valor estimado del registro de inventario ofrecible' })
-  inventoryValue?: number;
+  InventoryValue?: number;
 
   @ApiProperty({ required: false, description: 'Moneda del registro de inventario ofrecible' })
-  currency?: string;
+  Currency?: string;
 }
 
 export class TradingChainCandidateDto {
   @ApiProperty({ description: 'ID del listing intermediario en la cadena' })
-  viaListingId: string;
+  ViaListingId: string;
 
   @ApiProperty({ description: 'UserId del dueño intermediario' })
-  viaOwnerId: string;
+  ViaOwnerId: string;
 
   @ApiProperty({ enum: ['collection', 'item', 'itemVersion'] })
-  viaType: 'collection' | 'item' | 'itemVersion';
+  ViaType: 'collection' | 'item' | 'itemVersion';
 
   @ApiProperty({ description: 'ID de la entidad intermediaria' })
-  viaEntityId: string;
+  ViaEntityId: string;
 
   @ApiProperty({ description: 'UserItemId que el usuario ofrece al intermediario' })
-  offerUserItemId: string;
+  OfferUserItemId: string;
 }
 
 export class TradingStatsDto {
   @ApiProperty({ description: 'Total de items en trading' })
-  totalItems: number;
+  TotalItems: number;
 
   @ApiProperty({ description: 'Cantidad de items que el usuario necesita' })
-  needsItemCount: number;
+  NeedsItemCount: number;
 
   @ApiProperty({ description: 'Cantidad de mutual matches' })
-  mutualMatchCount: number;
+  MutualMatchCount: number;
 
   @ApiProperty({ description: 'Cantidad de perfect matches' })
-  perfectMatchCount: number;
+  PerfectMatchCount: number;
 
   @ApiProperty({ description: 'Items en venta' })
-  forSaleCount: number;
+  ForSaleCount: number;
 
   @ApiProperty({ description: 'Items para intercambio' })
-  forTradeCount: number;
+  ForTradeCount: number;
 
   @ApiProperty({ description: 'Items en subasta' })
-  forAuctionCount: number;
+  ForAuctionCount: number;
 }
 
 export class TradingResponseDto {
   @ApiProperty({ type: [TradingItemDto] })
-  items: TradingItemDto[];
+  Items: TradingItemDto[];
 
   @ApiProperty({ description: 'Total de items (para paginación)' })
-  total: number;
+  Total: number;
 
   @ApiProperty({ required: false, type: TradingStatsDto })
-  stats?: TradingStatsDto;
+  Stats?: TradingStatsDto;
 }

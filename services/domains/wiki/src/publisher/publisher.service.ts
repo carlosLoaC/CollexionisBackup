@@ -56,11 +56,11 @@ export class PublisherService {
 
     const similarity = await evaluateSuggestionSimilarity(
       {
-        name: data.name,
-        description: data.description,
-        websiteUrl: data.websiteUrl,
-        countryCode: data.countryCode,
-        foundedYear: data.foundedYear,
+        name: data.Name,
+        description: data.Description,
+        websiteUrl: data.WebsiteUrl,
+        countryCode: data.CountryCode,
+        foundedYear: data.FoundedYear,
       },
       existing.map((entry) => ({
         id: entry.id,
@@ -71,13 +71,13 @@ export class PublisherService {
     );
     const creationState = resolveWikiCreationStateFromSimilarity(similarity.decision);
 
-    let organizationId = data.organizationId;
+    let organizationId = data.OrganizationId;
 
     if (!organizationId) {
       const org = await this.prisma.organization.create({
         data: {
-          legalName: data.name,
-          publicName: data.name,
+          legalName: data.Name,
+          publicName: data.Name,
           organizationType: 'COMPANY',
           status: 'PENDING',
         },
@@ -88,13 +88,13 @@ export class PublisherService {
     return this.prisma.publisher.create({
       data: {
         organizationId,
-        name: data.name,
-        slug: data.slug || this.generateSlug(data.name),
-        description: data.description,
-        logoUrl: data.logoUrl,
-        websiteUrl: data.websiteUrl,
-        countryCode: data.countryCode,
-        foundedYear: data.foundedYear ? parseInt(data.foundedYear) : null,
+        name: data.Name,
+        slug: data.Slug || this.generateSlug(data.Name),
+        description: data.Description,
+        logoUrl: data.LogoUrl,
+        websiteUrl: data.WebsiteUrl,
+        countryCode: data.CountryCode,
+        foundedYear: data.FoundedYear ? parseInt(data.FoundedYear, 10) : null,
         suggestedBy: userId,
         suggestionStatus: creationState.status,
         similarityMatches: similarity.matches as any,
@@ -107,13 +107,13 @@ export class PublisherService {
     return this.prisma.publisher.update({
       where: { id },
       data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        logoUrl: data.logoUrl,
-        websiteUrl: data.websiteUrl,
-        countryCode: data.countryCode,
-        foundedYear: data.foundedYear,
+        name: data.Name,
+        slug: data.Slug,
+        description: data.Description,
+        logoUrl: data.LogoUrl,
+        websiteUrl: data.WebsiteUrl,
+        countryCode: data.CountryCode,
+        foundedYear: data.FoundedYear,
         updatedAt: new Date(),
       },
     });

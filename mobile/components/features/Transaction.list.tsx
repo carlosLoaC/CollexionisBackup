@@ -89,7 +89,7 @@ export function TransactionList({
             fontSize={markerFontSize}
             lineHeight={markerMetrics.lineHeight}
             top={Math.max(6, Math.round(8 * scale))}
-            right={0}
+            left={0}
             width={markerMetrics.brushWidth}
             height={markerMetrics.height}
           />

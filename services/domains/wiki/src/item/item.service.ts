@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SuggestionStatus } from '@collexionis/lib/prisma-client';
+import { calculateRarityFromSignals } from '../algorithms/rarity-valuation.util';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
 import { PrismaService } from '../prisma.service';
 import { attachCatalogImages, buildCatalogImagesPayload, hasCatalogImageMutation } from '../wiki-image.util';
@@ -7,12 +8,9 @@ import { evaluateSuggestionSimilarity } from '../wiki_suggestions/suggestion-sim
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
 
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
-const IMAGE_ORDER_BY = [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }, { createdAt: 'asc' as const }];
 const ITEM_INCLUDE = {
-  catalogImages: { orderBy: IMAGE_ORDER_BY },
   versions: {
     orderBy: { createdAt: 'desc' as const },
-    include: { catalogImages: { orderBy: IMAGE_ORDER_BY } },
   },
 };
 
@@ -38,8 +36,24 @@ export class ItemService {
   }
 
   async create(data: any, userId?: string) {
+    const collection = await this.prisma.collection.findUnique({
+      where: { id: data.CollectionId },
+      select: { year: true },
+    });
+    const requestedYear = Number(data?.Year);
+    const resolvedItemYear = Number.isFinite(requestedYear)
+      ? Math.trunc(requestedYear)
+      : (collection?.year ?? null);
+    const incomingMetadata = data.Metadata && typeof data.Metadata === 'object' ? data.Metadata : {};
+    const metadataWithCollectionYear = {
+      ...incomingMetadata,
+      ...(incomingMetadata?.collectionYear === undefined && collection?.year !== undefined
+        ? { collectionYear: collection.year }
+        : {}),
+    };
+
     const existing = await this.prisma.item.findMany({
-      where: { collectionId: data.collectionId },
+      where: { collectionId: data.CollectionId },
       select: {
         id: true,
         name: true,
@@ -56,16 +70,16 @@ export class ItemService {
 
     const similarity = await evaluateSuggestionSimilarity(
       {
-        collectionId: data.collectionId,
-        name: data.name,
-        number: data.number,
-        description: data.description,
-        rarity: data.rarity,
-        subset: data.subset,
-        isChase: data.isChase,
-        isPromo: data.isPromo,
-        isError: data.isError,
-        metadata: data.metadata,
+        collectionId: data.CollectionId,
+        name: data.Name,
+        number: data.Number,
+        description: data.Description,
+        rarity: data.Rarity,
+        subset: data.Subset,
+        isChase: data.IsChase,
+        isPromo: data.IsPromo,
+        isError: data.IsError,
+        metadata: metadataWithCollectionYear,
       },
       existing.map((entry) => ({
         id: entry.id,
@@ -78,18 +92,19 @@ export class ItemService {
 
     const item = await this.prisma.item.create({
       data: {
-        collectionId: data.collectionId,
-        name: data.name,
-        slug: data.slug || this.generateSlug(data.name),
-        description: data.description,
-        number: data.number,
-        rarity: data.rarity,
-        imageUrl: data.imageUrl,
-        subset: data.subset,
-        isChase: data.isChase ?? false,
-        isPromo: data.isPromo ?? false,
-        isError: data.isError ?? false,
-        metadata: data.metadata ?? {},
+        collectionId: data.CollectionId,
+        name: data.Name,
+        slug: data.Slug || this.generateSlug(data.Name),
+        description: data.Description,
+        number: data.Number,
+        rarity: data.Rarity,
+        imageUrl: data.ImageUrl,
+        subset: data.Subset,
+        isChase: data.IsChase ?? false,
+        isPromo: data.IsPromo ?? false,
+        isError: data.IsError ?? false,
+        year: resolvedItemYear,
+        metadata: metadataWithCollectionYear,
         suggestedBy: userId,
         suggestionStatus: creationState.status,
         similarityMatches: similarity.matches as any,
@@ -97,6 +112,22 @@ export class ItemService {
       },
       include: ITEM_INCLUDE,
     });
+
+    // Initial rarity computation based on starting signals (all zero) — gives the
+    // highest bucket and is recomputed later via aggregation cascade.
+    if (!data.Rarity) {
+      try {
+        const initialRarity = await calculateRarityFromSignals(this.prisma, {
+          totalOwners: 0, totalListings: 0, popularityScore: 0, estimatedValue: 0,
+        });
+        await this.prisma.item.update({
+          where: { id: item.id },
+          data: { rarity: initialRarity as any, rarityScoreUpdatedAt: new Date() },
+        });
+      } catch {
+        /* non-fatal */
+      }
+    }
 
     await this.syncItemCatalogImages(item.id, data);
     const refreshedItem = await this.prisma.item.findUnique({ where: { id: item.id }, include: ITEM_INCLUDE });
@@ -107,17 +138,18 @@ export class ItemService {
     await this.prisma.item.update({
       where: { id },
       data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        number: data.number,
-        rarity: data.rarity,
-        imageUrl: data.imageUrl,
-        subset: data.subset,
-        isChase: data.isChase,
-        isPromo: data.isPromo,
-        isError: data.isError,
-        metadata: data.metadata,
+        name: data.Name,
+        slug: data.Slug,
+        description: data.Description,
+        number: data.Number,
+        rarity: data.Rarity,
+        imageUrl: data.ImageUrl,
+        subset: data.Subset,
+        isChase: data.IsChase,
+        isPromo: data.IsPromo,
+        isError: data.IsError,
+        year: data.Year,
+        metadata: data.Metadata,
         updatedAt: new Date(),
       },
     });
@@ -136,7 +168,6 @@ export class ItemService {
   async updateWithSuggestionLogic(id: string, data: any, actorId?: string) {
     const current = await this.prisma.item.findUnique({
       where: { id },
-      include: { catalogImages: { orderBy: IMAGE_ORDER_BY } },
     });
     if (!current) throw new BadRequestException(`Item ${id} not found`);
 
@@ -161,13 +192,12 @@ export class ItemService {
 
     if (hasCatalogImageMutation(data)) {
       const catalogImages = buildCatalogImagesPayload(data);
-      const hasExistingCatalogImage = Boolean(current.imageUrl || current.catalogImages?.length);
+      const hasExistingCatalogImage = Boolean(current.imageUrl);
 
       if (!hasExistingCatalogImage) {
         directCatalogImageUpdate = {
           imageUrl: catalogImages[0]?.url,
           primaryImageUrl: catalogImages[0]?.url,
-          catalogImages,
         };
       } else {
         try {
@@ -182,23 +212,23 @@ export class ItemService {
             body: JSON.stringify({
               entityType: 'ITEM',
               tableName: 'Item',
-              fieldName: 'catalogImages',
+              fieldName: 'imageUrl',
               entityId: id,
               oldValue: current.imageUrl || null,
               newValue: catalogImages[0]?.url || null,
               payload: {
-                operation: 'REPLACE_CATALOG_IMAGES',
-                catalogImages,
+                operation: 'REPLACE_PRIMARY_IMAGE',
+                imageUrl: catalogImages[0]?.url || null,
               },
             }),
           });
 
           if (!response.ok) {
             const details = await response.text().catch(() => '');
-            governanceErrors.push(`catalogImages: ${response.status}${details ? ` ${details}` : ''}`);
+            governanceErrors.push(`imageUrl: ${response.status}${details ? ` ${details}` : ''}`);
           }
         } catch (e) {
-          governanceErrors.push(`catalogImages: ${e instanceof Error ? e.message : 'request failed'}`);
+          governanceErrors.push(`imageUrl: ${e instanceof Error ? e.message : 'request failed'}`);
         }
       }
     }
@@ -263,27 +293,11 @@ export class ItemService {
     if (!hasCatalogImageMutation(data)) return;
 
     const images = buildCatalogImagesPayload(data);
-    await this.prisma.itemImage.deleteMany({ where: { itemId } });
-
-    if (!images.length) {
-      await this.prisma.item.update({ where: { id: itemId }, data: { imageUrl: null } });
-      return;
-    }
-
-    await this.prisma.itemImage.createMany({
-      data: images.map((image) => ({
-        itemId,
-        url: image.url,
-        thumbnailUrl: image.thumbnailUrl,
-        altText: image.altText,
-        caption: image.caption,
-        sortOrder: image.sortOrder,
-        isPrimary: image.isPrimary,
-      })),
-    });
-
     const primaryImage = images.find((image) => image.isPrimary) || images[0];
-    await this.prisma.item.update({ where: { id: itemId }, data: { imageUrl: primaryImage?.url || null } });
+    await this.prisma.item.update({
+      where: { id: itemId },
+      data: { imageUrl: primaryImage?.url ?? null },
+    });
   }
 
   private enrichVersion(version: any) {

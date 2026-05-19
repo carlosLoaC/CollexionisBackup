@@ -8,6 +8,21 @@ import type {
 
 const base = () => getApiBase('social', 'social');
 
+export interface ClanMemberSummary {
+  id: string;
+  clanId: string;
+  actorId: string;
+  role: string;
+  joinedAt?: string;
+  nickname: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
+interface ListEnvelope<T> {
+  data: T[];
+}
+
 export const socialApi = {
   async getClansStatus(): Promise<ClanDomainStatus> {
     return httpClient.get<ClanDomainStatus>(`${base()}/clans/status`);
@@ -15,6 +30,14 @@ export const socialApi = {
 
   async getMyClan(): Promise<MyClanMembership | null> {
     return httpClient.get<MyClanMembership | null>(`${base()}/clans/me`);
+  },
+
+  async getClanMembers(clanId: string, page = 1, limit = 50): Promise<ClanMemberSummary[]> {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await httpClient.get<ListEnvelope<ClanMemberSummary>>(
+      `${base()}/clans/${clanId}/members?${params.toString()}`,
+    );
+    return Array.isArray(res?.data) ? res.data : [];
   },
 
   async getComposedHomeFeed(params: ComposedHomeFeedParams = {}): Promise<HomeFeedResponse> {

@@ -1,11 +1,13 @@
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
-import { withAlpha } from '@/constants/globals';
 import { useTabLayer } from '@/contexts/TabLayerContext';
+import {
+  getGlobalTabPreContentInset,
+  getGlobalTabTopFadeBandHeight,
+  getGlobalTabTopFadePlateauRatio,
+} from '@/utils/tab-content-inset';
 import MaskedView from '@react-native-masked-view/masked-view';
-import { useFocusEffect } from '@react-navigation/native';
-import { useThemePalette } from '@/hooks/use-theme-palette';
-import { useCallback, useMemo, useRef } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 export function TabScreen({
   children,
@@ -18,109 +20,129 @@ export function TabScreen({
   disableMask?: boolean;
   disableTopMask?: boolean;
 }) {
-  const palette = useThemePalette();
-  const opacity = useRef(new Animated.Value(0)).current;
   const {
     contentTopInset,
     menuCollapsedVisualHeight,
     menuVisualHeightValue,
     screenHeight,
   } = useTabLayer();
-  const fadeAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
-  const fadeFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const resolvedTopMaskBaseHeight = disableTopMask ? 0 : Math.max(0, contentTopInset);
+  // ── TOP fade band ───────────────────────────────────────────────────────
+  // Three zones (top → bottom):
+  //   1. Soft plateau (alpha 0.30) — header reads on a faintly tinted area
+  //      where content is still PERCEPTIBLE (capa 2 no se pierde).
+  //   2. Long gentle ramp (alpha 0.30 → 1) — the "fade".
+  //   3. Tiny alpha-1 buffer at the inner edge.
   const topFadeBandHeight = disableTopMask
     ? 0
-    : Math.max(34, Math.min(72, Math.round(screenHeight * 0.058)));
-  const startFadeFrom = Math.max(0, resolvedTopMaskBaseHeight / Math.max(1, screenHeight));
-  const startFadeTo = Math.min(1, (resolvedTopMaskBaseHeight + topFadeBandHeight) / Math.max(1, screenHeight));
-  const topTransitionSpan = Math.max(0.0001, startFadeTo - startFadeFrom);
+    : getGlobalTabTopFadeBandHeight(screenHeight);
+  const topStripHeight = topFadeBandHeight;
+  const topPlateauRatio = getGlobalTabTopFadePlateauRatio(); // ~0.60
 
-  // Responsive top dead-space: ~25% lower, minus a tiny ratio where transparency is near zero.
-  const topDeadSpaceRatio = Math.max(0, startFadeFrom * 0.75 - 0.006);
-  const topDeadSpace = topDeadSpaceRatio * screenHeight;
+  const topDeadSpace = disableTopMask
+    ? 0
+    : getGlobalTabPreContentInset(contentTopInset, screenHeight);
 
-  // Multi-stop ramp avoids the abrupt top edge and matches the softer
-  // perceived transition of the bottom safe transparency area.
-  const contentMaskStops = [
+  // ── BOTTOM mask ─────────────────────────────────────────────────────────
+  // Same philosophy: alpha-0.30 plateau over the menu (content faintly
+  // visible through icons), gentle ramp, alpha-1 above. Wider transition
+  // (~10% of screen) so the curve reads as a soft vignette, not a cut.
+  const totalBottomMaskHeight = Math.max(1, screenHeight - topStripHeight);
+  const transitionPx = Math.max(1, Math.round(screenHeight * 0.10));
+  const collapsedSoftZonePx = Math.max(1, menuCollapsedVisualHeight);
+
+  const plateau1EndPx = Math.max(
     0,
-    startFadeFrom,
-    startFadeFrom + topTransitionSpan * 0.14,
-    startFadeFrom + topTransitionSpan * 0.30,
-    startFadeFrom + topTransitionSpan * 0.48,
-    startFadeFrom + topTransitionSpan * 0.66,
-    startFadeFrom + topTransitionSpan * 0.82,
-    startFadeTo,
+    totalBottomMaskHeight - collapsedSoftZonePx - transitionPx,
+  );
+  const plateauSoftStartPx = Math.max(
+    plateau1EndPx,
+    totalBottomMaskHeight - collapsedSoftZonePx,
+  );
+  const plateau1End = plateau1EndPx / totalBottomMaskHeight;
+  const plateauSoftStart = plateauSoftStartPx / totalBottomMaskHeight;
+  const curveAt = (t: number): number =>
+    plateau1End + (plateauSoftStart - plateau1End) * t;
+
+  // Animated translateY: bind directly to menuVisualHeightValue (stable
+  // Animated.Value updated by AppTabMenu's listener and spring callbacks).
+  // We subtract the COLLAPSED reference (held in a stable ref) so the
+  // result is `-(live - collapsed)` = -extraHeight*progress.
+  const collapsedRef = useRef(new Animated.Value(menuCollapsedVisualHeight));
+  collapsedRef.current.setValue(menuCollapsedVisualHeight);
+  const bottomTranslateY = useMemo(
+    () => Animated.subtract(collapsedRef.current, menuVisualHeightValue),
+    [menuVisualHeightValue],
+  );
+
+  // TOP fade colors. Soft plateau at 0.30, then long gentle ramp to 1.
+  const topFadeColors = [
+    'rgba(0,0,0,0.30)',
+    'rgba(0,0,0,0.30)',
+    'rgba(0,0,0,0.40)',
+    'rgba(0,0,0,0.55)',
+    'rgba(0,0,0,0.72)',
+    'rgba(0,0,0,0.86)',
+    'rgba(0,0,0,0.95)',
+    'rgba(0,0,0,1)',
+  ] as const;
+  const topFadeLocations = [
+    0,
+    topPlateauRatio,                                  // 0.60 — end of soft plateau
+    topPlateauRatio + (1 - topPlateauRatio) * 0.20,   // 0.68
+    topPlateauRatio + (1 - topPlateauRatio) * 0.40,   // 0.76
+    topPlateauRatio + (1 - topPlateauRatio) * 0.60,   // 0.84
+    topPlateauRatio + (1 - topPlateauRatio) * 0.80,   // 0.92
+    topPlateauRatio + (1 - topPlateauRatio) * 0.92,   // 0.97
     1,
   ] as const;
 
-  // True zero-state symmetry: mirror the top mask's percentage height.
-  const topMaskBaseHeight = resolvedTopMaskBaseHeight;
-  const bottomFadeBaseHeight = disableTopMask
-    ? Math.max(56, Math.round(menuCollapsedVisualHeight * 0.9))
-    : topMaskBaseHeight;
+  // BOTTOM fade colors. Mirror of the top: alpha-1 plateau, gentle ramp,
+  // soft plateau at alpha 0.30 over the menu (content faintly visible
+  // through the icons — capa 2 no se pierde).
+  const bottomFadeColors = [
+    'rgba(0,0,0,1)',
+    'rgba(0,0,0,1)',
+    'rgba(0,0,0,0.95)',
+    'rgba(0,0,0,0.86)',
+    'rgba(0,0,0,0.72)',
+    'rgba(0,0,0,0.55)',
+    'rgba(0,0,0,0.40)',
+    'rgba(0,0,0,0.30)',
+    'rgba(0,0,0,0.30)',
+  ] as const;
+  const bottomFadeLocations = [
+    0,
+    plateau1End,
+    curveAt(0.10),
+    curveAt(0.25),
+    curveAt(0.45),
+    curveAt(0.65),
+    curveAt(0.85),
+    plateauSoftStart,
+    1,
+  ] as const;
 
-  // Visible portion of bottom overlay = overlayTotal - menuRenderedHeight.
-  // We want: visible = base at rest, visible = base + Δ when menu expands by Δ.
-  // Solving: overlayTotal = 2⋅menuVisualHeight + (base − collapsed)
-  //   At rest  (Δ=0):  visible = 2⋅collapsed + (base − collapsed) − collapsed = base  ✓
-  //   Expanded (Δ>0):  visible = 2⋅(collapsed+Δ) + (base−collapsed) − (collapsed+Δ) = base+Δ  ✓
-  const bottomFadeDriveOffset = bottomFadeBaseHeight - menuCollapsedVisualHeight;
-  const bottomFadeHeight = useMemo(
-    () => Animated.add(
-      Animated.multiply(menuVisualHeightValue, 2),
-      bottomFadeDriveOffset,
-    ),
-    [menuVisualHeightValue, bottomFadeDriveOffset]
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      fadeAnimationRef.current?.stop();
-      if (fadeFallbackRef.current) {
-        clearTimeout(fadeFallbackRef.current);
-        fadeFallbackRef.current = null;
-      }
-
-      opacity.setValue(0);
-      const animation = Animated.timing(opacity, {
-        toValue: 1,
-        duration: 180,
-        useNativeDriver: true,
-      });
-      fadeAnimationRef.current = animation;
-      animation.start(({ finished }) => {
-        // Keep visual layer fully opaque even if native animation gets interrupted.
-        if (!finished) {
-          opacity.setValue(1);
-        }
-        if (fadeAnimationRef.current === animation) {
-          fadeAnimationRef.current = null;
-        }
-      });
-
-      fadeFallbackRef.current = setTimeout(() => {
-        opacity.setValue(1);
-        fadeFallbackRef.current = null;
-      }, 260);
-
-      return () => {
-        fadeAnimationRef.current?.stop();
-        fadeAnimationRef.current = null;
-        if (fadeFallbackRef.current) {
-          clearTimeout(fadeFallbackRef.current);
-          fadeFallbackRef.current = null;
-        }
-        opacity.setValue(1);
-      };
-    }, [opacity])
-  );
+  // Mount-fade: cuando una tab se monta (lazy en el navigator), el
+  // contenido entra con un fade suave. Combinado con el cross-fade del
+  // título en CollectorLayerHeader, la transición entre tabs lee como
+  // un swap natural (header primero, contenido después).
+  const mountOpacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(mountOpacity, {
+      toValue: 1,
+      duration: 280,
+      delay: 80,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [mountOpacity]);
 
   const content = (
-    <View
+    <Animated.View
       style={[
         styles.content,
+        { opacity: mountOpacity },
         respectLayerSpacing
           ? {
               paddingTop: topDeadSpace,
@@ -130,53 +152,82 @@ export function TabScreen({
       ]}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 
   if (disableMask) {
-    return <Animated.View style={[styles.container, { opacity }]}>{content}</Animated.View>;
+    return <View style={styles.container}>{content}</View>;
   }
 
-  return (
-    <Animated.View style={[styles.container, { opacity }]}>
-      <MaskedView
-        style={styles.container}
-        maskElement={
+  // The mask is composed of TWO non-overlapping vertical regions:
+  //  - Top fade strip (0..topStripHeight): static.
+  //  - Bottom region (topStripHeight..screenBottom): clipped wrapper that
+  //    contains:
+  //      • a STATIC backdrop layer painted with the soft-plateau color
+  //        (alpha 0.30 black). This fills the wrapper unconditionally.
+  //      • an ANIMATED gradient on top, translated upward by the menu
+  //        delta. As the gradient slides up, the gap at the bottom is
+  //        seamlessly covered by the static backdrop — the soft plateau
+  //        of the gradient matches the backdrop exactly, so there is no
+  //        visible seam, no "dark rectangle".
+  //
+  // Effect: the visible curve appears to follow the menu's top edge while
+  // the soft plateau extends naturally to cover the expanded menu rows.
+  const maskElement = (
+    <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: topStripHeight,
+          bottom: 0,
+          overflow: 'hidden',
+        }}
+      >
+        <View
+          style={[
+            StyleSheet.absoluteFillObject,
+            { backgroundColor: 'rgba(0,0,0,0.30)' },
+          ]}
+        />
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: 0,
+            height: totalBottomMaskHeight,
+            transform: [{ translateY: bottomTranslateY }],
+          }}
+        >
           <LinearGradient
-            colors={[
-              'rgba(0,0,0,0)',
-              'rgba(0,0,0,0.04)',
-              'rgba(0,0,0,0.12)',
-              'rgba(0,0,0,0.24)',
-              'rgba(0,0,0,0.42)',
-              'rgba(0,0,0,0.62)',
-              'rgba(0,0,0,0.82)',
-              'rgba(0,0,0,1)',
-              'rgba(0,0,0,1)',
-            ]}
-            locations={contentMaskStops}
+            colors={bottomFadeColors as unknown as readonly [string, string, ...string[]]}
+            locations={bottomFadeLocations}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={StyleSheet.absoluteFillObject}
           />
-        }
-      >
-        {content}
-      </MaskedView>
-      <Animated.View pointerEvents="none" style={[styles.bottomFadeOverlay, { height: bottomFadeHeight }]}>
+        </Animated.View>
+      </View>
+      {topStripHeight > 0 ? (
         <LinearGradient
-          colors={[
-            withAlpha(palette.slateNavy, 0),
-            withAlpha(palette.slateNavy, 0.58),
-            palette.slateNavy,
-          ]}
-          locations={[0, 0.72, 1]}
+          colors={topFadeColors as unknown as readonly [string, string, ...string[]]}
+          locations={topFadeLocations}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
-          style={StyleSheet.absoluteFillObject}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: topStripHeight }}
         />
-      </Animated.View>
-    </Animated.View>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <MaskedView style={styles.container} maskElement={maskElement}>
+        {content}
+      </MaskedView>
+    </View>
   );
 }
 
@@ -186,11 +237,5 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-  },
-  bottomFadeOverlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
   },
 });

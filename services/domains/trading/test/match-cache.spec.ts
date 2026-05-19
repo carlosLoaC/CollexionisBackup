@@ -161,13 +161,13 @@ describe('MatchService snapshot cache', () => {
     } as any);
 
     await expect(service.getTradingStats()).resolves.toEqual({
-      totalItems: 45,
-      needsItemCount: 0,
-      mutualMatchCount: 0,
-      perfectMatchCount: 0,
-      forSaleCount: 12,
-      forTradeCount: 15,
-      forAuctionCount: 18,
+      TotalItems: 45,
+      NeedsItemCount: 0,
+      MutualMatchCount: 0,
+      PerfectMatchCount: 0,
+      ForSaleCount: 12,
+      ForTradeCount: 15,
+      ForAuctionCount: 18,
     });
   });
 

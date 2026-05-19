@@ -327,7 +327,6 @@ describe('CollectionService', () => {
       thumbnailUrl: 'x',
       imageUrl: 'y',
       officialUrl: 'z',
-      catalogImages: [],
     });
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500, text: jest.fn().mockResolvedValue('boom') } as never);
 
@@ -352,7 +351,6 @@ describe('CollectionService', () => {
         thumbnailUrl: null,
         imageUrl: null,
         officialUrl: null,
-        catalogImages: [],
       })
       .mockResolvedValueOnce({ id: 'c1', name: 'Now set' });
 
@@ -420,12 +418,11 @@ describe('CollectionService', () => {
     );
   });
 
-  it('syncCollectionCatalogImages handles both empty and populated payloads', async () => {
+  it('syncCollectionCatalogImages mirrors the primary image to the collection imageUrl/thumbnailUrl', async () => {
     (hasCatalogImageMutation as jest.Mock).mockReturnValue(true);
 
     (buildCatalogImagesPayload as jest.Mock).mockReturnValueOnce([]);
     await (service as any).syncCollectionCatalogImages('c1', { catalogImages: [] });
-    expect(prisma.collectionImage.deleteMany).toHaveBeenCalledWith({ where: { collectionId: 'c1' } });
     expect(prisma.collection.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { imageUrl: null, thumbnailUrl: null } }),
     );
@@ -434,7 +431,6 @@ describe('CollectionService', () => {
       { url: 'https://img/1.png', thumbnailUrl: 'https://img/t1.png', altText: null, caption: null, sortOrder: 0, isPrimary: true },
     ]);
     await (service as any).syncCollectionCatalogImages('c1', { catalogImages: [{ url: 'https://img/1.png' }] });
-    expect(prisma.collectionImage.createMany).toHaveBeenCalledTimes(1);
     expect(prisma.collection.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'c1' },

@@ -64,28 +64,33 @@ describe('wiki-image.util', () => {
     );
   });
 
-  it('attaches mapped and sorted images to entity', () => {
+  it('derives images from entity.imageUrl and entity.thumbnailUrl', () => {
     const entity = {
       id: 'collection-1',
-      imageUrl: null,
-      thumbnailUrl: null,
-      catalogImages: [
-        { id: '2', url: 'https://img/2.png', sortOrder: 2, isPrimary: false },
-        { id: '1', url: 'https://img/1.png', sortOrder: 0, isPrimary: true },
-      ],
+      imageUrl: 'https://img/1.png',
+      thumbnailUrl: 'https://img/t.png',
     };
 
-    const result = attachCatalogImages(entity);
+    const result = attachCatalogImages(entity) as any;
 
-    expect(result).toEqual(
+    expect(result.primaryImageUrl).toBe('https://img/1.png');
+    expect(result.imageUrl).toBe('https://img/1.png');
+    expect(result.thumbnailUrl).toBe('https://img/t.png');
+    expect(result.images).toEqual([
       expect.objectContaining({
-        primaryImageUrl: 'https://img/1.png',
-        imageUrl: 'https://img/1.png',
-        images: [
-          expect.objectContaining({ id: '1', url: 'https://img/1.png' }),
-          expect.objectContaining({ id: '2', url: 'https://img/2.png' }),
-        ],
+        url: 'https://img/1.png',
+        thumbnailUrl: 'https://img/t.png',
+        isPrimary: true,
+        sortOrder: 0,
       }),
-    );
+    ]);
+  });
+
+  it('returns empty images array and null primary when entity has no imageUrl', () => {
+    const result = attachCatalogImages({ id: 'x', imageUrl: null, thumbnailUrl: null }) as any;
+    expect(result.images).toEqual([]);
+    expect(result.primaryImage).toBeNull();
+    expect(result.primaryImageUrl).toBeNull();
+    expect(result.imageUrl).toBeNull();
   });
 });

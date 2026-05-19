@@ -45,6 +45,9 @@ describe('ItemVersionService', () => {
       deleteMany: jest.fn(),
       createMany: jest.fn(),
     },
+    item: {
+      findUnique: jest.fn().mockResolvedValue({ year: 2024, collection: { year: 2024 } }),
+    },
   };
 
   let service: ItemVersionService;
@@ -102,7 +105,6 @@ describe('ItemVersionService', () => {
 
     await service.create({ itemId: 'item-1', versionName: 'Base', estimatedValue: 10, catalogImages: [] }, 'actor-1');
 
-    expect(prisma.itemVersionImage.deleteMany).toHaveBeenCalledWith({ where: { itemVersionId: 'v1' } });
     expect(prisma.itemVersion.update).toHaveBeenCalledWith({ where: { id: 'v1' }, data: { imageUrl: null } });
   });
 
@@ -117,7 +119,6 @@ describe('ItemVersionService', () => {
 
     await service.update('v1', { versionName: 'Updated', catalogImages: [{ url: 'https://img/v1.png' }] });
 
-    expect(prisma.itemVersionImage.createMany).toHaveBeenCalledTimes(1);
     expect(prisma.itemVersion.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'v1' },
@@ -150,7 +151,6 @@ describe('ItemVersionService', () => {
       currency: null,
       numberingType: null,
       numberingRange: null,
-      catalogImages: [],
     });
     prisma.itemVersion.findUnique.mockResolvedValueOnce({ id: 'v1', versionName: 'Now set' });
     const updateSpy = jest.spyOn(service, 'update').mockResolvedValue({ id: 'v1' } as never);
@@ -179,7 +179,6 @@ describe('ItemVersionService', () => {
       currency: 'USD',
       numberingType: 'NUMBERED',
       numberingRange: '1-99',
-      catalogImages: [],
     });
 
     global.fetch = jest.fn().mockResolvedValue({

@@ -35,6 +35,10 @@ export class UserCollectionService {
       throw new BadRequestException('Actor id is required');
     }
 
+    if (String(dto.AcquisitionType || '').trim() === 'BundledWithCollection') {
+      throw new ForbiddenException('BundledWithCollection is system-managed and cannot be set manually');
+    }
+
     // Verify existence and count existing copies in parallel to reduce create latency.
     const [collection, existingCount] = await Promise.all([
       this.prismaService.collection.findUnique({ where: { id: dto.CollectionId } }),
@@ -55,7 +59,7 @@ export class UserCollectionService {
         UserId: dto.UserId,
         CollectionId: dto.CollectionId,
         Status: dto.Status || 'Active',
-        AcquisitionType: dto.AcquisitionType || 'ManualEntry',
+        AcquisitionType: dto.AcquisitionType || 'None',
         Condition: dto.Condition || 'NearMint',
         PricePaid: dto.PricePaid,
         Currency: dto.Currency || 'USD',
@@ -106,7 +110,9 @@ export class UserCollectionService {
     }
 
     const progressMap = await this.buildProgressByUserCollection(userCollection.UserId, [userCollection as any]);
+    const valueSummaryMap = await this.buildValueSummaryByUserCollection(userCollection.UserId, [String(userCollection.Id)]);
     const progress = progressMap.get(String(userCollection.Id));
+    const valueSummary = valueSummaryMap.get(String(userCollection.Id));
     const enrichedCollection = this.enrichCollectionPayload((userCollection as any).collection);
     const normalizedCollection = this.mapCollectionToPascal(enrichedCollection);
     return {
@@ -115,14 +121,16 @@ export class UserCollectionService {
       CollectionTagName: normalizedCollection?.CollectionTagName,
       PublisherName: normalizedCollection?.PublisherName,
       TagName: normalizedCollection?.TagName,
-      totalItemsCount: progress?.totalItemsCount ?? this.getCollectionTotalItemsCount(enrichedCollection, 0),
-      ownedItemsCount: progress?.ownedItemsCount ?? 0,
-      missingItemsCount: progress?.missingItemsCount ?? 0,
-      completionPercentage: progress?.completionPercentage ?? 0,
-      incomingNewItemsCount: progress?.incomingNewItemsCount ?? 0,
-      incomingNewRowsCount: progress?.incomingNewRowsCount ?? 0,
-      hasIncomingNewItems:
-        Boolean((progress?.incomingNewItemsCount ?? 0) > 0) || String(userCollection?.Status || '') === 'New',
+      TotalItemsCount: progress?.TotalItemsCount ?? this.getCollectionTotalItemsCount(enrichedCollection, 0),
+      OwnedItemsCount: progress?.OwnedItemsCount ?? 0,
+      MissingItemsCount: progress?.MissingItemsCount ?? 0,
+      CopiesCount: progress?.CopiesCount ?? 0,
+      CompletionPercentage: progress?.CompletionPercentage ?? 0,
+      IncomingNewItemsCount: progress?.IncomingNewItemsCount ?? 0,
+      IncomingNewRowsCount: progress?.IncomingNewRowsCount ?? 0,
+      HasIncomingNewItems:
+        Boolean((progress?.IncomingNewItemsCount ?? 0) > 0) || String(userCollection?.Status || '') === 'New',
+      ValueSummary: this.toValueSummaryResponse(valueSummary, (userCollection as any).PricePaid),
     } as any;
   }
 
@@ -136,6 +144,18 @@ export class UserCollectionService {
         CollectionId: collectionId,
       },
       orderBy: { CreatedAt: 'desc' },
+      include: {
+        inventoryImages: {
+          orderBy: [{ IsPrimary: 'desc' }, { SortOrder: 'asc' }, { CreatedAt: 'asc' }],
+        },
+        collection: {
+          include: {
+            collectionType: true,
+            publisher: true,
+            collectionTag: true,
+          },
+        },
+      },
     });
 
     if (!userCollection) {
@@ -144,7 +164,30 @@ export class UserCollectionService {
       );
     }
 
-    return this.mapToResponse(userCollection);
+    const progressMap = await this.buildProgressByUserCollection(userId, [userCollection as any]);
+    const valueSummaryMap = await this.buildValueSummaryByUserCollection(userId, [String((userCollection as any).Id)]);
+    const progress = progressMap.get(String((userCollection as any).Id));
+    const valueSummary = valueSummaryMap.get(String((userCollection as any).Id));
+    const enrichedCollection = this.enrichCollectionPayload((userCollection as any).collection);
+    const normalizedCollection = this.mapCollectionToPascal(enrichedCollection);
+
+    return {
+      ...this.mapToExpandedResponse(userCollection),
+      Collection: normalizedCollection,
+      CollectionTagName: normalizedCollection?.CollectionTagName,
+      PublisherName: normalizedCollection?.PublisherName,
+      TagName: normalizedCollection?.TagName,
+      TotalItemsCount: progress?.TotalItemsCount ?? this.getCollectionTotalItemsCount(enrichedCollection, 0),
+      OwnedItemsCount: progress?.OwnedItemsCount ?? 0,
+      MissingItemsCount: progress?.MissingItemsCount ?? 0,
+      CopiesCount: progress?.CopiesCount ?? 0,
+      CompletionPercentage: progress?.CompletionPercentage ?? 0,
+      IncomingNewItemsCount: progress?.IncomingNewItemsCount ?? 0,
+      IncomingNewRowsCount: progress?.IncomingNewRowsCount ?? 0,
+      HasIncomingNewItems:
+        Boolean((progress?.IncomingNewItemsCount ?? 0) > 0) || String((userCollection as any)?.Status || '') === 'New',
+      ValueSummary: this.toValueSummaryResponse(valueSummary, (userCollection as any).PricePaid),
+    } as any;
   }
 
   async findByUser(
@@ -179,10 +222,15 @@ export class UserCollectionService {
 
     this.logger.log(`[inventory] 📊 findByUser result: found ${userCollections.length} records`);
   const progressMap = await this.buildProgressByUserCollection(userId, userCollections as any[]);
+  const valueSummaryMap = await this.buildValueSummaryByUserCollection(
+    userId,
+    userCollections.map((uc: any) => String(uc.Id)),
+  );
 
     // Mapear a respuesta enriquecida con datos de la colección + conteos precalculados
     return userCollections.map((uc) => {
       const progress = progressMap.get(String(uc.Id));
+      const valueSummary = valueSummaryMap.get(String(uc.Id));
       const enrichedCollection = this.enrichCollectionPayload((uc as any).collection);
       const normalizedCollection = this.mapCollectionToPascal(enrichedCollection);
       return {
@@ -191,15 +239,16 @@ export class UserCollectionService {
         CollectionTagName: normalizedCollection?.CollectionTagName,
         PublisherName: normalizedCollection?.PublisherName,
         TagName: normalizedCollection?.TagName,
-        totalItemsCount: progress?.totalItemsCount ?? this.getCollectionTotalItemsCount(enrichedCollection, 0),
-        ownedItemsCount: progress?.ownedItemsCount ?? 0,
-        missingItemsCount: progress?.missingItemsCount ?? 0,
-        completionPercentage: progress?.completionPercentage ?? 0,
-        copiesCount: progress?.copiesCount ?? 0,
-        incomingNewItemsCount: progress?.incomingNewItemsCount ?? 0,
-        incomingNewRowsCount: progress?.incomingNewRowsCount ?? 0,
-        hasIncomingNewItems:
-          Boolean((progress?.incomingNewItemsCount ?? 0) > 0) || String((uc as any)?.Status || '') === 'New',
+        TotalItemsCount: progress?.TotalItemsCount ?? this.getCollectionTotalItemsCount(enrichedCollection, 0),
+        OwnedItemsCount: progress?.OwnedItemsCount ?? 0,
+        MissingItemsCount: progress?.MissingItemsCount ?? 0,
+        CompletionPercentage: progress?.CompletionPercentage ?? 0,
+        CopiesCount: progress?.CopiesCount ?? 0,
+        IncomingNewItemsCount: progress?.IncomingNewItemsCount ?? 0,
+        IncomingNewRowsCount: progress?.IncomingNewRowsCount ?? 0,
+        HasIncomingNewItems:
+          Boolean((progress?.IncomingNewItemsCount ?? 0) > 0) || String((uc as any)?.Status || '') === 'New',
+        ValueSummary: this.toValueSummaryResponse(valueSummary, (uc as any).PricePaid),
       };
     });
   }
@@ -228,9 +277,14 @@ export class UserCollectionService {
       orderBy: { CreatedAt: 'desc' },
     });
     const progressMap = await this.buildProgressByUserCollection(userId, userCollections as any[]);
+    const valueSummaryMap = await this.buildValueSummaryByUserCollection(
+      userId,
+      userCollections.map((uc: any) => String(uc.Id)),
+    );
 
     return userCollections.map((uc) => {
       const progress = progressMap.get(String(uc.Id));
+      const valueSummary = valueSummaryMap.get(String(uc.Id));
       const enrichedCollection = this.enrichCollectionPayload((uc as any).collection);
       const normalizedCollection = this.mapCollectionToPascal(enrichedCollection);
       return {
@@ -239,15 +293,16 @@ export class UserCollectionService {
         CollectionTagName: normalizedCollection?.CollectionTagName,
         PublisherName: normalizedCollection?.PublisherName,
         TagName: normalizedCollection?.TagName,
-        totalItemsCount: progress?.totalItemsCount ?? this.getCollectionTotalItemsCount(enrichedCollection, 0),
-        ownedItemsCount: progress?.ownedItemsCount ?? 0,
-        missingItemsCount: progress?.missingItemsCount ?? 0,
-        completionPercentage: progress?.completionPercentage ?? 0,
-        copiesCount: progress?.copiesCount ?? 0,
-        incomingNewItemsCount: progress?.incomingNewItemsCount ?? 0,
-        incomingNewRowsCount: progress?.incomingNewRowsCount ?? 0,
-        hasIncomingNewItems:
-          Boolean((progress?.incomingNewItemsCount ?? 0) > 0) || String((uc as any)?.Status || '') === 'New',
+        TotalItemsCount: progress?.TotalItemsCount ?? this.getCollectionTotalItemsCount(enrichedCollection, 0),
+        OwnedItemsCount: progress?.OwnedItemsCount ?? 0,
+        MissingItemsCount: progress?.MissingItemsCount ?? 0,
+        CompletionPercentage: progress?.CompletionPercentage ?? 0,
+        CopiesCount: progress?.CopiesCount ?? 0,
+        IncomingNewItemsCount: progress?.IncomingNewItemsCount ?? 0,
+        IncomingNewRowsCount: progress?.IncomingNewRowsCount ?? 0,
+        HasIncomingNewItems:
+          Boolean((progress?.IncomingNewItemsCount ?? 0) > 0) || String((uc as any)?.Status || '') === 'New',
+        ValueSummary: this.toValueSummaryResponse(valueSummary, (uc as any).PricePaid),
       };
     });
   }
@@ -276,21 +331,62 @@ export class UserCollectionService {
     };
 
     const nextStatus = getField<string>('Status', 'status') ?? existing.Status;
-    if (nextStatus === 'ForSale' || nextStatus === 'ForAuction') {
-      const nextEstimatedValue = getField<unknown>('CurrentEstimatedValue', 'currentEstimatedValue');
+    const marketStatusesGate = new Set(['ForSale', 'ForTrade', 'ForAuction']);
+    if (marketStatusesGate.has(String(nextStatus || ''))) {
       const nextPricePaid = getField<unknown>('PricePaid', 'pricePaid');
-      const estimatedValue = nextEstimatedValue !== undefined
-        ? Number(nextEstimatedValue)
-        : Number(existing.CurrentEstimatedValue);
-      const pricePaid = nextPricePaid !== undefined
-        ? Number(nextPricePaid)
-        : Number(existing.PricePaid);
-      const hasValuation =
-        (Number.isFinite(estimatedValue) && estimatedValue > 0) ||
-        (Number.isFinite(pricePaid) && pricePaid > 0);
+      const nextCurrency = getField<unknown>('Currency', 'currency');
+      const nextLocation = getField<unknown>('Location', 'location');
+      const nextCondition = getField<unknown>('Condition', 'condition');
+      const nextAcquisitionType = getField<unknown>('AcquisitionType', 'acquisitionType');
 
-      if (!hasValuation) {
-        throw new BadRequestException('ForSale/ForAuction require CurrentEstimatedValue or PricePaid > 0');
+      const condition = nextCondition !== undefined ? String(nextCondition) : String(existing.Condition || '');
+      const acquisitionType = nextAcquisitionType !== undefined ? String(nextAcquisitionType) : String(existing.AcquisitionType || '');
+      const currency = nextCurrency !== undefined ? String(nextCurrency).trim() : String(existing.Currency || '').trim();
+      const location = nextLocation !== undefined ? String(nextLocation || '').trim() : String(existing.Location || '').trim();
+      const pricePaid = Number(nextPricePaid !== undefined ? nextPricePaid : existing.PricePaid);
+
+      const imageCount = await this.prismaService.userCollectionImage.count({ where: { UserCollectionId: id } });
+
+      // Market valuation for a collection is satisfied if either:
+      // 1) The bundle itself has PricePaid (>0), OR
+      // 2) Every owned child item has CurrentEstimatedValue (>0).
+      // This avoids false positives from partial paid sums on only a subset
+      // of owned items.
+      const bundlePricePaidValid = Number.isFinite(pricePaid) && pricePaid > 0;
+      let marketValuationSatisfied = bundlePricePaidValid;
+      let unappraisedItemsCount = 0;
+      let totalOwnedItems = 0;
+      if (!bundlePricePaidValid) {
+        const ownedItems = await this.prismaService.userItem.findMany({
+          where: { UserCollectionId: id, UserId: existing.UserId },
+          select: { CurrentEstimatedValue: true },
+        });
+        totalOwnedItems = ownedItems.length;
+        unappraisedItemsCount = ownedItems.filter((row: any) => {
+          const v = row?.CurrentEstimatedValue != null ? Number(row.CurrentEstimatedValue) : null;
+          return !(v != null && Number.isFinite(v) && v > 0);
+        }).length;
+        marketValuationSatisfied = totalOwnedItems > 0 && unappraisedItemsCount === 0;
+      }
+
+      const missing: string[] = [];
+      if (!condition) missing.push('Condition');
+      if (!acquisitionType) missing.push('AcquisitionType');
+      if (!marketValuationSatisfied) {
+        if (totalOwnedItems === 0) {
+          missing.push('MarketValuation (setea PricePaid del bundle o avaluo de todos los items; la colección no tiene items)');
+        } else {
+          missing.push(`MarketValuation (faltan ${unappraisedItemsCount} items por avaluar o setea PricePaid del bundle)`);
+        }
+      }
+      if (!currency) missing.push('Currency');
+      if (!location) missing.push('Location');
+      if (imageCount === 0) missing.push('InventoryImage');
+
+      if (missing.length > 0) {
+        throw new BadRequestException(
+          `Cannot list as ${nextStatus}: missing required fields → ${missing.join(', ')}`,
+        );
       }
     }
 
@@ -310,6 +406,23 @@ export class UserCollectionService {
     const updateNickname = getField<unknown>('Nickname', 'nickname');
     const updateNotes = getField<unknown>('Notes', 'notes');
     const updateSpecialCharacteristics = getField<unknown>('SpecialCharacteristics', 'specialCharacteristics');
+
+    const existingAcquisitionType = String(existing.AcquisitionType || '').trim();
+    const nextAcquisitionType = updateAcquisitionType !== undefined
+      ? String(updateAcquisitionType || '').trim()
+      : undefined;
+
+    if (nextAcquisitionType === 'BundledWithCollection') {
+      throw new ForbiddenException('BundledWithCollection is system-managed and cannot be set manually');
+    }
+    if (
+      nextAcquisitionType !== undefined &&
+      nextAcquisitionType !== existingAcquisitionType &&
+      existingAcquisitionType &&
+      existingAcquisitionType !== 'None'
+    ) {
+      throw new ForbiddenException('Collection acquisition type is locked after initial setup');
+    }
 
     if (updateStatus !== undefined) updateData.Status = updateStatus;
     if (updateAcquisitionType !== undefined) updateData.AcquisitionType = updateAcquisitionType;
@@ -410,6 +523,147 @@ export class UserCollectionService {
     });
   }
 
+  /**
+   * Move every "extra" UserItem (beyond the first copy per ItemId+ItemVersionId)
+   * from a source UserCollection to a target UserCollection of the SAME template
+   * (same `CollectionId`). Used by sellers who want to list a clean collection
+   * without bundling duplicates.
+   *
+   * Constraints:
+   *  - Both UserCollections must belong to the requesting actor.
+   *  - Both must point to the SAME `CollectionId` (same template).
+   *  - Source must not be in `Trading` state.
+   */
+  async moveDuplicates(
+    sourceUserCollectionId: string,
+    targetUserCollectionId: string,
+    requestingActorId: string,
+  ): Promise<{ movedCount: number; sourceUserCollectionId: string; targetUserCollectionId: string }> {
+    if (sourceUserCollectionId === targetUserCollectionId) {
+      throw new BadRequestException('Source and target collections must be different');
+    }
+
+    const [source, target] = await Promise.all([
+      this.prismaService.userCollection.findUnique({ where: { Id: sourceUserCollectionId } }),
+      this.prismaService.userCollection.findUnique({ where: { Id: targetUserCollectionId } }),
+    ]);
+
+    if (!source) throw new NotFoundException(`Source UserCollection ${sourceUserCollectionId} not found`);
+    if (!target) throw new NotFoundException(`Target UserCollection ${targetUserCollectionId} not found`);
+
+    if (String(source.UserId) !== String(requestingActorId) || String(target.UserId) !== String(requestingActorId)) {
+      throw new ForbiddenException('You do not own one of the involved collections');
+    }
+    if (String(source.CollectionId) !== String(target.CollectionId)) {
+      throw new BadRequestException('Source and target must belong to the same collection template');
+    }
+    if (source.Status === 'Trading') {
+      throw new ForbiddenException('Source collection is in Trading state');
+    }
+
+    // Identify duplicates: keep the oldest UserItem per (ItemId, ItemVersionId),
+    // every newer one is a duplicate to migrate.
+    const items = await this.prismaService.userItem.findMany({
+      where: { UserId: requestingActorId, UserCollectionId: sourceUserCollectionId },
+      orderBy: { CreatedAt: 'asc' },
+      select: { Id: true, ItemId: true, ItemVersionId: true, Status: true },
+    });
+
+    const seenKeys = new Set<string>();
+    const toMoveIds: string[] = [];
+    for (const row of items) {
+      if (row.Status === 'Trading') continue; // Never relocate trading items.
+      const key = `${row.ItemId}:${row.ItemVersionId || ''}`;
+      if (seenKeys.has(key)) {
+        toMoveIds.push(row.Id);
+      } else {
+        seenKeys.add(key);
+      }
+    }
+
+    if (toMoveIds.length === 0) {
+      return { movedCount: 0, sourceUserCollectionId, targetUserCollectionId };
+    }
+
+    await this.prismaService.userItem.updateMany({
+      where: { Id: { in: toMoveIds } },
+      data: { UserCollectionId: targetUserCollectionId },
+    });
+
+    void this.catalogStats.recalculateUserCollectionTotals(sourceUserCollectionId);
+    void this.catalogStats.recalculateUserCollectionTotals(targetUserCollectionId);
+
+    return { movedCount: toMoveIds.length, sourceUserCollectionId, targetUserCollectionId };
+  }
+
+  async giftToActor(
+    userCollectionId: string,
+    recipientActorId: string,
+    requestingActorId: string,
+  ): Promise<{ ok: true; recipientActorId: string; targetUserCollectionId: string }> {
+    if (!recipientActorId || String(recipientActorId).trim() === String(requestingActorId)) {
+      throw new BadRequestException('Invalid recipient');
+    }
+
+    const existing = await this.prismaService.userCollection.findUnique({
+      where: { Id: userCollectionId },
+      select: {
+        Id: true,
+        UserId: true,
+        CollectionId: true,
+        Status: true,
+      },
+    });
+    if (!existing) throw new NotFoundException(`UserCollection ${userCollectionId} not found`);
+    if (String(existing.UserId) !== String(requestingActorId)) {
+      throw new ForbiddenException('You do not own this user collection');
+    }
+    if (existing.Status === 'Trading') {
+      throw new ForbiddenException('User collection is in Trading state and cannot be gifted');
+    }
+
+    const recipientExisting = await this.prismaService.userCollection.findFirst({
+      where: { UserId: recipientActorId, CollectionId: existing.CollectionId },
+      select: { Id: true },
+    });
+    if (recipientExisting) {
+      throw new BadRequestException(
+        'Recipient already owns this collection template — cannot gift a duplicate collection shell',
+      );
+    }
+
+    const tradingItems = await this.prismaService.userItem.count({
+      where: { UserCollectionId: userCollectionId, Status: 'Trading' },
+    });
+    if (tradingItems > 0) {
+      throw new ForbiddenException('User collection has items in Trading state and cannot be gifted');
+    }
+
+    await this.prismaService.$transaction(async (tx) => {
+      await tx.userCollection.update({
+        where: { Id: userCollectionId },
+        data: {
+          UserId: recipientActorId,
+          AcquisitionType: 'Gift',
+          Status: 'New',
+        },
+      });
+
+      await tx.userItem.updateMany({
+        where: { UserCollectionId: userCollectionId },
+        data: {
+          UserId: recipientActorId,
+          AcquisitionType: 'Gift',
+          Status: 'New',
+        },
+      });
+    });
+
+    void this.catalogStats.recalculateUserCollectionTotals(userCollectionId);
+
+    return { ok: true, recipientActorId, targetUserCollectionId: userCollectionId };
+  }
+
   async findByStatus(status: OwnershipStatus): Promise<UserCollectionResponseDto[]> {
     const userCollections = await this.prismaService.userCollection.findMany({
       where: { Status: status },
@@ -486,13 +740,15 @@ export class UserCollectionService {
       Status: userCollection.Status,
       AcquisitionType: userCollection.AcquisitionType,
       Condition: userCollection.Condition,
-      PricePaid: userCollection.PricePaid
-        ? Number(userCollection.PricePaid)
-        : undefined,
+      PricePaid:
+        userCollection.PricePaid != null
+          ? Number(userCollection.PricePaid)
+          : undefined,
       Currency: userCollection.Currency,
-      CurrentEstimatedValue: userCollection.CurrentEstimatedValue
-        ? Number(userCollection.CurrentEstimatedValue)
-        : undefined,
+      CurrentEstimatedValue:
+        userCollection.CurrentEstimatedValue != null
+          ? Number(userCollection.CurrentEstimatedValue)
+          : undefined,
       Location: userCollection.Location,
       StorageReference: userCollection.StorageReference,
       Nickname: userCollection.Nickname,
@@ -506,10 +762,25 @@ export class UserCollectionService {
   }
 
   private mapToExpandedResponse(userCollection: any): any {
-    return attachInventoryImages({
+    const expanded = attachInventoryImages({
       ...(this.mapToResponse(userCollection) as any),
       inventoryImages: userCollection?.inventoryImages,
     }, 'inventoryImages');
+
+    const normalizedImages = Array.isArray((expanded as any)?.inventoryImages)
+      ? (expanded as any).inventoryImages.map((img: any) => ({
+          url: String(img?.url || '').trim(),
+          isPrimary: Boolean(img?.isPrimary),
+          altText: img?.altText ?? null,
+          visibility: img?.visibility ?? null,
+        })).filter((img: any) => img.url)
+      : [];
+
+    return {
+      ...(expanded as any),
+      InventoryPrimaryImageUrl: (expanded as any)?.inventoryPrimaryImageUrl || null,
+      InventoryImages: normalizedImages,
+    };
   }
 
   private async syncInventoryImages(userCollectionId: string, input: any): Promise<void> {
@@ -535,15 +806,67 @@ export class UserCollectionService {
         IsShowcase: image.isShowcase,
       })),
     });
+
+    // First-uploader-seeds-catalog rule: if the wiki Collection has no imageUrl yet,
+    // auto-promote this user-collection's primary image. Mirrors UserItem behavior.
+    await this.maybePromoteFirstImageToWiki(userCollectionId, images);
+  }
+
+  /**
+   * Mirrors the primary inventory image of this UserCollection into the
+   * parent `Collection.imageUrl` (and `thumbnailUrl` when provided) on
+   * EVERY primary change. The catalog cover always reflects the latest
+   * community-uploaded primary image. Best-effort: failures are logged.
+   *
+   * Note: only mirrors when the image is publicly visible to keep private
+   * inventory out of the catalog.
+   */
+  private async maybePromoteFirstImageToWiki(
+    userCollectionId: string,
+    images: ReturnType<typeof buildInventoryImagesPayload>,
+  ): Promise<void> {
+    try {
+      const primary = images.find((img) => img.isPrimary) ?? images[0];
+      if (!primary?.url) return;
+      if (primary.visibility && primary.visibility !== 'PUBLIC') return;
+
+      const userCollection = await this.prismaService.userCollection.findUnique({
+        where: { Id: userCollectionId },
+        select: {
+          CollectionId: true,
+          collection: { select: { id: true, imageUrl: true, thumbnailUrl: true } },
+        },
+      });
+      const collection = userCollection?.collection;
+      if (!collection) return;
+
+      const patch: { imageUrl?: string; thumbnailUrl?: string } = {};
+      if (collection.imageUrl !== primary.url) patch.imageUrl = primary.url;
+      if (primary.thumbnailUrl && collection.thumbnailUrl !== primary.thumbnailUrl) {
+        patch.thumbnailUrl = primary.thumbnailUrl;
+      }
+      if (!Object.keys(patch).length) return;
+
+      await this.prismaService.collection.update({
+        where: { id: collection.id },
+        data: patch,
+      });
+    } catch (err) {
+      console.warn(
+        `[inventory] mirror primary image to wiki failed for userCollection=${userCollectionId}: ${String(err)}`,
+      );
+    }
   }
 
   private enrichCollectionPayload(collection: any) {
     if (!collection) return collection;
     const tagName = collection.collectionTag?.name || collection.collectionTagName || collection.tagName || null;
+    const collectionTypeName = collection.collectionType?.name || collection.collectionTypeName || null;
     return {
       ...collection,
       tagName,
       collectionTagName: tagName,
+      collectionTypeName,
     };
   }
 
@@ -562,6 +885,61 @@ export class UserCollectionService {
       PublisherName: collection.publisher?.name || null,
       CollectionTagName: collection.collectionTagName || collection.tagName || null,
       TagName: collection.tagName || collection.collectionTagName || null,
+      CollectionTypeName: collection.collectionType?.name || collection.collectionTypeName || null,
+      ContainerType: collection.containerType || null,
+      // Catalog-level market aggregates. These come from `recalculateCollectionPrices`
+      // and the trading domain (lastTransaction*). Coerce Prisma Decimal -> Number.
+      MarketPriceMin: collection.marketPriceMin != null ? Number(collection.marketPriceMin) : null,
+      MarketPriceMax: collection.marketPriceMax != null ? Number(collection.marketPriceMax) : null,
+      MarketPriceAvg: collection.marketPriceAvg != null ? Number(collection.marketPriceAvg) : null,
+      MarketPriceMedian: collection.marketPriceMedian != null ? Number(collection.marketPriceMedian) : null,
+      MarketPriceCurrency: collection.marketPriceCurrency || null,
+      MarketPriceCount: collection.marketPriceCount != null ? Number(collection.marketPriceCount) : null,
+      MarketStatsUpdatedAt: collection.marketStatsUpdatedAt
+        ? new Date(collection.marketStatsUpdatedAt).toISOString()
+        : null,
+      LastTransactionAt: collection.lastTransactionAt
+        ? new Date(collection.lastTransactionAt).toISOString()
+        : null,
+      LastTransactionPrice:
+        collection.lastTransactionPrice != null ? Number(collection.lastTransactionPrice) : null,
+      LastTransactionCurrency: collection.lastTransactionCurrency || null,
+      // Inventory live counters (Phase A — DB triggers, exact)
+      TotalCopiesReported:
+        collection.totalCopiesReported != null ? Number(collection.totalCopiesReported) : null,
+      ListingsForSaleCount:
+        collection.listingsForSaleCount != null ? Number(collection.listingsForSaleCount) : null,
+      ListingsForTradeCount:
+        collection.listingsForTradeCount != null ? Number(collection.listingsForTradeCount) : null,
+      ListingsForAuctionCount:
+        collection.listingsForAuctionCount != null
+          ? Number(collection.listingsForAuctionCount)
+          : null,
+      WishlistCount: collection.wishlistCount != null ? Number(collection.wishlistCount) : null,
+      AdvisorTrackedCount:
+        collection.advisorTrackedCount != null ? Number(collection.advisorTrackedCount) : null,
+      ListingsCreatedCount:
+        collection.listingsCreatedCount != null ? Number(collection.listingsCreatedCount) : null,
+      ListingsRemovedCount:
+        collection.listingsRemovedCount != null ? Number(collection.listingsRemovedCount) : null,
+      ClosedListingsCount:
+        collection.closedListingsCount != null ? Number(collection.closedListingsCount) : null,
+      TotalListingDurationSeconds:
+        collection.totalListingDurationSeconds != null
+          ? Number(collection.totalListingDurationSeconds)
+          : null,
+      FirstListingAt: collection.firstListingAt
+        ? new Date(collection.firstListingAt).toISOString()
+        : null,
+      LastListingAt: collection.lastListingAt
+        ? new Date(collection.lastListingAt).toISOString()
+        : null,
+      FirstDelistAt: collection.firstDelistAt
+        ? new Date(collection.firstDelistAt).toISOString()
+        : null,
+      LastDelistAt: collection.lastDelistAt
+        ? new Date(collection.lastDelistAt).toISOString()
+        : null,
       Publisher: collection.publisher
         ? {
             Id: collection.publisher.id,
@@ -580,13 +958,13 @@ export class UserCollectionService {
     const progressByUserCollection = new Map<
       string,
       {
-        totalItemsCount: number;
-        ownedItemsCount: number;
-        missingItemsCount: number;
-        copiesCount: number;
-        completionPercentage: number;
-        incomingNewItemsCount: number;
-        incomingNewRowsCount: number;
+        TotalItemsCount: number;
+        OwnedItemsCount: number;
+        MissingItemsCount: number;
+        CopiesCount: number;
+        CompletionPercentage: number;
+        IncomingNewItemsCount: number;
+        IncomingNewRowsCount: number;
       }
     >();
 
@@ -724,17 +1102,238 @@ export class UserCollectionService {
         : 0;
 
       progressByUserCollection.set(userCollectionId, {
-        totalItemsCount,
-        ownedItemsCount,
-        missingItemsCount,
-        copiesCount,
-        completionPercentage,
-        incomingNewItemsCount: incomingNewSet.size,
-        incomingNewRowsCount: incomingNewRowCount,
+        TotalItemsCount: totalItemsCount,
+        OwnedItemsCount: ownedItemsCount,
+        MissingItemsCount: missingItemsCount,
+        CopiesCount: copiesCount,
+        CompletionPercentage: completionPercentage,
+        IncomingNewItemsCount: incomingNewSet.size,
+        IncomingNewRowsCount: incomingNewRowCount,
       });
     });
 
     return progressByUserCollection;
+  }
+
+  /**
+   * Per-userCollection rollup of children UserItem economics.
+   *
+   * Returns:
+   *  - `totalPricePaid`: sum of every owned UserItem.PricePaid (price paid per-item).
+   *  - `totalEstimatedValue`: sum of every owned UserItem.CurrentEstimatedValue.
+   *  - `appraisedItemsCount`: owned items with a CurrentEstimatedValue set (>0).
+   *    "Avaluado" = el item tiene un avalúo unitario (estimado) registrado, sin
+   *    importar si fue compra (en cuyo caso por defecto = PricePaid) o si vino
+   *    por trueque/regalo (entrada manual por el usuario).
+   *  - `unappraisedItemsCount`: owned items WITHOUT a CurrentEstimatedValue
+   *    (no se pueden tasar para venta/subasta hasta que el usuario complete su valor).
+   *
+   * Bundle price (UserCollection.PricePaid) is NOT folded here — it's a
+   * separate concept ("paid for the collection as a whole bundle") and is
+   * exposed directly on the row mapping.
+   */
+  /**
+   * Converts the camelCase ValueSummary from buildValueSummaryByUserCollection
+   * to the PascalCase contract shape expected by the API response, and computes
+   * CanDistribute from the collection's own bundle PricePaid.
+   */
+  private toValueSummaryResponse(
+    vs: { totalPricePaid: number; totalEstimatedValue: number; appraisedItemsCount: number; unappraisedItemsCount: number; bundledItemsCount: number; unevaluatedBundledItemsCount: number; canDistribute: boolean } | undefined,
+    bundlePricePaid: number | null | undefined,
+  ) {
+    const bp = Number(bundlePricePaid ?? 0);
+    const bundleIsSet = Number.isFinite(bp) && bp > 0;
+    if (!vs) {
+      return { TotalPricePaid: 0, TotalEstimatedValue: 0, AppraisedItemsCount: 0, UnappraisedItemsCount: 0, BundledItemsCount: 0, UnevaluatedBundledItemsCount: 0, CanDistribute: false };
+    }
+    return {
+      TotalPricePaid: vs.totalPricePaid,
+      TotalEstimatedValue: vs.totalEstimatedValue,
+      AppraisedItemsCount: vs.appraisedItemsCount,
+      UnappraisedItemsCount: vs.unappraisedItemsCount,
+      BundledItemsCount: vs.bundledItemsCount,
+      UnevaluatedBundledItemsCount: vs.unevaluatedBundledItemsCount,
+      CanDistribute: bundleIsSet && (vs.unevaluatedBundledItemsCount > 0),
+    };
+  }
+
+  private async buildValueSummaryByUserCollection(
+    userId: string,
+    userCollectionIds: string[],
+  ): Promise<Map<string, { totalPricePaid: number; totalEstimatedValue: number; appraisedItemsCount: number; unappraisedItemsCount: number; bundledItemsCount: number; unevaluatedBundledItemsCount: number; canDistribute: boolean }>> {
+    const summary = new Map<string, { totalPricePaid: number; totalEstimatedValue: number; appraisedItemsCount: number; unappraisedItemsCount: number; bundledItemsCount: number; unevaluatedBundledItemsCount: number; canDistribute: boolean }>();
+    if (!userCollectionIds.length) return summary;
+
+    const rows = await this.prismaService.userItem.findMany({
+      where: { UserId: userId, UserCollectionId: { in: userCollectionIds } },
+      select: { UserCollectionId: true, PricePaid: true, CurrentEstimatedValue: true, AcquisitionType: true },
+    });
+
+    rows.forEach((row: any) => {
+      const id = String(row?.UserCollectionId || '');
+      if (!id) return;
+      const paidRaw = row?.PricePaid != null ? Number(row.PricePaid) : null;
+      const estRaw = row?.CurrentEstimatedValue != null ? Number(row.CurrentEstimatedValue) : null;
+      const paid = Number.isFinite(paidRaw as number) ? Number(paidRaw) : 0;
+      const est = Number.isFinite(estRaw as number) ? Number(estRaw) : 0;
+      const isAppraised = estRaw != null && Number.isFinite(estRaw as number) && (estRaw as number) > 0;
+      const isBundled = String(row?.AcquisitionType || '') === 'BundledWithCollection';
+      const isBundledUnevaluated = isBundled && (paidRaw === null || paidRaw === 0);
+      const prev = summary.get(id) || {
+        totalPricePaid: 0,
+        totalEstimatedValue: 0,
+        appraisedItemsCount: 0,
+        unappraisedItemsCount: 0,
+        bundledItemsCount: 0,
+        unevaluatedBundledItemsCount: 0,
+        canDistribute: false,
+      };
+      prev.totalPricePaid += paid;
+      prev.totalEstimatedValue += est;
+      if (isAppraised) prev.appraisedItemsCount += 1;
+      else prev.unappraisedItemsCount += 1;
+      if (isBundled) prev.bundledItemsCount += 1;
+      if (isBundledUnevaluated) prev.unevaluatedBundledItemsCount += 1;
+      summary.set(id, prev);
+    });
+
+    return summary;
+  }
+
+  /**
+   * Distributes the bundle PricePaid across items that have
+   * AcquisitionType=BundledWithCollection and no individual PricePaid set.
+   *
+   * Algorithm (rarity-weighted, largest-remainder rounding):
+   *   RARITY_WEIGHTS = { COMMON:1, UNCOMMON:2, RARE:3, EPIC:4, LEGENDARY:5, MYTHIC:6 }
+   *   1. residual = UserCollection.PricePaid - SUM(already-valued bundled items)
+   *      (items with a manually set PricePaid are preserved unchanged)
+   *   2. targets = bundled items WHERE PricePaid IS NULL
+   *   3. For each target: rawShare = (weight / totalWeight) * residual
+   *   4. Largest-remainder ensures SUM of assigned values == residual exactly.
+   *
+   * Partial collections, items added later, or copies extracted are handled
+   * naturally: re-running distribution only fills items still missing a price.
+   * Pass `force=true` to redistribute ALL bundled items (reset + recalculate).
+   */
+  async distributeBundlePricePaid(
+    userCollectionId: string,
+    requestingActorId: string,
+    force = false,
+  ): Promise<{ distributed: number; skipped: number; totalAssigned: number }> {
+    const uc = await this.prismaService.userCollection.findUnique({
+      where: { Id: userCollectionId },
+      select: { Id: true, UserId: true, PricePaid: true, Currency: true },
+    });
+    if (!uc) throw new NotFoundException(`UserCollection ${userCollectionId} not found`);
+    if (String(uc.UserId) !== String(requestingActorId)) {
+      throw new ForbiddenException('You do not own this user collection');
+    }
+    const bundlePricePaid = Number(uc.PricePaid ?? 0);
+    if (!Number.isFinite(bundlePricePaid) || bundlePricePaid <= 0) {
+      throw new BadRequestException('Bundle PricePaid must be set (> 0) before distributing');
+    }
+
+    const RARITY_WEIGHTS: Record<string, number> = {
+      COMMON: 1, UNCOMMON: 2, RARE: 3, EPIC: 4, LEGENDARY: 5, MYTHIC: 6,
+    };
+
+    const items = await this.prismaService.userItem.findMany({
+      where: { UserCollectionId: userCollectionId, AcquisitionType: 'BundledWithCollection' as any },
+      select: {
+        Id: true,
+        PricePaid: true,
+        item: { select: { rarity: true } },
+      },
+    });
+
+    if (items.length === 0) {
+      return { distributed: 0, skipped: 0, totalAssigned: 0 };
+    }
+
+    // When force=true, reset existing prices on all bundled items before distributing.
+    if (force) {
+      await this.prismaService.userItem.updateMany({
+        where: { UserCollectionId: userCollectionId, AcquisitionType: 'BundledWithCollection' as any },
+        data: { PricePaid: null },
+      });
+      items.forEach((i: any) => { (i as any).PricePaid = null; });
+    }
+
+    // Separate already-valued items (preserve them) from targets (to distribute).
+    const alreadyValued = items.filter((i: any) => {
+      const p = Number(i.PricePaid ?? null);
+      return Number.isFinite(p) && p > 0;
+    });
+    const targets = items.filter((i: any) => {
+      const p = Number(i.PricePaid ?? null);
+      return !Number.isFinite(p) || p <= 0;
+    });
+
+    const alreadyValuedTotal = alreadyValued.reduce((sum: number, i: any) => sum + Number(i.PricePaid), 0);
+    const residual = bundlePricePaid - alreadyValuedTotal;
+
+    if (targets.length === 0 || residual <= 0) {
+      return { distributed: 0, skipped: items.length, totalAssigned: alreadyValuedTotal };
+    }
+
+    // Build weighted shares for targets.
+    const weights = targets.map((item: any) => {
+      const rarityKey = String(item.item?.rarity || '').toUpperCase();
+      return RARITY_WEIGHTS[rarityKey] ?? 1; // fallback to COMMON weight
+    });
+    const totalWeight = weights.reduce((a: number, b: number) => a + b, 0);
+
+    // Compute raw float shares then apply largest-remainder in cents to avoid
+    // floating-point drift and ensure the sum == residual exactly.
+    const SCALE = 100; // work in cents
+    const residualCents = Math.round(residual * SCALE);
+    const rawShares = weights.map((w: number) => (w / totalWeight) * residualCents);
+    const flooredCents = rawShares.map(Math.floor);
+    const remainders = rawShares.map((raw: number, i: number) => raw - flooredCents[i]);
+    let leftoverCents = residualCents - flooredCents.reduce((a: number, b: number) => a + b, 0);
+
+    // Distribute leftover cents to items with the largest fractional remainders.
+    const order = remainders
+      .map((r: number, i: number) => ({ i, r }))
+      .sort((a: any, b: any) => b.r - a.r);
+    for (const { i } of order) {
+      if (leftoverCents <= 0) break;
+      flooredCents[i]++;
+      leftoverCents--;
+    }
+
+    // Persist the assigned prices.
+    const currency = String(uc.Currency || 'USD');
+    await Promise.all(
+      targets.map((item: any, idx: number) => {
+        const assignedValue = flooredCents[idx] / SCALE;
+        return this.prismaService.userItem.update({
+          where: { Id: item.Id },
+          data: {
+            PricePaid: assignedValue as any,
+            Currency: currency,
+            // Auto-fill estimated from paid if not already set.
+            CurrentEstimatedValue: { setOnCreate: assignedValue } as any,
+          },
+        });
+      }),
+    );
+
+    // Safely re-set CurrentEstimatedValue only where it is null/zero to avoid
+    // overwriting manually-set appraisals. Use updateMany per-item.
+    await Promise.all(
+      targets.map((item: any, idx: number) => {
+        const assignedValue = flooredCents[idx] / SCALE;
+        return this.prismaService.userItem.updateMany({
+          where: { Id: item.Id, CurrentEstimatedValue: null },
+          data: { CurrentEstimatedValue: assignedValue as any },
+        });
+      }),
+    );
+
+    const totalAssigned = alreadyValuedTotal + targets.reduce((_: number, __: any, idx: number) => _ + flooredCents[idx] / SCALE, 0);
+    return { distributed: targets.length, skipped: alreadyValued.length, totalAssigned };
   }
 
   private collectionHasContainer(collection: any): boolean {

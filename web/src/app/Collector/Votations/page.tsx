@@ -31,7 +31,7 @@ export default function VotationsPage() {
 
   const voteRelated = useMemo(
     () => suggestions.filter((entry) => {
-      const type = String(entry?.type || '').toUpperCase();
+      const type = String(entry?.EntityType || '').toUpperCase();
       return type.includes('VOTE') || type.includes('COMMUNITY') || type.includes('CLAN');
     }),
     [suggestions],
@@ -42,12 +42,12 @@ export default function VotationsPage() {
     setSubmitting(true);
     try {
       await governanceApi.createSuggestion({
-        entityType: 'COLLECTION',
-        tableName: 'Collection',
-        fieldName: 'description',
-        entityId: 'collector-votations',
-        oldValue: 'none',
-        newValue: `${form.type}: ${form.title.trim()}${form.description.trim() ? `\n${form.description.trim()}` : ''}`,
+        EntityType: 'COLLECTION',
+        TableName: 'Collection',
+        FieldName: 'description',
+        EntityId: 'collector-votations',
+        OldValue: 'none',
+        NewValue: `${form.type}: ${form.title.trim()}${form.description.trim() ? `\n${form.description.trim()}` : ''}`,
       });
       setForm({ type: 'COMMUNITY', title: '', description: '' });
       await load();
@@ -94,10 +94,10 @@ export default function VotationsPage() {
 			<thead className="text-left"><tr className="border-b border-border/20"><th className="py-2">{t('votations.tableType')}</th><th className="py-2">{t('votations.tableTitle')}</th><th className="py-2">{t('votations.tableDate')}</th></tr></thead>
           <tbody>
             {voteRelated.map((entry) => (
-              <tr key={String(entry?.id)} className="border-b border-border/10 last:border-0">
-                <td className="py-2">{entry?.type || '—'}</td>
-                <td className="py-2">{entry?.title || '—'}</td>
-				<td className="py-2">{entry?.createdAt ? new Date(entry.createdAt).toLocaleString(locale) : '—'}</td>
+              <tr key={String(entry?.Id)} className="border-b border-border/10 last:border-0">
+                <td className="py-2">{entry?.EntityType || '—'}</td>
+                <td className="py-2">{entry?.FieldName || entry?.TableName || '—'}</td>
+				<td className="py-2">{entry?.CreatedAt ? new Date(entry.CreatedAt).toLocaleString(locale) : '—'}</td>
               </tr>
             ))}
 			{!loading && voteRelated.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground">{t('votations.emptyHistory')}</td></tr>}

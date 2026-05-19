@@ -4,8 +4,10 @@
 import { getApiBase, httpClient } from './client';
 import type {
   SuggestCollectionPayload,
+  SuggestCollectionTagPayload,
   SuggestItemPayload,
   SuggestItemVersionPayload,
+  SuggestPublisherPayload,
   WikiRecentTemplateEntry,
   WikiRecentTemplateFeed,
   WikiSuggestionEntityType,
@@ -47,61 +49,87 @@ const toNumber = (value: unknown): number | undefined => {
 
 function sanitizeSuggestCollectionPayload(data: SuggestCollectionPayload): SuggestCollectionPayload {
   return {
-    collectionTypeId: String(data.collectionTypeId || '').trim(),
-    publisherId: String(data.publisherId || '').trim(),
-    name: String(data.name || '').trim(),
-    slug: String(data.slug || '').trim(),
-    collectionTagId: cleanText(data.collectionTagId),
-    description: cleanText(data.description),
-    imageUrl: cleanText(data.imageUrl),
-    officialUrl: cleanText(data.officialUrl),
-    year: Number.isFinite(data.year) ? data.year : undefined,
-    edition: cleanText(data.edition),
-    series: cleanText(data.series),
-    totalItems: Number.isFinite(data.totalItems) ? data.totalItems : undefined,
-    hasNumbering: typeof data.hasNumbering === 'boolean' ? data.hasNumbering : undefined,
-    numberingType: cleanText(data.numberingType),
-    hasContainer: typeof data.hasContainer === 'boolean' ? data.hasContainer : undefined,
-    containerType: cleanText(data.containerType),
-    containerCapacity: Number.isFinite(data.containerCapacity) ? data.containerCapacity : undefined,
-    suggestedBy: cleanText(data.suggestedBy),
+    CollectionTypeId: String(data.CollectionTypeId || '').trim(),
+    PublisherId: String(data.PublisherId || '').trim(),
+    Name: String(data.Name || '').trim(),
+    Slug: String(data.Slug || '').trim(),
+    CollectionTagId: cleanText(data.CollectionTagId),
+    Description: cleanText(data.Description),
+    ImageUrl: cleanText(data.ImageUrl),
+    OfficialUrl: cleanText(data.OfficialUrl),
+    Year: Number.isFinite(data.Year) ? data.Year : undefined,
+    Edition: cleanText(data.Edition),
+    Series: cleanText(data.Series),
+    TotalItems: Number.isFinite(data.TotalItems) ? data.TotalItems : undefined,
+    HasNumbering: typeof data.HasNumbering === 'boolean' ? data.HasNumbering : undefined,
+    NumberingType: cleanText(data.NumberingType),
+    HasContainer: typeof data.HasContainer === 'boolean' ? data.HasContainer : undefined,
+    ContainerType: cleanText(data.ContainerType),
+    ContainerCapacity: Number.isFinite(data.ContainerCapacity) ? data.ContainerCapacity : undefined,
+    SuggestedBy: cleanText(data.SuggestedBy),
   };
 }
 
 function sanitizeSuggestItemPayload(data: SuggestItemPayload): SuggestItemPayload {
   return {
-    collectionId: String(data.collectionId || '').trim(),
-    itemNumber: Number(data.itemNumber),
-    number: cleanText(data.number),
-    name: cleanText(data.name),
-    description: cleanText(data.description),
-    imageUrl: cleanText(data.imageUrl),
-    subset: cleanText(data.subset),
-    isChase: typeof data.isChase === 'boolean' ? data.isChase : undefined,
-    isPromo: typeof data.isPromo === 'boolean' ? data.isPromo : undefined,
-    isError: typeof data.isError === 'boolean' ? data.isError : undefined,
-    suggestedBy: cleanText(data.suggestedBy),
+    CollectionId: String(data.CollectionId || '').trim(),
+    ItemNumber: Number(data.ItemNumber),
+    Number: cleanText(data.Number),
+    Name: cleanText(data.Name),
+    Description: cleanText(data.Description),
+    ImageUrl: cleanText(data.ImageUrl),
+    Subset: cleanText(data.Subset),
+    IsChase: typeof data.IsChase === 'boolean' ? data.IsChase : undefined,
+    IsPromo: typeof data.IsPromo === 'boolean' ? data.IsPromo : undefined,
+    IsError: typeof data.IsError === 'boolean' ? data.IsError : undefined,
+    SuggestedBy: cleanText(data.SuggestedBy),
   };
 }
 
 function sanitizeSuggestItemVersionPayload(data: SuggestItemVersionPayload): SuggestItemVersionPayload {
   return {
-    itemId: String(data.itemId || '').trim(),
-    versionName: String(data.versionName || '').trim(),
-    versionCode: cleanText(data.versionCode),
-    slug: String(data.slug || '').trim(),
-    description: cleanText(data.description),
-    imageUrl: cleanText(data.imageUrl),
-    colorVariant: cleanText(data.colorVariant),
-    finish: cleanText(data.finish),
-    serialRange: cleanText(data.serialRange),
-    serialNumberRange: cleanText(data.serialNumberRange),
-    autographDetails: cleanText(data.autographDetails),
-    gradingService: cleanText(data.gradingService),
-    gradeValue: cleanText(data.gradeValue),
-    numberingType: cleanText(data.numberingType),
-    numberingRange: cleanText(data.numberingRange),
-    suggestedBy: cleanText(data.suggestedBy),
+    ItemId: String(data.ItemId || '').trim(),
+    VersionName: String(data.VersionName || '').trim(),
+    VersionCode: cleanText(data.VersionCode),
+    Slug: String(data.Slug || '').trim(),
+    Description: cleanText(data.Description),
+    ImageUrl: cleanText(data.ImageUrl),
+    ColorVariant: cleanText(data.ColorVariant),
+    Finish: cleanText(data.Finish),
+    SerialRange: cleanText(data.SerialRange),
+    SerialNumberRange: cleanText(data.SerialNumberRange),
+    AutographDetails: cleanText(data.AutographDetails),
+    GradingService: cleanText(data.GradingService),
+    GradeValue: cleanText(data.GradeValue),
+    NumberingType: cleanText(data.NumberingType),
+    NumberingRange: cleanText(data.NumberingRange),
+    EstimatedValue: Number.isFinite(data.EstimatedValue) ? data.EstimatedValue : undefined,
+    Currency: cleanText(data.Currency),
+    SuggestedBy: cleanText(data.SuggestedBy),
+  };
+}
+
+function sanitizeSuggestPublisherPayload(data: SuggestPublisherPayload): SuggestPublisherPayload {
+  return {
+    Name: String(data.Name || '').trim(),
+    Slug: cleanText(data.Slug),
+    Description: cleanText(data.Description),
+    LogoUrl: cleanText(data.LogoUrl),
+    WebsiteUrl: cleanText(data.WebsiteUrl),
+    CountryCode: cleanText(data.CountryCode),
+    FoundedYear: Number.isFinite(data.FoundedYear) ? data.FoundedYear : undefined,
+    OrganizationId: cleanText(data.OrganizationId),
+  };
+}
+
+function sanitizeSuggestCollectionTagPayload(data: SuggestCollectionTagPayload): SuggestCollectionTagPayload {
+  return {
+    Name: String(data.Name || '').trim(),
+    Slug: cleanText(data.Slug),
+    Description: cleanText(data.Description),
+    CollectionTypeId: cleanText(data.CollectionTypeId),
+    ParentTagId: cleanText(data.ParentTagId),
+    ImageUrl: cleanText(data.ImageUrl),
   };
 }
 
@@ -178,7 +206,15 @@ export const wikiApi = {
   /**
    * Sugerir tipo de colección
    */
-  async suggestCollectionType(data: { name: string; description?: string; iconUrl?: string }): Promise<WikiRecord> {
+  async suggestCollectionType(data: {
+    Name: string;
+    Description?: string;
+    IconUrl?: string;
+    MetadataType?: string;
+    SupportsContainer?: boolean;
+    DefaultContainerType?: string;
+    DefaultNumberingType?: string;
+  }): Promise<WikiRecord> {
     return httpClient.post(`${base()}/collection-types`, data);
   },
 
@@ -260,15 +296,8 @@ export const wikiApi = {
   /**
    * Sugerir publisher
    */
-  async suggestPublisher(data: {
-    name: string;
-    description?: string;
-    logoUrl?: string;
-    websiteUrl?: string;
-    countryCode?: string;
-    foundedYear?: number;
-  }): Promise<WikiRecord> {
-    return httpClient.post(`${base()}/publishers`, data);
+  async suggestPublisher(data: SuggestPublisherPayload): Promise<WikiRecord> {
+    return httpClient.post(`${base()}/publishers`, sanitizeSuggestPublisherPayload(data));
   },
 
   /**
@@ -284,14 +313,8 @@ export const wikiApi = {
   /**
    * Sugerir etiqueta/tag de colección
    */
-  async suggestCollectionTag(data: {
-    name: string;
-    slug?: string;
-    description?: string;
-    collectionTypeId?: string;
-    imageUrl?: string;
-  }): Promise<WikiRecord> {
-    return httpClient.post(`${base()}/collection-tags`, data);
+  async suggestCollectionTag(data: SuggestCollectionTagPayload): Promise<WikiRecord> {
+    return httpClient.post(`${base()}/collection-tags`, sanitizeSuggestCollectionTagPayload(data));
   },
   /**
    * Buscar items
@@ -368,32 +391,32 @@ export const wikiApi = {
     qs.set('limit', String(limit));
     if (query) qs.set('q', query);
 
-    const normalize = (entityType: WikiRecentTemplateEntry['entityType'], row: WikiRecord): WikiRecentTemplateEntry => {
+    const normalize = (entityType: WikiRecentTemplateEntry['EntityType'], row: WikiRecord): WikiRecentTemplateEntry => {
       const publisher = (row.publisher as WikiRecord | undefined) || {};
       const collection = (row.collection as WikiRecord | undefined) || {};
       const item = (row.item as WikiRecord | undefined) || {};
       return {
-      id: String(row.id || ''),
-      entityType,
-      name: String(
+      Id: String(row.id || ''),
+      EntityType: entityType,
+      Name: String(
         row.name ||
           row.versionName ||
           row.title ||
           row.slug ||
           'Sin nombre',
       ),
-      imageUrl: toText(row.imageUrl) || toText(row.image) || toText(row.thumbnailUrl),
-      createdAt: toText(row.createdAt) || toText(row.created_at) || toText(row.updatedAt),
-      year: toNumber(row.year),
-      number: (typeof row.number === 'string' || typeof row.number === 'number')
+      ImageUrl: toText(row.imageUrl) || toText(row.image) || toText(row.thumbnailUrl),
+      CreatedAt: toText(row.createdAt) || toText(row.created_at) || toText(row.updatedAt),
+      Year: toNumber(row.year),
+      Number: (typeof row.number === 'string' || typeof row.number === 'number')
         ? row.number
         : (typeof row.itemNumber === 'string' || typeof row.itemNumber === 'number' ? row.itemNumber : undefined),
-      totalItems: toNumber(row.totalItems) || toNumber(row.itemCount) || toNumber(row.itemsCount),
-      versionCode: toText(row.versionCode),
-      publisherName: toText(publisher.name) || toText(row.publisherName),
-      collectionName: toText(collection.name) || toText(row.collectionName),
-      itemName: toText(item.name) || toText(row.itemName),
-      raw: row,
+      TotalItems: toNumber(row.totalItems) || toNumber(row.itemCount) || toNumber(row.itemsCount),
+      VersionCode: toText(row.versionCode),
+      PublisherName: toText(publisher.name) || toText(row.publisherName),
+      CollectionName: toText(collection.name) || toText(row.collectionName),
+      ItemName: toText(item.name) || toText(row.itemName),
+      Raw: row,
     };
     };
 
@@ -415,10 +438,10 @@ export const wikiApi = {
         .filter(Boolean) as WikiRecentTemplateEntry[];
 
       return {
-        items,
-        page: Number(response.page || page),
-        limit: Number(response.limit || limit),
-        hasMore: Boolean(response.hasMore ?? items.length >= limit),
+        Items: items,
+        Page: Number(response.page || page),
+        Limit: Number(response.limit || limit),
+        HasMore: Boolean(response.hasMore ?? items.length >= limit),
       };
     } catch {
       const aggregateLimit = Math.max(30, limit * 2);
@@ -438,14 +461,14 @@ export const wikiApi = {
       let merged = [...collections, ...items, ...itemVersions];
       if (query) {
         merged = merged.filter((entry) => {
-          const text = `${entry.name} ${entry.publisherName || ''} ${entry.collectionName || ''} ${entry.itemName || ''}`.toLowerCase();
+          const text = `${entry.Name} ${entry.PublisherName || ''} ${entry.CollectionName || ''} ${entry.ItemName || ''}`.toLowerCase();
           return text.includes(query);
         });
       }
 
       merged.sort((left, right) => {
-        const l = new Date(left.createdAt || 0).getTime();
-        const r = new Date(right.createdAt || 0).getTime();
+        const l = new Date(left.CreatedAt || 0).getTime();
+        const r = new Date(right.CreatedAt || 0).getTime();
         return r - l;
       });
 
@@ -453,10 +476,10 @@ export const wikiApi = {
       const end = start + limit;
       const sliced = merged.slice(start, end);
       return {
-        items: sliced,
-        page,
-        limit,
-        hasMore: end < merged.length,
+        Items: sliced,
+        Page: page,
+        Limit: limit,
+        HasMore: end < merged.length,
       };
     }
   },
@@ -494,5 +517,40 @@ export const wikiApi = {
    */
   async updateItemVersion(id: string, data: Partial<WikiRecord>): Promise<WikiRecord> {
     return httpClient.patch(`${base()}/item-versions/${id}`, data);
+  },
+
+  /**
+   * Wiki público — devuelve header (snapshot del catálogo), narrativa generada
+   * y timeline cronológico de eventos aprobados/AUTO desde TemplateChangeAudit.
+   * Sirve la vista enciclopédica por entidad ("Ver en Wiki" desde inspector).
+   */
+  async getEntityWiki(
+    entityType: 'collection' | 'item' | 'itemVersion' | 'collectionTag' | 'collectionType' | 'publisher',
+    entityId: string,
+    params?: { limit?: number },
+  ): Promise<{
+    entityType: 'COLLECTION' | 'ITEM' | 'ITEM_VERSION' | 'COLLECTION_TAG' | 'COLLECTION_TYPE' | 'PUBLISHER';
+    entityId: string;
+    header: WikiRecord;
+    narrative: string[];
+    related: WikiRecord;
+    timeline: Array<{
+      Id: string;
+      Field: string;
+      PreviousValue: WikiRecord | null;
+      NewValue: WikiRecord | null;
+      ActorId: string | null;
+      ActorType: string;
+      Source: string;
+      TransactionId: string | null;
+      Reason: string | null;
+      Status: string;
+      CreatedAt: string;
+    }>;
+  }> {
+    const qs = new URLSearchParams();
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return httpClient.get(`${base()}/${entityType}/${entityId}${suffix}`) as any;
   },
 };

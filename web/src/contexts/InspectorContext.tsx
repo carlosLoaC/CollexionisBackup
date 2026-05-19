@@ -210,12 +210,12 @@ interface InspectorContextType {
     newValue: any,
     reason: string,
     options?: {
-      entityType?: GovernanceEntityType;
-      tableName?: string;
-      entityId?: string;
-      oldValue?: string;
-      newValueOverride?: string;
-      payload?: Record<string, unknown>;
+      EntityType?: GovernanceEntityType;
+      TableName?: string;
+      EntityId?: string;
+      OldValue?: string;
+      NewValueOverride?: string;
+      Payload?: Record<string, unknown>;
     }
   ) => Promise<any>;
   onStatusUpdate?: (itemId: string, newStatus: UserAssetStatus) => void;
@@ -311,12 +311,12 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
       newValue: any,
       reason: string,
       options?: {
-        entityType?: GovernanceEntityType;
-        tableName?: string;
-        entityId?: string;
-        oldValue?: string;
-        newValueOverride?: string;
-        payload?: Record<string, unknown>;
+        EntityType?: GovernanceEntityType;
+        TableName?: string;
+        EntityId?: string;
+        OldValue?: string;
+        NewValueOverride?: string;
+        Payload?: Record<string, unknown>;
       }
     ) => {
       const currentData = inspectorData;
@@ -326,7 +326,7 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
 
       const kind = currentData.kind;
       const inferredEntityType: GovernanceEntityType =
-        options?.entityType ||
+        options?.EntityType ||
         (kind === 'my-collection' ||
         kind === 'collection' ||
         kind === 'collection-template' ||
@@ -338,7 +338,7 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
             : 'ITEM');
 
       const inferredEntityId =
-        options?.entityId ||
+        options?.EntityId ||
         currentData.collection?.id ||
         currentData.itemId ||
         currentData.id;
@@ -348,7 +348,7 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
       }
 
       const inferredTableName =
-        options?.tableName ||
+        options?.TableName ||
         (inferredEntityType === 'COLLECTION'
           ? 'Collection'
           : inferredEntityType === 'ITEM'
@@ -356,14 +356,14 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
             : 'ItemVersion');
 
       const previousValueRaw = (currentData as any)[field];
-      const oldValue = options?.oldValue ?? (
+      const oldValue = options?.OldValue ?? (
         previousValueRaw == null
           ? undefined
           : typeof previousValueRaw === 'string'
             ? previousValueRaw
             : JSON.stringify(previousValueRaw)
       );
-      const nextValue = options?.newValueOverride ?? (
+      const nextValue = options?.NewValueOverride ?? (
         newValue == null
           ? undefined
           : typeof newValue === 'string'
@@ -373,13 +373,13 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
 
       try {
         const response = await governanceApi.createSuggestion({
-          entityType: inferredEntityType,
-          tableName: inferredTableName,
-          fieldName: field,
-          entityId: String(inferredEntityId),
-          oldValue,
-          newValue: nextValue,
-          payload: options?.payload,
+          EntityType: inferredEntityType,
+          TableName: inferredTableName,
+          FieldName: field,
+          EntityId: String(inferredEntityId),
+          OldValue: oldValue,
+          NewValue: nextValue,
+          Payload: options?.Payload,
         });
 
         if (reason && reason.trim().length > 0) {

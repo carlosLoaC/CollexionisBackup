@@ -18,26 +18,26 @@ function normalizeNumberPrefix(name: string): string {
 }
 
 function resolveTitleAndDependency(entry: WikiRecentTemplateEntry): { title: string; dependency: string } {
-  const name = safeText(entry.name);
+  const name = safeText(entry.Name);
 
-  if (entry.entityType === 'collection') {
-    const dependency = safeText(entry.publisherName || entry.raw && (entry.raw as any)?.tagName || 'Sin dependencia');
+  if (entry.EntityType === 'collection') {
+    const dependency = safeText(entry.PublisherName || entry.Raw && (entry.Raw as any)?.tagName || 'Sin dependencia');
     return { title: name, dependency: `de ${dependency}` };
   }
 
-  if (entry.entityType === 'item') {
-    const withNumber = entry.number ? `${String(entry.number).padStart(3, '0')}-${name}` : name;
-    const dependency = safeText(entry.collectionName || entry.publisherName || 'Sin colección');
+  if (entry.EntityType === 'item') {
+    const withNumber = entry.Number ? `${String(entry.Number).padStart(3, '0')}-${name}` : name;
+    const dependency = safeText(entry.CollectionName || entry.PublisherName || 'Sin colección');
     return { title: normalizeNumberPrefix(withNumber), dependency: `de ${dependency}` };
   }
 
-  const versionCode = safeText(entry.versionCode || 'Version');
-  const dependency = safeText(entry.itemName || entry.collectionName || 'Sin item');
+  const versionCode = safeText(entry.VersionCode || 'Version');
+  const dependency = safeText(entry.ItemName || entry.CollectionName || 'Sin item');
   return { title: `${versionCode} · ${name}`, dependency: `de ${dependency}` };
 }
 
 function resolveAuditSummary(entry: WikiRecentTemplateEntry): string {
-  const raw = entry.raw as Record<string, unknown> | undefined;
+  const raw = entry.Raw as Record<string, unknown> | undefined;
   const rawFieldName = safeText(raw?.fieldName).toLowerCase();
   const rawEvent = safeText(raw?.eventType || raw?.changeType || raw?.auditType);
 
@@ -49,7 +49,7 @@ function resolveAuditSummary(entry: WikiRecentTemplateEntry): string {
     return `${action} en ${rawFieldName}`;
   }
 
-  return `${action} en ${entry.entityType}`;
+  return `${action} en ${entry.EntityType}`;
 }
 
 export function WikiTemplateList({
@@ -76,7 +76,7 @@ export function WikiTemplateList({
 
   const { title, dependency } = resolveTitleAndDependency(entry);
   const auditSummary = resolveAuditSummary(entry);
-  const imageUrl = safeText(entry.imageUrl) === '—' ? '' : safeText(entry.imageUrl);
+  const imageUrl = safeText(entry.ImageUrl) === '—' ? '' : safeText(entry.ImageUrl);
 
   return (
     <TouchableOpacity
@@ -101,8 +101,8 @@ export function WikiTemplateList({
         style={StyleSheet.absoluteFillObject}
       />
 
-      <View style={[styles.row, { gap: Math.round(10 * scale), minHeight: mediaSize }]}> 
-        <View style={[styles.media, { width: mediaSize }]}> 
+      <View style={[styles.row, { gap: Math.round(10 * scale), minHeight: mediaSize }]}>
+        <View style={[styles.media, { width: mediaSize }]}>
           {imageUrl ? (
             <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
           ) : (

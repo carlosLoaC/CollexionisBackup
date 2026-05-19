@@ -170,16 +170,16 @@ export function SuggestionImageUploadField({
       setUploading(true);
       const optimized = await optimizeImage(file);
       const result = await storageApi.upload({
-        scope,
-        base64: optimized.base64,
-        bucket,
-        fileName: optimized.fileName,
-        mimeType: optimized.mimeType,
-        persist: false,
-        makePublic: true,
+        Scope: scope,
+        Base64: optimized.base64,
+        Bucket: bucket,
+        FileName: optimized.fileName,
+        MimeType: optimized.mimeType,
+        Persist: false,
+        MakePublic: true,
       });
 
-      const uploadedUrl = result.publicUrl || result.signedUrl;
+      const uploadedUrl = result.PublicUrl || result.SignedUrl;
       if (!uploadedUrl) {
         throw new Error('No se recibió URL de la imagen');
       }

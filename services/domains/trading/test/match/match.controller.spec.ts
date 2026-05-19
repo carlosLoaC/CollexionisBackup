@@ -42,12 +42,24 @@ describe('MatchController', () => {
       limit: 20,
       offset: 5,
     });
-    expect(result).toEqual({ items: [{ id: 'x' }], total: 1 });
+    expect(result).toEqual({ Items: [{ id: 'x' }], Total: 1 });
   });
 
   it('delegates recommendations and stats', async () => {
     const controller = new MatchController(serviceMock);
-    serviceMock.getRecommendations.mockResolvedValueOnce({ items: [{ id: 'r1' }], total: 1, stats: { mutualMatches: 1 } });
+    serviceMock.getRecommendations.mockResolvedValueOnce({
+      items: [{ id: 'r1' }],
+      total: 1,
+      stats: {
+        totalItems: 1,
+        needsItemCount: 0,
+        mutualMatchCount: 1,
+        perfectMatchCount: 0,
+        forSaleCount: 1,
+        forTradeCount: 0,
+        forAuctionCount: 0,
+      },
+    });
     serviceMock.getTradingStats.mockResolvedValueOnce({ forSale: 1, forTrade: 2, forAuction: 3 });
 
     const rec = await controller.getRecommendations(req, '10', '0', 'true');
@@ -58,7 +70,7 @@ describe('MatchController', () => {
       offset: 0,
       onlyMatches: true,
     });
-    expect(rec).toEqual(expect.objectContaining({ total: 1 }));
+    expect(rec).toEqual(expect.objectContaining({ Total: 1 }));
     expect(stats).toEqual({ forSale: 1, forTrade: 2, forAuction: 3 });
   });
 

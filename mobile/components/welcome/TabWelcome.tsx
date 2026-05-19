@@ -1,7 +1,7 @@
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { Fonts, withAlpha } from '@/constants/globals';
-import { useMemo, useState } from 'react';
-import { LayoutChangeEvent, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, LayoutChangeEvent, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ThemedText } from '../ui/themed-text';
 import { WelcomeCard } from './WelcomeCard';
 import { WelcomeContent } from './welcome.types';
@@ -91,6 +91,22 @@ export function TabWelcome({ content, native = false, nativeExpanded = false }: 
   }, [mountWidth, width]);
   const mountCompensation = Math.max(0, targetGutter - inferredParentInset);
 
+  // Mount-time fade: el primer render usa `mountWidth = null` y por
+  // tanto `mountCompensation = targetGutter`. Tras `onLayout` se
+  // recomputa y el welcome saltaba horizontalmente. Mantenemos opacity
+  // en 0 hasta tener la primera medida, y luego un fade suave para que
+  // el usuario solo vea el layout estabilizado.
+  const measuredOpacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (mountWidth === null) return;
+    Animated.timing(measuredOpacity, {
+      toValue: 1,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [mountWidth, measuredOpacity]);
+
   const handleMountLayout = (event: LayoutChangeEvent) => {
     const nextWidth = event.nativeEvent.layout.width;
     setMountWidth((prev) => {
@@ -103,16 +119,22 @@ export function TabWelcome({ content, native = false, nativeExpanded = false }: 
 
   if (native) {
     return (
-      <View style={[styles.mount, { paddingHorizontal: mountCompensation }]} onLayout={handleMountLayout}>
+      <Animated.View
+        style={[styles.mount, { paddingHorizontal: mountCompensation, opacity: measuredOpacity }]}
+        onLayout={handleMountLayout}
+      >
         <NativeWelcomeContent content={content} expanded={nativeExpanded} />
-      </View>
+      </Animated.View>
     );
   }
 
   return (
-    <View style={[styles.mount, { paddingHorizontal: mountCompensation }]} onLayout={handleMountLayout}>
+    <Animated.View
+      style={[styles.mount, { paddingHorizontal: mountCompensation, opacity: measuredOpacity }]}
+      onLayout={handleMountLayout}
+    >
       <WelcomeCard content={content} />
-    </View>
+    </Animated.View>
   );
 }
 

@@ -50,6 +50,34 @@ export interface UserCollectionResponse {
     PublisherName?: string | null;
     CollectionTagName?: string | null;
     TagName?: string | null;
+    CollectionTypeName?: string | null;
+    ContainerType?: string | null;
+    // Catalog-level market aggregates (computed by inventory.catalog-stats)
+    MarketPriceMin?: number | null;
+    MarketPriceMax?: number | null;
+    MarketPriceAvg?: number | null;
+    MarketPriceMedian?: number | null;
+    MarketPriceCurrency?: string | null;
+    MarketPriceCount?: number | null;
+    MarketStatsUpdatedAt?: string | null;
+    LastTransactionAt?: string | null;
+    LastTransactionPrice?: number | null;
+    LastTransactionCurrency?: string | null;
+    // Inventory live counters (Phase A — DB triggers, exact)
+    TotalCopiesReported?: number | null;
+    ListingsForSaleCount?: number | null;
+    ListingsForTradeCount?: number | null;
+    ListingsForAuctionCount?: number | null;
+    WishlistCount?: number | null;
+    AdvisorTrackedCount?: number | null;
+    ListingsCreatedCount?: number | null;
+    ListingsRemovedCount?: number | null;
+    ClosedListingsCount?: number | null;
+    TotalListingDurationSeconds?: number | null;
+    FirstListingAt?: string | null;
+    LastListingAt?: string | null;
+    FirstDelistAt?: string | null;
+    LastDelistAt?: string | null;
     Publisher?: {
       Id: string;
       Name: string;
@@ -60,22 +88,30 @@ export interface UserCollectionResponse {
   };
 
   // Computed fields from backend
-  completionPercentage?: number;
-  ownedItemsCount?: number;
-  missingItemsCount?: number;
-  totalItemsCount?: number;
-  copiesCount?: number;
-  incomingNewItemsCount?: number;
-  marketStatus?: {
-    exchange?: boolean;
-    sale?: boolean;
-    auction?: boolean;
-    salePrice?: number;
-    auctionMinimum?: number;
+  CompletionPercentage?: number;
+  OwnedItemsCount?: number;
+  MissingItemsCount?: number;
+  TotalItemsCount?: number;
+  CopiesCount?: number;
+  IncomingNewItemsCount?: number;
+  MarketStatus?: {
+    Exchange?: boolean;
+    Sale?: boolean;
+    Auction?: boolean;
+    SalePrice?: number;
+    AuctionMinimum?: number;
   };
-  valueSummary?: {
-    totalPricePaid?: number;
-    totalEstimatedValue?: number;
+  ValueSummary?: {
+    TotalPricePaid?: number;
+    TotalEstimatedValue?: number;
+    AppraisedItemsCount?: number;
+    UnappraisedItemsCount?: number;
+    /** How many items in this copy have AcquisitionType=BundledWithCollection */
+    BundledItemsCount?: number;
+    /** Bundled items that still have no PricePaid (candidates for distribution) */
+    UnevaluatedBundledItemsCount?: number;
+    /** True when bundle PricePaid > 0 and there are unevaluated bundled items */
+    CanDistribute?: boolean;
   };
 }
 
@@ -83,6 +119,7 @@ export interface UserItemResponse {
   Id: string;
   UserId: string;
   ItemId: string;
+  ItemVersionId?: string | null;
   UserCollectionId?: string | null;
   Status: string; // 'New' | 'Active' | 'InWishlist' | etc
   Condition: string;
@@ -109,11 +146,70 @@ export interface UserItemResponse {
   // Nested item template
   Item?: {
     Id: string;
-    Number?: string | number;
+    Number?: string | number | null;
+    Year?: number | null;
     Name: string;
+    Slug?: string | null;
     ImageUrl?: string | null;
     Description?: string | null;
     Rarity?: string | null;
+    Subset?: string | null;
+    IsChase?: boolean;
+    IsPromo?: boolean;
+    IsError?: boolean;
+    MarketPriceMin?: number | null;
+    MarketPriceMax?: number | null;
+    MarketPriceAvg?: number | null;
+    MarketPriceMedian?: number | null;
+    MarketPriceCurrency?: string | null;
+    MarketPriceCount?: number | null;
+    LastTransactionPrice?: number | null;
+    LastTransactionAt?: string | null;
+    LastTransactionCurrency?: string | null;
+    TotalOwners?: number | null;
+    TotalListings?: number | null;
+    TotalCopiesReported?: number | null;
+    ListingsForSaleCount?: number | null;
+    ListingsForTradeCount?: number | null;
+    ListingsForAuctionCount?: number | null;
+    WishlistCount?: number | null;
+    AdvisorTrackedCount?: number | null;
+    ListingsCreatedCount?: number | null;
+    ListingsRemovedCount?: number | null;
+    ClosedListingsCount?: number | null;
+    TotalListingDurationSeconds?: number | null;
+    FirstListingAt?: string | null;
+    LastListingAt?: string | null;
+    FirstDelistAt?: string | null;
+    LastDelistAt?: string | null;
+    SalePrice?: number | null;
+    AuctionMinimum?: number | null;
+    TotalTransactionsCount?: number | null;
+    TotalVolumeTraded?: number | null;
+    FirstTransactionAt?: string | null;
+    RarityScore?: number | null;
+    Versions?: Array<{
+      Id: string;
+      ItemId: string;
+      Year?: number | null;
+      VersionName?: string | null;
+      VersionCode?: string | null;
+      Slug?: string | null;
+      ColorVariant?: string | null;
+      Finish?: string | null;
+      NumberingType?: string | null;
+      NumberingRange?: string | null;
+      SerialNumberRange?: string | null;
+      AutographDetails?: string | null;
+      GradingService?: string | null;
+      GradeValue?: string | null;
+      EstimatedValue?: number | null;
+      Currency?: string | null;
+      Description?: string | null;
+      CreatedAt?: string;
+      ImageUrl?: string | null;
+      Rarity?: string | null;
+    }>;
     CollectionId: string;
     CollectionName?: string | null;
     PublisherName?: string | null;
@@ -121,6 +217,7 @@ export interface UserItemResponse {
       Id: string;
       Name: string;
       Slug?: string | null;
+      Year?: number | null;
       PublisherName?: string | null;
       CollectionTagName?: string | null;
       TagName?: string | null;
@@ -148,7 +245,7 @@ export interface CollectionItemWithUserData {
 
 export interface CollectionItemsWithUserDataResponse {
   CollectionId: string;
-  UserCollectionId?: string;
+  UserCollectionId?: string | null;
   Items: CollectionItemWithUserData[];
   TotalItems: number;
   TotalWithOwnedCopies: number;
@@ -160,6 +257,7 @@ export interface CreateUserCollectionRequest {
   Status?: string;
   AcquisitionType?: string;
   Condition?: string;
+  Currency?: string;
 }
 
 export interface UpdateUserCollectionRequest {
@@ -187,14 +285,17 @@ export interface UpdateUserCollectionRequest {
 
 export interface CreateUserItemRequest {
   ItemId: string;
+  ItemVersionId?: string;
   UserCollectionId?: string;
   Status?: string;
   Condition?: string;
   AcquisitionType?: string;
+  Currency?: string;
 }
 
 export interface UpdateUserItemRequest extends UpdateUserCollectionRequest {
   Quantity?: number;
+  ItemVersionId?: string | null;
 }
 
 /**
@@ -238,11 +339,39 @@ const CollectionRelationSchema = z.object({
   PublisherName: nullableString,
   CollectionTagName: nullableString,
   TagName: nullableString,
+  CollectionTypeName: nullableString,
+  ContainerType: nullableString,
   CollectionTag: z
     .object({
       Name: nullableString,
     })
     .optional(),
+  // Catalog-level market aggregates
+  MarketPriceMin: z.number().nullable().optional(),
+  MarketPriceMax: z.number().nullable().optional(),
+  MarketPriceAvg: z.number().nullable().optional(),
+  MarketPriceMedian: z.number().nullable().optional(),
+  MarketPriceCurrency: nullableString,
+  MarketPriceCount: z.number().nullable().optional(),
+  MarketStatsUpdatedAt: nullableString,
+  LastTransactionAt: nullableString,
+  LastTransactionPrice: z.number().nullable().optional(),
+  LastTransactionCurrency: nullableString,
+  // Inventory live counters (Phase A)
+  TotalCopiesReported: z.number().nullable().optional(),
+  ListingsForSaleCount: z.number().nullable().optional(),
+  ListingsForTradeCount: z.number().nullable().optional(),
+  ListingsForAuctionCount: z.number().nullable().optional(),
+  WishlistCount: z.number().nullable().optional(),
+  AdvisorTrackedCount: z.number().nullable().optional(),
+  ListingsCreatedCount: z.number().nullable().optional(),
+  ListingsRemovedCount: z.number().nullable().optional(),
+  ClosedListingsCount: z.number().nullable().optional(),
+  TotalListingDurationSeconds: z.number().nullable().optional(),
+  FirstListingAt: nullableString,
+  LastListingAt: nullableString,
+  FirstDelistAt: nullableString,
+  LastDelistAt: nullableString,
 });
 
 export const UserCollectionResponseSchema = z.object({
@@ -268,25 +397,30 @@ export const UserCollectionResponseSchema = z.object({
   CollectionTagName: nullableString,
   PublisherName: nullableString,
   TagName: nullableString,
-  completionPercentage: z.number().optional(),
-  ownedItemsCount: z.number().optional(),
-  missingItemsCount: z.number().optional(),
-  totalItemsCount: z.number().optional(),
-  copiesCount: z.number().optional(),
-  incomingNewItemsCount: z.number().optional(),
-  marketStatus: z
+  CompletionPercentage: z.number().optional(),
+  OwnedItemsCount: z.number().optional(),
+  MissingItemsCount: z.number().optional(),
+  TotalItemsCount: z.number().optional(),
+  CopiesCount: z.number().optional(),
+  IncomingNewItemsCount: z.number().optional(),
+  MarketStatus: z
     .object({
-      exchange: z.boolean().optional(),
-      sale: z.boolean().optional(),
-      auction: z.boolean().optional(),
-      salePrice: z.number().optional(),
-      auctionMinimum: z.number().optional(),
+      Exchange: z.boolean().optional(),
+      Sale: z.boolean().optional(),
+      Auction: z.boolean().optional(),
+      SalePrice: z.number().optional(),
+      AuctionMinimum: z.number().optional(),
     })
     .optional(),
-  valueSummary: z
+  ValueSummary: z
     .object({
-      totalPricePaid: z.number().optional(),
-      totalEstimatedValue: z.number().optional(),
+      TotalPricePaid: z.number().optional(),
+      TotalEstimatedValue: z.number().optional(),
+      AppraisedItemsCount: z.number().optional(),
+      UnappraisedItemsCount: z.number().optional(),
+      BundledItemsCount: z.number().optional(),
+      UnevaluatedBundledItemsCount: z.number().optional(),
+      CanDistribute: z.boolean().optional(),
     })
     .optional(),
   InventoryPrimaryImageUrl: nullableString,
@@ -297,11 +431,74 @@ export type UserCollectionResponseParsed = z.infer<typeof UserCollectionResponse
 
 const ItemRelationSchema = z.object({
   Id: z.string(),
-  Number: z.union([z.number(), z.string()]).optional(),
+  Number: z.union([z.number(), z.string()]).nullable().optional(),
+  Year: z.number().nullable().optional(),
   Name: z.string(),
+  Slug: nullableString,
   ImageUrl: nullableString,
   Description: nullableString,
   Rarity: nullableString,
+  Subset: nullableString,
+  IsChase: z.boolean().optional(),
+  IsPromo: z.boolean().optional(),
+  IsError: z.boolean().optional(),
+  MarketPriceMin: z.number().nullable().optional(),
+  MarketPriceMax: z.number().nullable().optional(),
+  MarketPriceAvg: z.number().nullable().optional(),
+  MarketPriceMedian: z.number().nullable().optional(),
+  MarketPriceCurrency: nullableString,
+  MarketPriceCount: z.number().nullable().optional(),
+  LastTransactionPrice: z.number().nullable().optional(),
+  LastTransactionAt: nullableString,
+  LastTransactionCurrency: nullableString,
+  TotalOwners: z.number().nullable().optional(),
+  TotalListings: z.number().nullable().optional(),
+  TotalCopiesReported: z.number().nullable().optional(),
+  ListingsForSaleCount: z.number().nullable().optional(),
+  ListingsForTradeCount: z.number().nullable().optional(),
+  ListingsForAuctionCount: z.number().nullable().optional(),
+  WishlistCount: z.number().nullable().optional(),
+  AdvisorTrackedCount: z.number().nullable().optional(),
+  ListingsCreatedCount: z.number().nullable().optional(),
+  ListingsRemovedCount: z.number().nullable().optional(),
+  ClosedListingsCount: z.number().nullable().optional(),
+  TotalListingDurationSeconds: z.number().nullable().optional(),
+  FirstListingAt: nullableString,
+  LastListingAt: nullableString,
+  FirstDelistAt: nullableString,
+  LastDelistAt: nullableString,
+  SalePrice: z.number().nullable().optional(),
+  AuctionMinimum: z.number().nullable().optional(),
+  TotalTransactionsCount: z.number().nullable().optional(),
+  TotalVolumeTraded: z.number().nullable().optional(),
+  FirstTransactionAt: nullableString,
+  RarityScore: z.number().nullable().optional(),
+  Versions: z
+    .array(
+      z.object({
+        Id: z.string(),
+        ItemId: z.string(),
+        Year: z.number().nullable().optional(),
+        VersionName: nullableString,
+        VersionCode: nullableString,
+        Slug: nullableString,
+        ColorVariant: nullableString,
+        Finish: nullableString,
+        NumberingType: nullableString,
+        NumberingRange: nullableString,
+        SerialNumberRange: nullableString,
+        AutographDetails: nullableString,
+        GradingService: nullableString,
+        GradeValue: nullableString,
+        EstimatedValue: z.number().nullable().optional(),
+        Currency: nullableString,
+        Description: nullableString,
+        CreatedAt: isoDate.optional(),
+        ImageUrl: nullableString,
+        Rarity: nullableString,
+      }),
+    )
+    .optional(),
   CollectionId: z.string(),
   CollectionName: nullableString,
   PublisherName: nullableString,
@@ -310,6 +507,7 @@ const ItemRelationSchema = z.object({
       Id: z.string(),
       Name: z.string(),
       Slug: nullableString,
+      Year: z.number().nullable().optional(),
       PublisherName: nullableString,
       CollectionTagName: nullableString,
       TagName: nullableString,
@@ -326,6 +524,7 @@ export const UserItemResponseSchema = z.object({
   Id: z.string(),
   UserId: z.string(),
   ItemId: z.string(),
+  ItemVersionId: nullableString,
   UserCollectionId: nullableString,
   Status: z.string(),
   Condition: z.string(),
@@ -381,7 +580,7 @@ const CollectionItemWithUserDataSchema = z.object({
 
 export const CollectionItemsWithUserDataSchema = z.object({
   CollectionId: z.string(),
-  UserCollectionId: z.string().optional(),
+  UserCollectionId: nullableString.optional(),
   Items: z.array(CollectionItemWithUserDataSchema),
   TotalItems: z.number(),
   TotalWithOwnedCopies: z.number(),

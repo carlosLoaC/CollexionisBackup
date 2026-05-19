@@ -14,6 +14,7 @@ import { Animated, Easing, Image, PanResponder, Pressable, StyleSheet, Text, Vie
 import MaskedView from '@react-native-masked-view/masked-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from './AppLinearGradient';
+import { emitTabPress } from '@/utils/tab-press-events';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -29,10 +30,10 @@ const SHORT_MENU_LABEL_FALLBACK: Record<string, string> = {
   Wishlist: 'Deseos',
   Notifications: 'Avisos',
   Transactions: 'Movs',
-  Reputation: 'Reputa',
+  Reputation: 'Fama',
   Settings: 'Ajustes',
   Votations: 'Votos',
-  Discover: 'Explorar',
+  Explorar: 'Explorar',
   Trades: 'Tratos',
   MyShowcase: 'Vitrina',
 };
@@ -53,6 +54,7 @@ export function AppTabMenu() {
     setMenuExpandProgress,
     setMenuExtraHeight,
     setMenuVisualHeight,
+    menuHidden,
   } = useTabLayer();
   const [expanded, setExpanded] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -263,13 +265,14 @@ export function AppTabMenu() {
 
     const resolvedSize = focused ? Math.round(menuIconSize * 1.09) : menuIconSize;
     const outlinedIconMap: Record<string, string> = {
-      MyCollections: 'library-outline',
+      Library: 'library-outline',
+      CollectionItems: 'albums-outline',
       Wishlist: 'heart-outline',
       Search: 'search-outline',
       PublicShowcase: 'storefront-outline',
       Wiki: 'book-outline',
       Clans: 'people-outline',
-      Discover: 'compass-outline',
+      Explorar: 'compass-outline',
       Notifications: 'notifications-outline',
       Votations: 'podium-outline',
       Wallet: 'wallet-outline',
@@ -376,6 +379,12 @@ export function AppTabMenu() {
     [menuProgressValue]
   );
 
+  // When a fullscreen overlay (e.g., the Vitrina negotiation sheet) takes
+  // over the screen, we drop the tab menu out of the visual stack. This is
+  // the explicit "no two menus at the same time" guarantee: the overlay
+  // owns the bottom of the screen until it closes.
+  if (menuHidden) return null;
+
   return (
     <View
       style={[
@@ -431,6 +440,7 @@ export function AppTabMenu() {
             <Pressable
               key={item.key}
               onPress={() => {
+                emitTabPress(item.key);
                 router.navigate(`/(tabs)/${item.key}` as never);
                 snapProgress(0);
               }}
@@ -537,6 +547,7 @@ export function AppTabMenu() {
                   <Pressable
                     key={item.key}
                     onPress={() => {
+                      emitTabPress(item.key);
                       router.navigate(`/(tabs)/${item.key}` as never);
                       snapProgress(0);
                     }}

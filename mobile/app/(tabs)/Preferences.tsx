@@ -4,6 +4,7 @@ import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useGeographyOptions } from '@/hooks/use-geography-options';
@@ -291,17 +292,16 @@ export default function PreferencesScreen() {
 
       const mimeType = asset.mimeType || 'image/jpeg';
       const upload = await storageApi.upload({
-        scope: 'profileAvatarByAuthUser',
-        entityId: user.id,
-        base64: `data:${mimeType};base64,${asset.base64}`,
-        bucket: 'profile-images',
-        mimeType,
-        fileName: asset.fileName || `avatar-${Date.now()}.jpg`,
-        persist: true,
-        makePublic: true,
+        Scope: 'profileAvatarByAuthUser',
+        EntityId: user.id,
+        Base64: `data:${mimeType};base64,${asset.base64}`,
+        MimeType: mimeType,
+        FileName: asset.fileName || `avatar-${Date.now()}.jpg`,
+        Persist: true,
+        MakePublic: true,
       });
 
-      const url = upload.publicUrl || upload.signedUrl;
+      const url = upload.PublicUrl || upload.SignedUrl;
       if (!url) throw new Error(t('preferences.errors.avatarUrlMissing'));
 
       await profileApi.updateProfile(profile.id, {
@@ -370,6 +370,12 @@ export default function PreferencesScreen() {
         await profileApi.createProfileSettings(profile.id, payload as any);
       }
 
+      // Mark currency as explicitly chosen so the login seeder never overrides
+      // it again with a locale-detected value.
+      if (user?.id) {
+        await AsyncStorage.setItem(`@currency_seeded:${user.id}`, '1').catch(() => null);
+      }
+
       setSuccess(t('preferences.success.settingsSaved'));
       await load('refresh');
     } catch (e) {
@@ -377,7 +383,7 @@ export default function PreferencesScreen() {
     } finally {
       setSavingAccountPrefs(false);
     }
-  }, [accountPrefsForm.notificationsEnabled, activeCountryCode, activeCurrencyCode, load, locale, locationMode, profile?.id, profile?.userSettings?.id, t]);
+  }, [accountPrefsForm.notificationsEnabled, activeCountryCode, activeCurrencyCode, load, locale, locationMode, profile?.id, profile?.userSettings?.id, profileForm.city, t, user?.id]);
 
   const checkUpdateAvailability = useCallback(async () => {
     try {

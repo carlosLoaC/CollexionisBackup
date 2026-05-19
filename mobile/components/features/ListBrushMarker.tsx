@@ -11,7 +11,7 @@ interface ListBrushMarkerProps {
   fontSize: number;
   lineHeight: number;
   top?: number;
-  right?: number;
+  left?: number;
   width: number;
   height: number;
   textOffsetY?: number;
@@ -26,7 +26,7 @@ export function ListBrushMarker({
   fontSize,
   lineHeight,
   top = 0,
-  right = 0,
+  left = 0,
   width,
   height,
   textOffsetY = -2,
@@ -35,9 +35,9 @@ export function ListBrushMarker({
   if (!label) return null;
 
   return (
-    <View style={[styles.anchor, { top, right }]}>
+    <View style={[styles.anchor, { top, left }]}>
       <View style={[styles.brush, { width, minHeight: height }]}>
-        <Svg style={styles.svg} viewBox="0 0 300 80" preserveAspectRatio="none">
+        <Svg style={[styles.svg, styles.svgMirrored]} viewBox="0 0 300 80" preserveAspectRatio="none">
           <Path
             d="M10 30 C 16 22, 26 18, 38 20 L 248 20 C 266 20, 279 23, 292 28 L 292 42 C 279 47, 266 50, 248 50 L 40 50 C 27 53, 18 50, 10 43 C 6 39, 6 34, 10 30 Z"
             fill={brushColor}
@@ -115,6 +115,9 @@ const styles = StyleSheet.create({
   },
   svg: {
     ...StyleSheet.absoluteFillObject,
+  },
+  svgMirrored: {
+    transform: [{ scaleX: -1 }],
   },
   textCenter: {
     ...StyleSheet.absoluteFillObject,

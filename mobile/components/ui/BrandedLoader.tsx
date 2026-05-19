@@ -5,10 +5,11 @@ import { Animated, Easing, Image, StyleSheet, useWindowDimensions, View } from '
 export type Size = 'sm' | 'md' | 'lg' | 'overlay';
 
 function resolveMarkSize(size: Size, shortestSide: number): number {
-  if (size === 'sm') return shortestSide < 360 ? 120 : 140;
-  if (size === 'md') return shortestSide < 360 ? 160 : shortestSide < 420 ? 180 : 200;
-  if (size === 'lg') return shortestSide < 360 ? 200 : shortestSide < 420 ? 220 : 240;
-  return shortestSide < 360 ? 200 : shortestSide < 420 ? 240 : shortestSide < 760 ? 260 : 280;
+  if (size === 'sm') return shortestSide < 360 ? 56 : 64;
+  if (size === 'md') return shortestSide < 360 ? 72 : shortestSide < 420 ? 80 : 88;
+  if (size === 'lg') return shortestSide < 360 ? 96 : shortestSide < 420 ? 108 : 120;
+  // overlay: el loader global. Pequeño, elegante, no invasivo.
+  return shortestSide < 360 ? 96 : shortestSide < 420 ? 108 : shortestSide < 760 ? 120 : 128;
 }
 
 export function BrandedLoader({ size = 'md' }: { size?: Size }) {

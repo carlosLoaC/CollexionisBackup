@@ -11,7 +11,10 @@ export default function Screen() {
   const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<any[]>([]);
 
-  const promotions = useMemo(() => entries.filter((entry) => String(entry?.type || '').toLowerCase().includes('promo')), [entries]);
+  const promotions = useMemo(
+    () => entries.filter((entry) => `${entry?.FieldName || ''} ${entry?.NewValue || ''}`.toLowerCase().includes('promo')),
+    [entries],
+  );
 
   const load = useCallback(async (mode: 'initial' | 'refresh' = 'refresh') => {
     try {
@@ -38,9 +41,9 @@ export default function Screen() {
         <ThemedText style={styles.meta}>{promotions.length}</ThemedText>
       </View>
       {promotions.slice(0, 50).map((entry) => (
-        <View key={String(entry?.id)} style={styles.card}>
-          <ThemedText style={styles.title}>{entry?.title || 'Promoción'}</ThemedText>
-          <ThemedText style={styles.meta}>{entry?.description || 'Sin descripción'}</ThemedText>
+        <View key={String(entry?.Id)} style={styles.card}>
+          <ThemedText style={styles.title}>{entry?.FieldName || 'Promoción'}</ThemedText>
+          <ThemedText style={styles.meta}>{entry?.NewValue || 'Sin descripción'}</ThemedText>
         </View>
       ))}
     </ApiDataTab>

@@ -24,11 +24,16 @@ export function CollectionTagSuggestForm({ query, onCreateNew, onCancel }: Props
     description: '',
     imageUrl: '',
     collectionTypeId: '',
+    parentTagId: '',
   });
   const [typeQuery, setTypeQuery] = useState('');
   const [typeName, setTypeName] = useState('');
   const [typeResults, setTypeResults] = useState<any[]>([]);
   const [loadingType, setLoadingType] = useState(false);
+  const [parentQuery, setParentQuery] = useState('');
+  const [parentName, setParentName] = useState('');
+  const [parentResults, setParentResults] = useState<any[]>([]);
+  const [loadingParent, setLoadingParent] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -50,6 +55,23 @@ export function CollectionTagSuggestForm({ query, onCreateNew, onCancel }: Props
     return () => clearTimeout(timer);
   }, [typeQuery, typeName]);
 
+  useEffect(() => {
+    if (parentName || parentQuery.trim().length < 2) {
+      if (!parentName) setParentResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        setLoadingParent(true);
+        const results = await wikiApi.searchCollectionTags(parentQuery.trim(), formData.collectionTypeId || undefined);
+        setParentResults(Array.isArray(results) ? results : []);
+      } finally {
+        setLoadingParent(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [parentQuery, parentName, formData.collectionTypeId]);
+
   const handleChange = (field: keyof typeof formData, value: string) =>
     setFormData((prev) => (field === 'name'
       ? { ...prev, name: value, slug: toSlug(value) }
@@ -60,12 +82,23 @@ export function CollectionTagSuggestForm({ query, onCreateNew, onCancel }: Props
     setTypeQuery('');
     setTypeResults([]);
     handleChange('collectionTypeId', String(entry?.id || ''));
+    // Reset parent when type changes (parent must share same type)
+    setParentName('');
+    setParentQuery('');
+    handleChange('parentTagId', '');
+  };
+
+  const pickParent = (entry: any) => {
+    setParentName(String(entry?.name || ''));
+    setParentQuery('');
+    setParentResults([]);
+    handleChange('parentTagId', String(entry?.id || ''));
   };
 
   const uploadImage = async () => {
     try {
       setUploading(true);
-      const url = await pickAndUploadImage({ bucket: 'collection-images', scope: 'wikiCollectionTagSuggestionImage', fileNamePrefix: 'collection-tag' });
+      const url = await pickAndUploadImage({ scope: 'wikiCollectionTagSuggestionImage', fileNamePrefix: 'collection-tag' });
       if (url) handleChange('imageUrl', url);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.form.collectionSuggest.uploadFailed'));
@@ -83,11 +116,12 @@ export function CollectionTagSuggestForm({ query, onCreateNew, onCancel }: Props
     try {
       setLoading(true);
       const created = await wikiApi.suggestCollectionTag({
-        name: formData.name.trim(),
-        slug: formData.slug.trim() || toSlug(formData.name),
-        description: formData.description.trim() || undefined,
-        imageUrl: formData.imageUrl.trim() || undefined,
-        collectionTypeId: formData.collectionTypeId.trim() || undefined,
+        Name: formData.name.trim(),
+        Slug: formData.slug.trim() || toSlug(formData.name),
+        Description: formData.description.trim() || undefined,
+        ImageUrl: formData.imageUrl.trim() || undefined,
+        CollectionTypeId: formData.collectionTypeId.trim() || undefined,
+        ParentTagId: formData.parentTagId.trim() || undefined,
       });
       await onCreateNew(created);
     } catch (err) {
@@ -142,6 +176,32 @@ export function CollectionTagSuggestForm({ query, onCreateNew, onCancel }: Props
       </View>
 
       <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: palette.ivoryWhite }]}>Tag padre (opcional)</Text>
+        <Text style={[styles.helper, { color: palette.textSecondary }]}>Define jerarquia: ej. Panini &rarr; FIFA World Cup &rarr; Qatar 2022.</Text>
+        <TextInput
+          value={parentName || parentQuery}
+          onChangeText={(value) => {
+            setParentQuery(value);
+            setParentName('');
+            handleChange('parentTagId', '');
+          }}
+          placeholder="Busca tag padre..."
+          placeholderTextColor={withAlpha(palette.textSecondary, 0.8)}
+          style={[styles.input, { color: palette.ivoryWhite, borderColor: withAlpha(palette.uiListBorder, 0.9), backgroundColor: withAlpha(palette.obsidianBlack, 0.25) }]}
+        />
+        {loadingParent ? <ActivityIndicator size="small" color={palette.uiBadgeAccentText} /> : null}
+        {parentResults.length > 0 ? (
+          <View style={[styles.dropdown, { borderColor: withAlpha(palette.uiListBorder, 0.9), backgroundColor: withAlpha(palette.uiListBg, 0.96) }]}>
+            {parentResults.slice(0, 8).map((entry, idx) => (
+              <Pressable key={String(entry?.id || idx)} onPress={() => pickParent(entry)} style={styles.dropdownItem}>
+                <Text style={[styles.dropdownTitle, { color: palette.ivoryWhite }]}>{String(entry?.name || 'Sin nombre')}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.fieldGroup}>
         <Text style={[styles.label, { color: palette.ivoryWhite }]}>Descripción</Text>
         <TextInput
           value={formData.description}
@@ -188,6 +248,7 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 12, fontWeight: '600' },
   fieldGroup: { gap: 6 },
   label: { fontSize: 12, fontWeight: '600' },
+  helper: { fontSize: 11 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
   textArea: { borderWidth: 1, borderRadius: 12, minHeight: 84, paddingHorizontal: 12, paddingVertical: 10, textAlignVertical: 'top', fontSize: 14 },
   imageRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -162,7 +162,7 @@ export function EnhancedInspectorPanel({
     setIsLoading(true);
     setError(null);
     try {
-      await inventoryApi.updateInventoryItem(selectedCopy.id, { status: nextStatus });
+      await inventoryApi.updateInventoryItem(selectedCopy.id, { Status: nextStatus });
       setActiveStatus(nextStatus);
       setSuccessMessage('Estado actualizado');
       setTimeout(() => setSuccessMessage(null), 3000);

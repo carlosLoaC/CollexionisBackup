@@ -17,15 +17,17 @@ export class MatchController {
   @ApiOperation({
     summary: 'Obtener items disponibles en trading',
     description:
-      'Devuelve todos los items con Status ForSale, ForTrade o ForAuction, excluyendo los del usuario actual',
+      'Devuelve items con Status ForSale, ForTrade o ForAuction. scope=public excluye los del actor; scope=mine devuelve solo los propios',
   })
   @ApiQuery({ name: 'status', required: false, enum: ['ForSale', 'ForTrade', 'ForAuction'], isArray: true })
+  @ApiQuery({ name: 'scope', required: false, enum: ['public', 'mine'], description: 'public (default) o mine' })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 50 })
   @ApiQuery({ name: 'offset', required: false, type: Number, example: 0 })
   @ApiResponse({ status: 200, type: TradingResponseDto })
   async getTrading(
     @Req() req: Request,
     @Query('status') status?: string | string[],
+    @Query('scope') scope?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ): Promise<TradingResponseDto> {
@@ -55,9 +57,12 @@ export class MatchController {
 
     const parsedLimit = typeof parsedLimitRaw === 'number' ? Math.min(parsedLimitRaw, 100) : undefined;
     const parsedOffset = typeof parsedOffsetRaw === 'number' ? Math.min(parsedOffsetRaw, 100000) : undefined;
+    const normalizedScope = String(scope || 'public').trim().toLowerCase();
+    const includeOwn = normalizedScope === 'mine';
 
     this.logger.log(`[trading] 📤 Calling matchService.getTrading with:`, {
       actorId,
+      scope: includeOwn ? 'mine' : 'public',
       status: statusArray || ['ForSale', 'ForTrade', 'ForAuction'],
       limit: parsedLimit,
       offset: parsedOffset,
@@ -67,6 +72,7 @@ export class MatchController {
       status: statusArray,
       limit: parsedLimit,
       offset: parsedOffset,
+      includeOwn,
     });
 
     this.logger.log(
@@ -75,13 +81,13 @@ export class MatchController {
 
     if (result.items.length === 0) {
       this.logger.warn(
-        `[trading] ⚠️  No items found. Possible reasons: no listings with ForSale/ForTrade/ForAuction, or all belong to actorId=${actorId}`
+        `[trading] ⚠️  No items found. scope=${includeOwn ? 'mine' : 'public'} actorId=${actorId}`
       );
     }
 
     return {
-      items: result.items,
-      total: result.total,
+      Items: result.items as any,
+      Total: result.total,
     };
   }
 
@@ -132,9 +138,17 @@ export class MatchController {
     }
 
     return {
-      items: result.items,
-      total: result.total,
-      stats: result.stats,
+      Items: result.items as any,
+      Total: result.total,
+      Stats: {
+        TotalItems: result.stats.totalItems,
+        NeedsItemCount: result.stats.needsItemCount,
+        MutualMatchCount: result.stats.mutualMatchCount,
+        PerfectMatchCount: result.stats.perfectMatchCount,
+        ForSaleCount: result.stats.forSaleCount,
+        ForTradeCount: result.stats.forTradeCount,
+        ForAuctionCount: result.stats.forAuctionCount,
+      },
     };
   }
 

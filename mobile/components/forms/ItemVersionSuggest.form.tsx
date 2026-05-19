@@ -44,6 +44,8 @@ export function ItemVersionSuggestForm({ query, onCreateNew, onAddToInventory, o
     gradeValue: '',
     numberingType: '',
     numberingRange: '',
+    estimatedValue: '',
+    currency: 'USD',
   });
 
   const [itemQuery, setItemQuery] = useState('');
@@ -126,16 +128,15 @@ export function ItemVersionSuggestForm({ query, onCreateNew, onAddToInventory, o
 
       const mimeType = asset.mimeType || 'image/jpeg';
       const upload = await storageApi.upload({
-        scope: 'itemVersionImage',
-        base64: `data:${mimeType};base64,${asset.base64}`,
-        bucket: 'item-version-images',
-        mimeType,
-        fileName: asset.fileName || `item-version-suggestion-${Date.now()}.jpg`,
-        persist: false,
-        makePublic: true,
+        Scope: 'itemVersionImage',
+        Base64: `data:${mimeType};base64,${asset.base64}`,
+        MimeType: mimeType,
+        FileName: asset.fileName || `item-version-suggestion-${Date.now()}.jpg`,
+        Persist: false,
+        MakePublic: true,
       });
 
-      const url = upload.publicUrl || upload.signedUrl;
+      const url = upload.PublicUrl || upload.SignedUrl;
       if (!url) throw new Error('Storage no devolvio URL publica.');
       handleChange('imageUrl', url);
     } catch (err) {
@@ -166,21 +167,23 @@ export function ItemVersionSuggestForm({ query, onCreateNew, onAddToInventory, o
     try {
       setLoading(true);
       const createdItemVersion = await wikiApi.suggestItemVersion({
-        itemId: formData.itemId.trim(),
-        versionName: formData.versionName.trim(),
-        versionCode: formData.versionCode.trim() || undefined,
-        slug: formData.slug.trim(),
-        description: formData.description.trim() || undefined,
-        imageUrl: formData.imageUrl.trim() || undefined,
-        colorVariant: formData.colorVariant.trim() || undefined,
-        finish: formData.finish.trim() || undefined,
-        serialRange: formData.serialNumberRange.trim() || undefined,
-        serialNumberRange: formData.serialNumberRange.trim() || undefined,
-        autographDetails: formData.autographDetails.trim() || undefined,
-        gradingService: formData.gradingService.trim() || undefined,
-        gradeValue: formData.gradeValue.trim() || undefined,
-        numberingType: formData.numberingType || undefined,
-        numberingRange: formData.numberingRange.trim() || undefined,
+        ItemId: formData.itemId.trim(),
+        VersionName: formData.versionName.trim(),
+        VersionCode: formData.versionCode.trim() || undefined,
+        Slug: formData.slug.trim(),
+        Description: formData.description.trim() || undefined,
+        ImageUrl: formData.imageUrl.trim() || undefined,
+        ColorVariant: formData.colorVariant.trim() || undefined,
+        Finish: formData.finish.trim() || undefined,
+        SerialRange: formData.serialNumberRange.trim() || undefined,
+        SerialNumberRange: formData.serialNumberRange.trim() || undefined,
+        AutographDetails: formData.autographDetails.trim() || undefined,
+        GradingService: formData.gradingService.trim() || undefined,
+        GradeValue: formData.gradeValue.trim() || undefined,
+        NumberingType: formData.numberingType || undefined,
+        NumberingRange: formData.numberingRange.trim() || undefined,
+        EstimatedValue: formData.estimatedValue.trim() ? Number(formData.estimatedValue) : undefined,
+        Currency: formData.estimatedValue.trim() ? (formData.currency.trim() || 'USD').toUpperCase() : undefined,
       });
 
       if (mode === 'suggest-use' && onAddToInventory) {
@@ -362,6 +365,28 @@ export function ItemVersionSuggestForm({ query, onCreateNew, onAddToInventory, o
           multiline
           style={[styles.textArea, { color: palette.ivoryWhite, borderColor: withAlpha(palette.uiListBorder, 0.9), backgroundColor: withAlpha(palette.obsidianBlack, 0.25) }]}
         />
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: palette.ivoryWhite }]}>Valor estimado (mercado)</Text>
+        <View style={styles.imageRow}>
+          <TextInput
+            value={formData.estimatedValue}
+            onChangeText={(value) => handleChange('estimatedValue', value.replace(/[^0-9.]/g, ''))}
+            keyboardType="decimal-pad"
+            placeholder="Ej: 50.00"
+            placeholderTextColor={withAlpha(palette.textSecondary, 0.8)}
+            style={[styles.input, styles.imageInput, { color: palette.ivoryWhite, borderColor: withAlpha(palette.uiListBorder, 0.9), backgroundColor: withAlpha(palette.obsidianBlack, 0.25) }]}
+          />
+          <TextInput
+            value={formData.currency}
+            onChangeText={(value) => handleChange('currency', value.toUpperCase().slice(0, 3))}
+            autoCapitalize="characters"
+            placeholder="USD"
+            placeholderTextColor={withAlpha(palette.textSecondary, 0.8)}
+            style={[styles.input, { width: 80, color: palette.ivoryWhite, borderColor: withAlpha(palette.uiListBorder, 0.9), backgroundColor: withAlpha(palette.obsidianBlack, 0.25) }]}
+          />
+        </View>
       </View>
 
       <View style={styles.fieldGroup}>

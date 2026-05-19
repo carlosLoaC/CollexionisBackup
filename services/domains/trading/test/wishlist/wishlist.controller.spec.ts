@@ -56,9 +56,7 @@ describe('WishlistController', () => {
     await expect(controller.getMyWishlist(req)).resolves.toEqual({ data: [{ id: 'w1' }] });
     await expect(controller.getMyWishlistQuota(req)).resolves.toEqual({ limit: 100, used: 1 });
     await expect(controller.checkWishlistTarget(req, 'item', 'x1')).resolves.toEqual({ inWishlist: true });
-    await expect(controller.checkWishlist(req, 'x1')).resolves.toEqual({ inWishlist: false });
     await expect(controller.getUsersWithTarget('item', 'x1')).resolves.toEqual({ data: [{ actorId: 'a2' }] });
-    await expect(controller.getUsersWithItem('x1')).resolves.toEqual({ data: [{ actorId: 'a2' }] });
     await expect(controller.addToWishlist(req, { targetType: 'item', targetId: 'x1' } as any)).resolves.toEqual({ id: 'w2' });
     await expect(controller.updateNotes(req, 'w2', { notes: 'ok' })).resolves.toEqual({ id: 'w2', notes: 'ok' });
     await expect(controller.updateTrackerConfig(req, 'w2', { notify: true } as any)).resolves.toEqual({ id: 'w2' });

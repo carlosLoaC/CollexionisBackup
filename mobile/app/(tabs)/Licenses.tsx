@@ -12,7 +12,10 @@ export default function Screen() {
   const [gov, setGov] = useState<any[]>([]);
   const [wiki, setWiki] = useState<any[]>([]);
 
-  const licenseEntries = useMemo(() => gov.filter((entry) => String(entry?.type || '').toLowerCase().includes('license')), [gov]);
+  const licenseEntries = useMemo(
+    () => gov.filter((entry) => `${entry?.FieldName || ''} ${entry?.NewValue || ''}`.toLowerCase().includes('license')),
+    [gov],
+  );
 
   const load = useCallback(async (mode: 'initial' | 'refresh' = 'refresh') => {
     try {
@@ -43,9 +46,9 @@ export default function Screen() {
         <ThemedText style={styles.meta}>Propuestas licencia: {licenseEntries.length} · Eventos wiki: {wiki.length}</ThemedText>
       </View>
       {licenseEntries.slice(0, 40).map((entry) => (
-        <View key={String(entry?.id)} style={styles.card}>
-          <ThemedText style={styles.title}>{entry?.title || 'Licencia'}</ThemedText>
-          <ThemedText style={styles.meta}>{entry?.description || 'Sin descripción'}</ThemedText>
+        <View key={String(entry?.Id)} style={styles.card}>
+          <ThemedText style={styles.title}>{entry?.FieldName || 'Licencia'}</ThemedText>
+          <ThemedText style={styles.meta}>{entry?.NewValue || 'Sin descripción'}</ThemedText>
         </View>
       ))}
     </ApiDataTab>

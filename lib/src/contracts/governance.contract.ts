@@ -18,91 +18,91 @@ export type GovernanceSuggestionStatus =
   | 'CANCELLED';
 
 export type GovernanceSuggestion = {
-  id: string;
-  entityType: GovernanceEntityType;
-  tableName: string;
-  fieldName: string;
-  entityId: string;
-  oldValue?: string;
-  newValue?: string;
-  payload?: Record<string, unknown>;
-  proposedBy: string;
-  createdAt: string;
-  closedAt?: string;
-  status: GovernanceSuggestionStatus;
-  votes: {
-    approve: number;
-    reject: number;
-    total: number;
+  Id: string;
+  EntityType: GovernanceEntityType;
+  TableName: string;
+  FieldName: string;
+  EntityId: string;
+  OldValue?: string;
+  NewValue?: string;
+  Payload?: Record<string, unknown>;
+  ProposedBy: string;
+  CreatedAt: string;
+  ClosedAt?: string;
+  Status: GovernanceSuggestionStatus;
+  Votes: {
+    Approve: number;
+    Reject: number;
+    Total: number;
   };
-  reasonRejection?: string;
-  appliedAt?: string;
+  ReasonRejection?: string;
+  AppliedAt?: string;
 };
 
 export type GovernanceVotingFeedSuggestion = GovernanceSuggestion & {
-  entityLabel: string;
-  entityName: string;
-  entityImageUrl?: string | null;
-  votes: GovernanceSuggestion['votes'] & {
-    audienceSize: number;
-    missing: number;
-    yesPercent: number;
-    noPercent: number;
-    missingPercent: number;
-    userVoted: boolean;
-    userVoteType?: 'APPROVE' | 'REJECT';
+  EntityLabel: string;
+  EntityName: string;
+  EntityImageUrl?: string | null;
+  Votes: GovernanceSuggestion['Votes'] & {
+    AudienceSize: number;
+    Missing: number;
+    YesPercent: number;
+    NoPercent: number;
+    MissingPercent: number;
+    UserVoted: boolean;
+    UserVoteType?: 'APPROVE' | 'REJECT';
   };
-  reviewStage: 'PUBLISHER_REVIEW' | 'COMMUNITY_VOTING' | 'SYSTEM_REVIEW' | 'EXPERT_REVIEW';
-  publisherReviewerId?: string | null;
-  canVote: boolean;
-  isCreator: boolean;
+  ReviewStage: 'PUBLISHER_REVIEW' | 'COMMUNITY_VOTING' | 'SYSTEM_REVIEW' | 'EXPERT_REVIEW';
+  PublisherReviewerId?: string | null;
+  CanVote: boolean;
+  IsCreator: boolean;
 };
 
 export type GovernanceAuditFeedEntry = {
-  id: string;
-  suggestionId: string;
-  timestamp: string;
-  eventType: string;
-  action: string;
-  actor: {
-    id: string | null;
-    raw: string;
-    type: string;
-    decisionSource: string;
+  Id: string;
+  SuggestionId: string;
+  Timestamp: string;
+  EventType: string;
+  Action: string;
+  Actor: {
+    Id: string | null;
+    Raw: string;
+    Type: string;
+    DecisionSource: string;
   };
-  suggestion: {
-    id: string;
-    status: string;
-    entityType: string;
-    entityId: string;
-    fieldName: string;
-    oldValue: string | null;
-    newValue: string | null;
-    entityLabel: string;
-    entityName: string;
-    entityImageUrl?: string | null;
+  Suggestion: {
+    Id: string;
+    Status: string;
+    EntityType: string;
+    EntityId: string;
+    FieldName: string;
+    OldValue: string | null;
+    NewValue: string | null;
+    EntityLabel: string;
+    EntityName: string;
+    EntityImageUrl?: string | null;
   };
-  details: Record<string, unknown>;
+  Details: Record<string, unknown>;
 };
 
 export type GovernanceAuditFeedResponse = {
-  items: GovernanceAuditFeedEntry[];
-  page: number;
-  limit: number;
-  hasMore: boolean;
+  Items: GovernanceAuditFeedEntry[];
+  Page: number;
+  Limit: number;
+  HasMore: boolean;
 };
 
 export type GovernanceCreateSuggestionInput = {
-  entityType: GovernanceEntityType;
-  tableName: string;
-  fieldName: string;
-  entityId: string;
-  oldValue?: string;
-  newValue?: string;
-  payload?: Record<string, unknown>;
+  EntityType: GovernanceEntityType;
+  TableName: string;
+  FieldName: string;
+  EntityId: string;
+  OldValue?: string;
+  NewValue?: string;
+  Payload?: Record<string, unknown>;
 };
 
 export type GovernanceVoteResponse = {
-  success: boolean;
-  vote: Record<string, unknown>;
+  Success: boolean;
+  Vote: Record<string, unknown>;
 };

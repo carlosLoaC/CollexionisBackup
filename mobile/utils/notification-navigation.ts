@@ -4,7 +4,8 @@ export type NotificationRoutePath =
   | '/(tabs)/Notifications'
   | '/(tabs)/Votations'
   | '/(tabs)/Wiki'
-  | '/(tabs)/MyShowcase';
+  | '/(tabs)/MyShowcase'
+  | '/(tabs)/Variants';
 
 export type NotificationNavigationTarget = {
   pathname: NotificationRoutePath;
@@ -59,6 +60,27 @@ function resolveSuggestionTarget(
   };
 }
 
+function extractItemIdFromActionUrl(actionUrl: string): string | null {
+  // Supported shapes: collexionis://variants?itemId=...  or  /variants?itemId=...
+  const match = actionUrl.match(/[?&]itemId=([^&#]+)/i);
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
+function resolveReclassificationTarget(
+  data: { actionUrl?: unknown; data?: Record<string, unknown> | undefined },
+  reason: string,
+): NotificationNavigationTarget | null {
+  const actionUrl = normalizeActionUrl(data.actionUrl || data.data?.actionUrl);
+  const fromData = String(data.data?.itemId || '').trim();
+  const itemId = fromData || (actionUrl ? extractItemIdFromActionUrl(actionUrl) : null);
+  if (!itemId) return null;
+  return {
+    pathname: '/(tabs)/Variants',
+    params: { itemId, source: 'notification' },
+    reason,
+  };
+}
+
 export function resolveNotificationNavigation(entry: GovernanceNotification): NotificationNavigationTarget {
   const type = normalizeType(entry.type);
   const actionUrl = normalizeActionUrl(entry.actionUrl);
@@ -76,6 +98,14 @@ export function resolveNotificationNavigation(entry: GovernanceNotification): No
     actionUrl.includes('/governance/suggestions/')
   ) {
     return resolveSuggestionTarget(suggestionId, 'governance-suggestion');
+  }
+
+  if (type.includes('INVENTORY_NEEDS_RECLASSIFICATION') || actionUrl.includes('://variants')) {
+    const target = resolveReclassificationTarget(
+      { actionUrl: entry.actionUrl, data: (entry as any)?.data },
+      'inventory-reclassification',
+    );
+    if (target) return target;
   }
 
   if (
@@ -123,6 +153,14 @@ export function resolvePushNavigation(
     actionUrl.includes('/governance/suggestions/')
   ) {
     return resolveSuggestionTarget(suggestionId, 'push-governance-suggestion');
+  }
+
+  if (type.includes('INVENTORY_NEEDS_RECLASSIFICATION') || actionUrl.includes('://variants')) {
+    const target = resolveReclassificationTarget(
+      { actionUrl, data },
+      'push-inventory-reclassification',
+    );
+    if (target) return target;
   }
 
   if (

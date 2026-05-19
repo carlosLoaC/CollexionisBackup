@@ -1,8 +1,23 @@
 import { contentApi, profileApi } from '@collexionis/lib';
 import { useCallback, useEffect, useState } from 'react';
+import { detectDefaultCurrency } from '@/utils/locale-currency';
 
 const DEFAULT_CURRENCY = 'USD';
 const RATES_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Device-locale-derived currency, computed once. Used as the seed for
+ * `preferredCurrency` before the user profile finishes loading so freshly
+ * created inventory items inherit the user's region currency instead of a
+ * hardcoded "USD" placeholder.
+ */
+const DEVICE_DEFAULT_CURRENCY: string = (() => {
+  try {
+    return detectDefaultCurrency() || DEFAULT_CURRENCY;
+  } catch {
+    return DEFAULT_CURRENCY;
+  }
+})();
 
 type RatesPayload = {
   baseCurrency: string;
@@ -107,7 +122,7 @@ async function fetchRates(force = false): Promise<RatesPayload> {
 }
 
 export function useCurrencyRates(profileAuthUserId?: string | null) {
-  const [preferredCurrency, setPreferredCurrency] = useState(DEFAULT_CURRENCY);
+  const [preferredCurrency, setPreferredCurrency] = useState(DEVICE_DEFAULT_CURRENCY);
   const [baseCurrency, setBaseCurrency] = useState(cachedBaseCurrency);
   const [usdRates, setUsdRates] = useState<Record<string, number>>(cachedRates);
   const [ratesProvider, setRatesProvider] = useState(cachedProvider);
@@ -115,15 +130,24 @@ export function useCurrencyRates(profileAuthUserId?: string | null) {
 
   const loadPreferredCurrency = useCallback(async () => {
     if (!profileAuthUserId) {
-      setPreferredCurrency(DEFAULT_CURRENCY);
+      setPreferredCurrency(DEVICE_DEFAULT_CURRENCY);
       return;
     }
 
     try {
       const profile = await profileApi.getProfileByAuthUserId(profileAuthUserId);
-      setPreferredCurrency(normalizeCurrencyCode(profile?.userSettings?.preferredCurrency));
+      const stored = String(profile?.userSettings?.preferredCurrency || '').trim().toUpperCase();
+      // If the server still carries the bare schema default ("USD") but the
+      // device locale suggests another currency, prefer the device locale so
+      // the UI never shows USD by accident before AuthContext finishes the
+      // one-time backfill into the profile.
+      if (!stored || (stored === 'USD' && DEVICE_DEFAULT_CURRENCY !== 'USD')) {
+        setPreferredCurrency(DEVICE_DEFAULT_CURRENCY);
+        return;
+      }
+      setPreferredCurrency(normalizeCurrencyCode(stored));
     } catch {
-      setPreferredCurrency(DEFAULT_CURRENCY);
+      setPreferredCurrency(DEVICE_DEFAULT_CURRENCY);
     }
   }, [profileAuthUserId]);
 

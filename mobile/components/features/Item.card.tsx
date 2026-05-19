@@ -1,10 +1,13 @@
 import { getStandardCardLayoutContract } from '@/components/features/card-standard';
 import { formatPublisherYearLine, getFeatureCardMetrics } from '@/components/features/feature-layout';
 import { getDefaultBrushColors, ListBrushMarker } from '@/components/features/ListBrushMarker';
+import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useRef } from 'react';
 import {
     Animated,
@@ -37,6 +40,8 @@ export interface ItemCardProps {
   name: string;
   nickname?: string;
   number?: number | string;
+  tagName?: string;
+  variantsCount?: number;
   copiesCount?: number;
   imageUrl?: string;
   collectionName?: string;
@@ -45,6 +50,17 @@ export interface ItemCardProps {
   condition?: string;
   rarity?: string;
   statusLabel?: string;
+  versionLabel?: string;
+  hideVariantsLine?: boolean;
+  /** Optional discrete price line. When provided, replaces the variants line
+   *  so market context shows value without disturbing the library layout. */
+  priceLine?: string;
+  /** Optional status icon displayed at the right of the price line. */
+  priceStatusIcon?: keyof typeof Ionicons.glyphMap | 'gavel';
+  /** Optional secondary line rendered immediately after the title.
+   *  Used by ItemVersionCard to show the underlying item name when the
+   *  primary title is the version name. */
+  subtitle?: string;
   isNew?: boolean;
   newCount?: number;
   owned?: boolean;
@@ -68,6 +84,8 @@ export function ItemCard({
   name,
   nickname,
   number,
+  tagName,
+  variantsCount,
   copiesCount = 0,
   imageUrl,
   collectionName,
@@ -80,6 +98,11 @@ export function ItemCard({
   owned = false,
   isActive,
   isTransitioning = false,
+  hideVariantsLine = false,
+  priceLine,
+  priceStatusIcon,
+  versionLabel,
+  subtitle,
   onSelect,
   onLongPress,
   delayLongPress,
@@ -148,10 +171,16 @@ export function ItemCard({
   const numberLabel = formatItemNumber(number);
   const titleText = numberLabel ? `${numberLabel} - ${name}` : name;
   const collectionLine = collectionName || '—';
-  const rarityLine = rarity || '—';
-  const secondaryLine = formatPublisherYearLine(manufacturer, year) || rarityLine;
+  const tagLine = String(tagName || '').trim() || '—';
+  const secondaryLine = formatPublisherYearLine(manufacturer, year) || '—';
+  const variantsValue = Number(variantsCount);
+  const variantsLine = Number.isFinite(variantsValue) && variantsValue > 0
+    ? `${Math.max(1, Math.round(variantsValue)) > 1 ? `1 de ${Math.round(variantsValue)} versiones` : 'Unica version'}`
+    : 'Unica version';
   const showCopies = isOwned && copiesCount > 0;
-  const copiesLabel = copiesCount > 1 ? `×${copiesCount}` : '✓';
+  // First copy = checkmark. Extra copies = numeric badge (×1, ×2, ...).
+  const extraCopies = Math.max(0, copiesCount - 1);
+  const copiesLabel = extraCopies > 0 ? `×${extraCopies}` : '✓';
   const isFresh = isOwned && isNew;
   const freshLabel = newCount > 1 ? `NEW x${newCount}` : 'NEW';
 
@@ -168,7 +197,7 @@ export function ItemCard({
           borderColor: isFresh
             ? withAlpha(palette.collectorAccent, 0.9)
             : isOwned
-              ? withAlpha(palette.uiCardBorder, 0.85)
+              ? withAlpha(palette.uiListBorder, 0.9)
               : ITEM_GRAY.border,
           opacity: isOwned ? 1 : 0.5,
         },
@@ -219,12 +248,15 @@ export function ItemCard({
               bottom: frameInset,
               left: frameInset,
               borderRadius: frameRadius,
-              borderColor: isOwned ? withAlpha(palette.uiCardBorderSoft, 0.8) : ITEM_GRAY.frame,
+              borderColor: isOwned ? withAlpha(palette.uiListBorder, 0.7) : ITEM_GRAY.frame,
             },
           ]}
         />
 
+        {isOwned ? <CardFinish variant="card" /> : null}
+
         <View style={[styles.imageContainer, { height: imageHeight }]}>
+
           {imageUrl ? (
             <Image source={{ uri: imageUrl }} style={[styles.image, !isOwned && styles.imageMuted]} resizeMode="cover" />
           ) : (
@@ -282,7 +314,7 @@ export function ItemCard({
               fontSize={markerFontSize}
               lineHeight={markerLineHeight}
               top={Math.max(6, Math.round(10 * layoutScale))}
-              right={0}
+              left={0}
               width={markerBrushWidth}
               height={markerBrushHeight}
             />
@@ -300,6 +332,14 @@ export function ItemCard({
             },
           ]}
         >
+          {versionLabel ? (
+            <Text
+              style={[styles.versionLabel, { color: isOwned ? palette.collectorAccent : ITEM_GRAY.secondary, fontSize: metaFontSize }]}
+              numberOfLines={1}
+            >
+              {versionLabel}
+            </Text>
+          ) : null}
           <View style={[styles.titleWrap, { minHeight: titleBlockHeight }]}>
             <Text
               style={[
@@ -317,6 +357,15 @@ export function ItemCard({
             </Text>
           </View>
 
+          {subtitle ? (
+            <Text
+              style={[styles.nickname, { color: isOwned ? palette.uiBadgeAccentText : ITEM_GRAY.secondary, fontSize: metaFontSize, fontWeight: '600' }]}
+              numberOfLines={1}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+
           <Text
             style={[styles.nickname, { color: isOwned ? palette.uiBadgeAccentText : ITEM_GRAY.secondary, fontSize: metaFontSize }]}
             numberOfLines={1}
@@ -325,11 +374,53 @@ export function ItemCard({
           </Text>
 
           <Text
+            style={[styles.meta, { color: isOwned ? palette.uiBadgeAccentText : ITEM_GRAY.secondary, fontSize: metaFontSize }]}
+            numberOfLines={1}
+          >
+            {tagLine}
+          </Text>
+
+          <Text
             style={[styles.meta, { color: isOwned ? palette.uiMeta : ITEM_GRAY.meta, fontSize: metaFontSize }]}
             numberOfLines={1}
           >
             {secondaryLine}
           </Text>
+
+          {!hideVariantsLine ? (
+            priceLine ? (
+              <View style={styles.priceRow}>
+                <Text
+                  style={[styles.meta, { color: isOwned ? palette.uiBadgeAccentText : ITEM_GRAY.secondary, fontSize: metaFontSize, fontWeight: '600', marginTop: 0 }]}
+                  numberOfLines={1}
+                >
+                  {priceLine}
+                </Text>
+                {priceStatusIcon ? (
+                  priceStatusIcon === 'gavel' ? (
+                    <MaterialCommunityIcons
+                      name="gavel"
+                      size={Math.round(metaFontSize * 1.15)}
+                      color={isOwned ? palette.uiBadgeAccentText : ITEM_GRAY.secondary}
+                    />
+                  ) : (
+                    <Ionicons
+                      name={priceStatusIcon}
+                      size={Math.round(metaFontSize * 1.15)}
+                      color={isOwned ? palette.uiBadgeAccentText : ITEM_GRAY.secondary}
+                    />
+                  )
+                ) : null}
+              </View>
+            ) : (
+              <Text
+                style={[styles.meta, { color: isOwned ? palette.ivoryWhite : ITEM_GRAY.secondary, fontSize: metaFontSize }]}
+                numberOfLines={1}
+              >
+                {variantsLine}
+              </Text>
+            )
+          ) : null}
         </View>
       </View>
     </TouchableOpacity>
@@ -425,12 +516,25 @@ const styles = StyleSheet.create({
   title: {
     fontWeight: '600',
   },
+  versionLabel: {
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    marginBottom: 1,
+  },
   nickname: {
     fontWeight: '500',
     marginTop: 2,
   },
   meta: {
     fontWeight: '400',
+    marginTop: 4,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
     marginTop: 4,
   },
 });

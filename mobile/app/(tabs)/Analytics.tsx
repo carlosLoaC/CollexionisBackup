@@ -47,7 +47,7 @@ export default function Screen() {
         : (Array.isArray((itemsRaw as any)?.items) ? (itemsRaw as any).items : []);
       const offers = Array.isArray(offersRaw) ? offersRaw : [];
       const tx = Array.isArray(txRaw) ? txRaw : [];
-      const pendingWiki = (Array.isArray((suggestions as any)?.items) ? (suggestions as any).items : []).filter((entry: any) => entry?.status === 'PENDING');
+      const pendingWiki = (Array.isArray((suggestions as any)?.items) ? (suggestions as any).items : []).filter((entry: any) => entry?.Status === 'PENDING');
       const healthyServices = Array.isArray(serviceHealth) ? serviceHealth.filter((entry) => entry.status === 'ok').length : 0;
       const totalServices = Array.isArray(serviceHealth) ? serviceHealth.length : 0;
 

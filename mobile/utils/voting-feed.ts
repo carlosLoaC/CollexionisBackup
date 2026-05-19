@@ -11,30 +11,30 @@ export function applyOptimisticVoteUpdate(
   direction: VoteDirection,
 ): GovernanceVotingFeedSuggestion[] {
   return rows.map((row) => {
-    if (row.id !== suggestionId) return row;
-    if (!OPEN_STATUSES.has(row.status) || row.isCreator || !row.canVote) return row;
+    if (row.Id !== suggestionId) return row;
+    if (!OPEN_STATUSES.has(row.Status) || row.IsCreator || !row.CanVote) return row;
 
-    const nextApprove = row.votes.approve + (direction === 'APPROVE' ? 1 : 0);
-    const nextReject = row.votes.reject + (direction === 'REJECT' ? 1 : 0);
+    const nextApprove = row.Votes.Approve + (direction === 'APPROVE' ? 1 : 0);
+    const nextReject = row.Votes.Reject + (direction === 'REJECT' ? 1 : 0);
     const totalVotes = nextApprove + nextReject + 1;
-    const audienceSize = Math.max(1, row.votes.audienceSize || totalVotes);
+    const audienceSize = Math.max(1, row.Votes.AudienceSize || totalVotes);
     const totalForPercent = Math.max(1, audienceSize);
     const missing = Math.max(0, audienceSize - totalVotes);
 
     return {
       ...row,
-      canVote: false,
-      votes: {
-        ...row.votes,
-        approve: nextApprove,
-        reject: nextReject,
-        total: nextApprove + nextReject,
-        missing,
-        yesPercent: Number(((nextApprove / totalForPercent) * 100).toFixed(1)),
-        noPercent: Number((((nextReject) / totalForPercent) * 100).toFixed(1)),
-        missingPercent: Number(((missing / totalForPercent) * 100).toFixed(1)),
-        userVoted: true,
-        userVoteType: direction,
+      CanVote: false,
+      Votes: {
+        ...row.Votes,
+        Approve: nextApprove,
+        Reject: nextReject,
+        Total: nextApprove + nextReject,
+        Missing: missing,
+        YesPercent: Number(((nextApprove / totalForPercent) * 100).toFixed(1)),
+        NoPercent: Number((((nextReject) / totalForPercent) * 100).toFixed(1)),
+        MissingPercent: Number(((missing / totalForPercent) * 100).toFixed(1)),
+        UserVoted: true,
+        UserVoteType: direction,
       },
     };
   });

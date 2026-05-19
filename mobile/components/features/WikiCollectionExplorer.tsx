@@ -47,7 +47,7 @@ export function WikiCollectionExplorer({
         completionPercentage={completion}
         size={isSingleColumn ? 'md' : 'compact'}
         onLongPress={onLongPress}
-        delayLongPress={500}
+        delayLongPress={180}
         cardWidthOverride={!isSingleColumn ? cardWidth : undefined}
         imageHeightOverride={!isSingleColumn ? imageHeight : undefined}
         containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
@@ -67,7 +67,7 @@ export function WikiCollectionExplorer({
       completionPercentage={completion}
       density={density}
       onLongPress={onLongPress}
-      delayLongPress={500}
+      delayLongPress={180}
     />
   );
 }

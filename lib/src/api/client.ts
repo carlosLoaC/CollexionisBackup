@@ -39,6 +39,18 @@ function getErrorMessage(errorPayload: unknown, fallback: string): string {
   if (isRecord(errorPayload) && typeof errorPayload.message === 'string' && errorPayload.message.trim().length > 0) {
     return errorPayload.message;
   }
+  if (isRecord(errorPayload) && Array.isArray(errorPayload.message)) {
+    const joined = errorPayload.message
+      .map((entry) => (typeof entry === 'string' ? entry.trim() : ''))
+      .filter(Boolean)
+      .join('; ');
+    if (joined.length > 0) {
+      return joined;
+    }
+  }
+  if (isRecord(errorPayload) && typeof errorPayload.error === 'string' && errorPayload.error.trim().length > 0) {
+    return errorPayload.error;
+  }
   return fallback;
 }
 
@@ -299,8 +311,9 @@ export const httpClient = {
         });
 
         if (!response.ok) {
-          const errorData = await response.json().catch(() => ({ message: response.statusText }));
-          const errorMessage = getErrorMessage(errorData, response.statusText);
+          const fallbackStatus = response.statusText?.trim() || `HTTP ${response.status}`;
+          const errorData = await response.json().catch(() => ({ message: fallbackStatus }));
+          const errorMessage = getErrorMessage(errorData, fallbackStatus);
           if (isAuthDebugEnabled) {
             console.log('[httpClient:debug] non-ok response', {
               url,

@@ -1,8 +1,11 @@
 import { formatPublisherYearLine, getCardInfoSlotGap, getFeatureCardMetrics } from '@/components/features/feature-layout';
 import { getStandardCardLayoutContract } from '@/components/features/card-standard';
+import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Animated,
@@ -34,6 +37,11 @@ export interface CollectionCardProps {
   isNew?: boolean;
   newCount?: number;
   isCollectionNew?: boolean;
+  /** Optional discrete price line. When provided, replaces the progress
+   *  block so market context shows value without disturbing library layout. */
+  priceLine?: string;
+  /** Optional status icon displayed at the right of the price line. */
+  priceStatusIcon?: keyof typeof Ionicons.glyphMap | 'gavel';
   onSelect?: () => void;
   statusLabel?: string;
   onLongPress?: (event: GestureResponderEvent) => void;
@@ -59,6 +67,8 @@ export function CollectionCard({
   isNew = false,
   newCount = 0,
   isCollectionNew = false,
+  priceLine,
+  priceStatusIcon,
   onSelect,
   statusLabel,
   onLongPress,
@@ -159,7 +169,11 @@ export function CollectionCard({
   } = cardMetrics;
 
   const progressLeftFont = Math.round((isCompact ? 13 : isXs ? 11 : isSm ? 16 : 18) * layoutScale);
-  const progressRightFont = Math.round((isCompact ? 15 : isXs ? 13 : isSm ? 18 : 20) * layoutScale);
+  // The right slot ("96 %" / price) must mark hierarchy without canibalizing
+  // the title. Earlier it was taller than the title and broke the editorial
+  // balance — we now keep it ≈ the left counter, gold, weight 600 so it
+  // still reads as the focal value but lives in harmony with the meta row.
+  const progressRightFont = Math.round((isCompact ? 13 : isXs ? 11 : isSm ? 15 : 16) * layoutScale);
 
   const progressBarHeight = Math.max(3, Math.round((isCompact ? 5 : isXs ? 3 : isSm ? 6 : 8) * layoutScale));
   const gapTop = Math.round((isCompact ? 9 : isXs ? 6 : isSm ? 8 : 16) * layoutScale);
@@ -174,7 +188,7 @@ export function CollectionCard({
   const markerTenCharsSlotWidth = Math.round(markerFontSize * 0.64 * 10 + markerPadX * 2);
   // Stretch the brush horizontally so it clearly reaches the right card edge.
   const markerBrushWidth = Math.max(markerTenCharsSlotWidth, Math.round(cardWidth * 0.56));
-  const markerRight = 0;
+  const markerLeft = 0;
   const markerStrokeWidth = Math.max(2.4, 2.4 * layoutScale);
   const markerTextOffsetY = -2;
 
@@ -188,7 +202,7 @@ export function CollectionCard({
           borderRadius: cardRadius,
           borderWidth: cardBorder,
           backgroundColor: palette.card,
-          borderColor: isCollectionNew || isNew ? withAlpha(palette.collectorAccent, 0.9) : withAlpha(palette.uiCardBorder, 0.85),
+          borderColor: isCollectionNew || isNew ? withAlpha(palette.collectorAccent, 0.9) : withAlpha(palette.uiListBorder, 0.9),
         },
         containerStyle,
       ]}
@@ -208,6 +222,8 @@ export function CollectionCard({
         end={{ x: 0.5, y: 0.6 }}
         style={styles.glowOverlay}
       />
+      {/* Premium depth treatment */}
+      <CardFinish variant="card" />
       <View
         style={[
           styles.innerFrame,
@@ -217,7 +233,7 @@ export function CollectionCard({
             bottom: frameInset,
             left: frameInset,
             borderRadius: frameRadius,
-            borderColor: withAlpha(palette.uiCardBorderSoft, 0.7),
+            borderColor: withAlpha(palette.uiListBorder, 0.68),
           },
         ]}
       />
@@ -245,9 +261,9 @@ export function CollectionCard({
         />
 
         {markerTextValue ? (
-          <View style={[styles.markerAnchor, { top: markerTop, right: markerRight }]}>
+          <View style={[styles.markerAnchor, { top: markerTop, left: markerLeft }]}>
             <View style={[styles.markerBrush, { width: markerBrushWidth, minHeight: markerBrushHeight }]}>
-              <Svg style={styles.markerSvg} viewBox="0 0 300 80" preserveAspectRatio="none">
+              <Svg style={[styles.markerSvg, styles.markerSvgMirrored]} viewBox="0 0 300 80" preserveAspectRatio="none">
                 <Path
                   d="M10 30 C 16 22, 26 18, 38 20 L 248 20 C 266 20, 279 23, 292 28 L 292 42 C 279 47, 266 50, 248 50 L 40 50 C 27 53, 18 50, 10 43 C 6 39, 6 34, 10 30 Z"
                   fill={withAlpha(palette.uiBadgeAccentText, 0.92)}
@@ -351,22 +367,76 @@ export function CollectionCard({
             },
           ]}
         >
+          {priceLine ? (
+            <View style={styles.progressLabel}>
+              <Text
+                style={{
+                  color: palette.uiMeta,
+                  fontSize: Math.max(11, Math.round(metaFontSize * 0.95)),
+                  fontWeight: '600',
+                  letterSpacing: 0.6,
+                  textTransform: 'uppercase',
+                }}
+                numberOfLines={1}
+              >
+                Precio
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text
+                  style={{
+                    color: palette.uiBadgeAccentText,
+                    fontSize: progressRightFont,
+                    fontWeight: '600',
+                    fontFamily: Fonts.serifSemiBold || Fonts.serif,
+                    letterSpacing: 0.4,
+                  }}
+                  numberOfLines={1}
+                >
+                  {priceLine}
+                </Text>
+                {priceStatusIcon ? (
+                  priceStatusIcon === 'gavel' ? (
+                    <MaterialCommunityIcons
+                      name="gavel"
+                      size={Math.round(progressRightFont * 1.05)}
+                      color={palette.uiBadgeAccentText}
+                    />
+                  ) : (
+                    <Ionicons
+                      name={priceStatusIcon}
+                      size={Math.round(progressRightFont * 1.05)}
+                      color={palette.uiBadgeAccentText}
+                    />
+                  )
+                ) : null}
+              </View>
+            </View>
+          ) : (
+            <>
           <View style={styles.progressLabel}>
-            <Text style={[styles.progressValue, { fontSize: progressLeftFont, color: palette.uiMeta }]}>
+            <Text style={[styles.progressValue, { fontSize: progressLeftFont, color: palette.ivoryWhite }]}>
               <Text style={{ color: palette.uiBadgeAccentText, fontWeight: '700' }}>{Math.round(displayOwnedItems)}</Text>
-              <Text style={{ color: palette.uiMeta }}>{' / '}</Text>
-              <Text style={{ color: palette.uiMeta }}>{Math.round(displayTotalItems)}</Text>
+              <Text style={{ color: palette.ivoryWhite }}>{' / '}</Text>
+              <Text style={{ color: palette.ivoryWhite }}>{Math.round(displayTotalItems)}</Text>
               {Math.round(displayCopies) > 0 ? <Text style={{ color: palette.uiMeta }}>{' / '}</Text> : null}
-              {Math.round(displayCopies) > 0 ? <Text style={{ color: palette.ivoryWhite }}>{Math.round(displayCopies)}</Text> : null}
+              {Math.round(displayCopies) > 0 ? <Text style={{ color: palette.uiMeta }}>{Math.round(displayCopies)}</Text> : null}
             </Text>
-            <Text style={{ color: palette.uiBadgeAccentText, fontSize: progressRightFont, fontWeight: '700' }}>
+            <Text
+              style={{
+                color: palette.uiBadgeAccentText,
+                fontSize: progressRightFont,
+                fontWeight: '600',
+                letterSpacing: 0.4,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
               {Math.round(displayProgress)}%
             </Text>
           </View>
 
           <View style={[styles.progressBar, { height: progressBarHeight, backgroundColor: palette.uiProgressTrack }]}>
             <LinearGradient
-              colors={[withAlpha(palette.uiProgressStart, 0.9), withAlpha(palette.uiProgressEnd, 0.74)]}
+              colors={[withAlpha(palette.uiProgressEnd, 0.74), withAlpha(palette.uiProgressStart, 0.94)]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={[styles.progressFill, { width: `${Math.max(0, Math.min(100, displayProgress))}%` }]}
@@ -383,6 +453,8 @@ export function CollectionCard({
               },
             ]}
           />
+            </>
+          )}
         </Animated.View>
       </View>
     </TouchableOpacity>
@@ -440,7 +512,7 @@ const styles = StyleSheet.create({
   markerAnchor: {
     position: 'absolute',
     top: 10,
-    right: -16,
+    left: -16,
     maxWidth: '115%',
   },
   markerBrush: {
@@ -451,6 +523,9 @@ const styles = StyleSheet.create({
   },
   markerSvg: {
     ...StyleSheet.absoluteFillObject,
+  },
+  markerSvgMirrored: {
+    transform: [{ scaleX: -1 }],
   },
   markerTextCenter: {
     position: 'absolute',

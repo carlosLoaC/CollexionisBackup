@@ -19,8 +19,13 @@ import { ThemeProvider as AppThemeProvider } from '../contexts/ThemeContext';
 import { ReactQueryProvider } from '../contexts/ReactQueryProvider';
 import { usePushNotifications } from '../hooks/use-push-notifications';
 import { computeBrandAnchor } from '../common/brand-anchor';
+import { bootMutationOutbox } from '../utils/mutation-handlers';
+import { setAppShellReady } from '../utils/app-shell-ready';
+import { bootstrapInventoryStore } from '../stores/inventory';
 
 SplashScreen.preventAutoHideAsync();
+bootMutationOutbox();
+void bootstrapInventoryStore();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -93,6 +98,12 @@ function RootLayoutContent({ fontsLoaded }: { fontsLoaded: boolean }) {
       useNativeDriver: true,
     }).start(() => {
       setSplashRemoved(true);
+      // Mark the app shell as ready so in-app loaders (BrandedLoader
+      // inside ContentTransition) are allowed to draw. Until now the
+      // splash overlay WAS the loading affordance; any screen-level
+      // loader rendered during the splash window would flash as a
+      // "ghost loading" the instant the splash finishes fading.
+      setAppShellReady();
     });
   }, [appContentOpacity, isAuthenticated, splashRemoved, splashOverlayOpacity]);
 

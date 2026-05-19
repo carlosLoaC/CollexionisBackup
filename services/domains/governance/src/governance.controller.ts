@@ -27,7 +27,7 @@ import {
 import { GovernanceSuggestionService } from './governance.service';
 
 @ApiTags('suggestions')
-@Controller('api/governance')
+@Controller('governance')
 export class GovernanceSuggestionController {
   private readonly logger = new Logger(GovernanceSuggestionController.name);
   private readonly uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -108,17 +108,17 @@ export class GovernanceSuggestionController {
     description: 'Retrieve suggestions with optional filters.',
   })
   @ApiQuery({ name: 'status', enum: GovernanceSuggestionStatus, required: false })
-  @ApiQuery({ name: 'entityType', enum: GovernanceEntityType, required: false })
-  @ApiQuery({ name: 'entityId', type: 'string', required: false })
-  @ApiQuery({ name: 'page', type: Number, required: false })
-  @ApiQuery({ name: 'limit', type: Number, required: false })
+  @ApiQuery({ name: 'EntityType', enum: GovernanceEntityType, required: false })
+  @ApiQuery({ name: 'EntityId', type: 'string', required: false })
+  @ApiQuery({ name: 'Page', type: Number, required: false })
+  @ApiQuery({ name: 'Limit', type: Number, required: false })
   @ApiResponse({ status: 200, type: [GovernanceSuggestionResponseDto] })
   async getSuggestions(
     @Query('status') status?: GovernanceSuggestionStatus,
-    @Query('entityType') entityType?: GovernanceEntityType,
-    @Query('entityId') entityId?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Query('EntityType') entityType?: GovernanceEntityType,
+    @Query('EntityId') entityId?: string,
+    @Query('Page') page?: string,
+    @Query('Limit') limit?: string,
   ): Promise<GovernanceSuggestionResponseDto[]> {
     const parsedPage = Number(page);
     const parsedLimit = Number(limit);
@@ -163,15 +163,15 @@ export class GovernanceSuggestionController {
       'Returns paginated governance audit events related to the actor based on owned/relevant entities and created suggestions.',
   })
   @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'Limit', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'Audit feed for actor' })
   @ApiResponse({ status: 400, description: 'Missing X-Actor-Id header' })
   async getMyAuditFeed(
     @Headers('x-actor-id') actorId: string,
     @Headers('authorization') authorization: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-    @Query('approvedOnly') approvedOnly?: string,
+    @Query('Page') page?: string,
+    @Query('Limit') limit?: string,
+    @Query('ApprovedOnly') approvedOnly?: string,
   ): Promise<{ items: any[]; page: number; limit: number; hasMore: boolean }> {
     const resolvedActorId = this.assertAuthorizedActorContext(actorId, authorization);
     const parsedPage = Number(page);
@@ -188,12 +188,12 @@ export class GovernanceSuggestionController {
 
   @Get('suggestions/queue/system')
   @ApiOperation({ summary: 'System review queue (Collexionis collaborators)' })
-  @ApiQuery({ name: 'page', type: Number, required: false })
-  @ApiQuery({ name: 'limit', type: Number, required: false })
+  @ApiQuery({ name: 'Page', type: Number, required: false })
+  @ApiQuery({ name: 'Limit', type: Number, required: false })
   @ApiResponse({ status: 200, description: 'Suggestions in PENDING_SYSTEM' })
   async getSystemQueue(
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Query('Page') page?: string,
+    @Query('Limit') limit?: string,
   ): Promise<GovernanceSuggestionResponseDto[]> {
     const parsedPage = Number(page);
     const parsedLimit = Number(limit);
@@ -205,12 +205,12 @@ export class GovernanceSuggestionController {
 
   @Get('suggestions/queue/expert')
   @ApiOperation({ summary: 'Expert review queue' })
-  @ApiQuery({ name: 'page', type: Number, required: false })
-  @ApiQuery({ name: 'limit', type: Number, required: false })
+  @ApiQuery({ name: 'Page', type: Number, required: false })
+  @ApiQuery({ name: 'Limit', type: Number, required: false })
   @ApiResponse({ status: 200, description: 'Suggestions in PENDING_EXPERT' })
   async getExpertQueue(
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Query('Page') page?: string,
+    @Query('Limit') limit?: string,
   ): Promise<GovernanceSuggestionResponseDto[]> {
     const parsedPage = Number(page);
     const parsedLimit = Number(limit);
@@ -226,12 +226,12 @@ export class GovernanceSuggestionController {
     description: 'Retrieve a single suggestion with its votes and metadata.',
   })
   @ApiParam({ name: 'id', type: 'string', description: 'Suggestion ID' })
-  @ApiQuery({ name: 'votesLimit', required: false, type: Number })
+  @ApiQuery({ name: 'VotesLimit', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'Suggestion with votes' })
   @ApiResponse({ status: 404, description: 'Suggestion not found' })
   async getSuggestionDetail(
     @Param('id') suggestionId: string,
-    @Query('votesLimit') votesLimit?: string,
+    @Query('VotesLimit') votesLimit?: string,
   ): Promise<any> {
     this.logger.debug(`Fetching suggestion ${suggestionId}`);
     const parsedVotesLimit = Number(votesLimit);
@@ -246,13 +246,13 @@ export class GovernanceSuggestionController {
     description: 'Returns paginated governance audit events for one suggestion with actor/source details.',
   })
   @ApiParam({ name: 'id', type: 'string', description: 'Suggestion ID' })
-  @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'Page', required: false, type: Number })
+  @ApiQuery({ name: 'Limit', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'Suggestion audit timeline' })
   async getSuggestionAudit(
     @Param('id') suggestionId: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Query('Page') page?: string,
+    @Query('Limit') limit?: string,
   ): Promise<{ items: any[]; page: number; limit: number; hasMore: boolean }> {
     const parsedPage = Number(page);
     const parsedLimit = Number(limit);

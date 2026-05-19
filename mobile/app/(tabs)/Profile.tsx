@@ -230,17 +230,16 @@ export default function ProfileScreen() {
 
       const mimeType = asset.mimeType || 'image/jpeg';
       const upload = await storageApi.upload({
-        scope: 'profileAvatarByAuthUser',
-        entityId: user.id,
-        base64: `data:${mimeType};base64,${asset.base64}`,
-        bucket: 'profile-images',
-        mimeType,
-        fileName: asset.fileName || `avatar-${Date.now()}.jpg`,
-        persist: true,
-        makePublic: true,
+        Scope: 'profileAvatarByAuthUser',
+        EntityId: user.id,
+        Base64: `data:${mimeType};base64,${asset.base64}`,
+        MimeType: mimeType,
+        FileName: asset.fileName || `avatar-${Date.now()}.jpg`,
+        Persist: true,
+        MakePublic: true,
       });
 
-      const url = upload.publicUrl || upload.signedUrl;
+      const url = upload.PublicUrl || upload.SignedUrl;
       if (!url) throw new Error('No se recibió URL del avatar');
 
       await profileApi.updateProfile(profile.id, {
@@ -251,7 +250,7 @@ export default function ProfileScreen() {
       setProfileForm((prev) => ({ ...prev, avatarUrl: url }));
       await load('refresh');
       setAvatarModalVisible(false);
-      setSuccess(upload.persisted ? 'Avatar cargado correctamente' : 'Avatar cargado y perfil actualizado');
+      setSuccess(upload.Persisted ? 'Avatar cargado correctamente' : 'Avatar cargado y perfil actualizado');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar avatar');
     } finally {

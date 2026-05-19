@@ -128,7 +128,8 @@ export function getFeatureCardMetrics(
 
   const cardWidth = cardWidthOverride ?? baseCardWidth;
   const imageHeight = imageHeightOverride ?? baseImageHeight;
-  const layoutScale = clamp(cardWidth / Math.max(1, baseCardWidth), 0.92, 1.82);
+  const layoutReferenceWidth = cardWidthOverride ? widthBase : baseCardWidth;
+  const layoutScale = clamp(cardWidth / Math.max(1, layoutReferenceWidth), 0.92, 1.82);
 
   const titleFontSize = Math.round((isCompact ? 18 : isXs ? 12 : isSm ? 18 : 30) * layoutScale);
   const titleLineHeight = Math.round((isCompact ? 22 : isXs ? 14 : isSm ? 22 : 34) * layoutScale);

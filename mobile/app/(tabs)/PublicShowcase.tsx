@@ -1,26 +1,43 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Fonts, withAlpha } from '@/constants/globals';
+import { CollectionCard } from '@/components/features/Collection.card';
+import { MiVitrinaCollectionList } from '@/components/features/MiVitrinaCollection.list';
 import { CollectionShowcaseCard } from '@/components/features/CollectionShowcase.card';
+import { ItemCard } from '@/components/features/Item.card';
+import { MiVitrinaItemList } from '@/components/features/MiVitrinaItem.list';
 import { ItemShowcaseCard } from '@/components/features/ItemShowcase.card';
+import { ListBrushMarker, buildListMarkerMetrics, getDefaultBrushColors } from '@/components/features/ListBrushMarker';
 import { CollectionInspector } from '@/components/inspectors/Collection.inspector';
 import { ItemInspector } from '@/components/inspectors/Item.inspector';
 import { useTabLayer } from '@/contexts/TabLayerContext';
+import { useLibraryViewMode } from '@/contexts/LibraryViewModeContext';
 import { useCurrencyRates } from '@/hooks/use-currency-rates';
 import { useHeaderOverlay } from '@/hooks/use-header-overlay';
+import { usePinchViewMode } from '@/hooks/use-pinch-view-mode';
+import { ViewModeTransition } from '@/components/ui/ViewModeTransition';
 import { useI18n } from '@/contexts/I18nContext';
+import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { socialApi, tradingApi, type HomeFeedCard, type MarketplaceItem } from '@collexionis/lib';
+import type { DisplayItem } from '@collexionis/lib/models';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { useAuth } from '@/contexts/AuthContext';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { subscribeInventoryRefresh, shouldRefreshForTopic } from '@/utils/inventory-refresh-events';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Animated,
     Easing,
+    FlatList,
+    type GestureResponderEvent,
     Image,
     Linking,
+    Modal,
     PanResponder,
+    Pressable,
     ScrollView,
     StyleSheet,
     Text,
@@ -29,6 +46,7 @@ import {
     View,
     useWindowDimensions
 } from 'react-native';
+import { PinchGestureHandler } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 type InspectorOrigin = { x: number; y: number } | null;
@@ -39,9 +57,11 @@ const CARD_SIZE_STEP = 10;
 type ActionOption = {
   userItemId: string;
   name: string;
+  nickname?: string;
   rarity?: string;
   imageUrl?: string;
   collectionName?: string;
+  collectionTagName?: string;
   itemNumber?: string;
   condition?: string;
   inventoryValue?: number;
@@ -59,20 +79,25 @@ export default function PublicShowcaseScreen() {
   const { user, loading: authLoading, actorId, authUserId } = useAuth();
   const { t } = useI18n();
   const { width, height } = useWindowDimensions();
-  const { contentTopInset, menuHeight } = useTabLayer();
+  const { contentTopInset, menuHeight, screenHeight } = useTabLayer();
+  const globalTopInset = getGlobalTabPreContentInset(contentTopInset, screenHeight);
 
   const profileAuthUserId = useMemo(() => authUserId || user?.id || null, [authUserId, user?.id]);
   const tradingUserId = actorId || profileAuthUserId;
 
   const [items, setItems] = useState<MarketplaceItem[]>([]);
+  const [myItems, setMyItems] = useState<MarketplaceItem[]>([]);
   const [sponsoredCards, setSponsoredCards] = useState<SponsoredHomeCard[]>([]);
   const [adInsertionHints, setAdInsertionHints] = useState<number[]>([]);
-  const [showcaseSessionDepth, setShowcaseSessionDepth] = useState(0);
+  const showcaseSessionDepthRef = useRef(0);
+  const [showcaseMode, setShowcaseMode] = useState<'public' | 'mine'>('public');
   const [loading, setLoading] = useState(true);
   const [deckIndex, setDeckIndex] = useState(0);
   const [auraReady, setAuraReady] = useState(true);
   const [collectionInspector, setCollectionInspector] = useState<any | null>(null);
   const [itemInspector, setItemInspector] = useState<any | null>(null);
+  const [inspectorCopies, setInspectorCopies] = useState<DisplayItem[]>([]);
+  const [inspectorCopyId, setInspectorCopyId] = useState<string | null>(null);
   const [inspectorOrigin, setInspectorOrigin] = useState<InspectorOrigin>(null);
   const [stageDimensions, setStageDimensions] = useState({ width: 0, height: 0 });
   const [submittingOfferId, setSubmittingOfferId] = useState<string | null>(null);
@@ -84,6 +109,14 @@ export default function PublicShowcaseScreen() {
   const [offerAmount, setOfferAmount] = useState('');
   const { preferredCurrency, convertAmount, refreshCurrencyContext } = useCurrencyRates(profileAuthUserId);
   const headerOwnerId = 'Tab:PublicShowcase';
+
+  // ── Library-style view mode (pinch to switch card ↔ list) for Mi Vitrina ──
+  const { viewMode, setViewMode } = useLibraryViewMode();
+  const { onPinchStateChange } = usePinchViewMode({
+    currentMode: viewMode,
+    setMode: (mode) => setViewMode(mode === 'checklist' ? 'list' : mode),
+    allowedModes: ['card', 'list'],
+  });
 
   const swipe = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
@@ -194,6 +227,7 @@ export default function PublicShowcaseScreen() {
     if (authLoading) return;
     if (!tradingUserId) {
       setItems([]);
+      setMyItems([]);
       setLoading(false);
       return;
     }
@@ -201,12 +235,19 @@ export default function PublicShowcaseScreen() {
     setLoading(true);
     try {
       setError(null);
-      const [response, composedFeed] = await Promise.all([
+      const [response, myResponse, composedFeed] = await Promise.all([
         tradingApi.getMarketplace({
-          userId: tradingUserId || undefined,
+          scope: 'public',
           limit: 200,
           offset: 0,
         }),
+        tradingApi
+          .getMarketplace({
+            scope: 'mine',
+            limit: 200,
+            offset: 0,
+          })
+          .catch(() => ({ Items: [], Total: 0 } as any)),
         socialApi
           .getComposedHomeFeed({
             page: 1,
@@ -214,7 +255,7 @@ export default function PublicShowcaseScreen() {
             placement: 'WEB_PUBLIC_SHOWCASE',
             countryCode: ((user as any)?.countryCode as string | undefined) || undefined,
             language: ((user as any)?.language as string | undefined) || 'es',
-            sessionDepth: showcaseSessionDepth,
+            sessionDepth: showcaseSessionDepthRef.current,
             interactionScore: 0.66,
             fatigueScore: 0.27,
             noveltyPreference: 0.74,
@@ -222,7 +263,12 @@ export default function PublicShowcaseScreen() {
           .catch(() => null),
       ]);
 
-      const visibleItems = (response.items || []).filter((entry) => ALLOWED_MARKET_STATUSES.includes(entry.status));
+      const responseItems = Array.isArray((response as any)?.Items)
+        ? (response as any).Items
+        : Array.isArray((response as any)?.items)
+          ? (response as any).items
+          : [];
+      const visibleItems = responseItems.filter((entry: MarketplaceItem) => ALLOWED_MARKET_STATUSES.includes(entry.status));
       const rankByMatch = (entry: MarketplaceItem) => {
         if (entry.matchTier === 'FM' || entry.perfectMatch) return 0;
         if (entry.matchTier === 'M' || entry.mutualMatch || entry.needsItem) return 1;
@@ -238,22 +284,37 @@ export default function PublicShowcaseScreen() {
       });
       setItems(sortedItems);
 
+      const myResponseItems = Array.isArray((myResponse as any)?.Items)
+        ? (myResponse as any).Items
+        : Array.isArray((myResponse as any)?.items)
+          ? (myResponse as any).items
+          : [];
+      const myVisibleItems = myResponseItems.filter((entry: MarketplaceItem) => ALLOWED_MARKET_STATUSES.includes(entry.status));
+      const sortedMyItems = [...myVisibleItems].sort((left, right) => {
+        const leftCreated = String(left.updatedAt || left.createdAt || '');
+        const rightCreated = String(right.updatedAt || right.createdAt || '');
+        if (leftCreated !== rightCreated) return leftCreated < rightCreated ? 1 : -1;
+        return String(left.id).localeCompare(String(right.id));
+      });
+      setMyItems(sortedMyItems);
+
       const sponsored = (composedFeed?.data || []).filter(
         (card): card is SponsoredHomeCard => card.type === 'SPONSORED_AD',
       );
       setSponsoredCards(sponsored);
       setAdInsertionHints((composedFeed?.meta?.adInsertions || []).map((insertion) => insertion.position));
-      setShowcaseSessionDepth((prev) => prev + (composedFeed?.data?.length || 0));
+      showcaseSessionDepthRef.current += composedFeed?.data?.length || 0;
     } catch (err) {
       const message = err instanceof Error ? err.message : t('publicShowcase.errorLoad');
       setError(message);
       setItems([]);
+      setMyItems([]);
       setSponsoredCards([]);
       setAdInsertionHints([]);
     } finally {
       setLoading(false);
     }
-  }, [authLoading, showcaseSessionDepth, t, tradingUserId, user]);
+  }, [authLoading, t, tradingUserId, user]);
 
   const loadCommittedOfferedItemIds = useCallback(async () => {
     if (!tradingUserId) {
@@ -290,8 +351,25 @@ export default function PublicShowcaseScreen() {
     }, [fetchMarketplace, loadCommittedOfferedItemIds, refreshCurrencyContext]),
   );
 
-  const deckItems = useMemo<ShowcaseDeckCard[]>(() => {
-    const marketCards: ShowcaseDeckCard[] = items.map((item) => ({
+  // Live refresh: when the inspector changes an item's market status
+  // (e.g. ForSale → Active to retire it from Mi Vitrina), the inspector
+  // emits an inventory-refresh event. Without this subscription the card
+  // stays visible until the user navigates away and back. We re-fetch the
+  // marketplace whenever an 'items' or 'all' event fires so Mi Vitrina /
+  // Vitrina pública stay coherent with the user's latest changes.
+  useEffect(() => {
+    return subscribeInventoryRefresh((topic) => {
+      if (!shouldRefreshForTopic(topic, ['items'])) return;
+      void fetchMarketplace();
+      void loadCommittedOfferedItemIds();
+    });
+  }, [fetchMarketplace, loadCommittedOfferedItemIds]);
+
+  const publicMarketItems = useMemo(() => items, [items]);
+  const privateMarketItems = useMemo(() => myItems, [myItems]);
+
+  const publicDeckItems = useMemo<ShowcaseDeckCard[]>(() => {
+    const marketCards: ShowcaseDeckCard[] = publicMarketItems.map((item) => ({
       kind: 'market',
       id: `market-${item.id}`,
       item,
@@ -313,7 +391,52 @@ export default function PublicShowcaseScreen() {
     });
 
     return mixedCards;
-  }, [adInsertionHints, items, sponsoredCards]);
+  }, [adInsertionHints, publicMarketItems, sponsoredCards]);
+
+  const privateDeckItems = useMemo<ShowcaseDeckCard[]>(
+    () => privateMarketItems.map((item) => ({
+      kind: 'market',
+      id: `market-${item.id}`,
+      item,
+    })),
+    [privateMarketItems],
+  );
+
+  const deckItems = useMemo<ShowcaseDeckCard[]>(
+    () => (showcaseMode === 'public' ? publicDeckItems : privateDeckItems),
+    [privateDeckItems, publicDeckItems, showcaseMode],
+  );
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Image prefetch — eliminates the "card paints, then image pops in later"
+  // flicker that the user reported. Following the global hydration-first
+  // rule: every input the surface needs (including bitmaps) must be warmed
+  // before the surface mounts the new identity.
+  //
+  // Strategy: on every deck change, prefetch the current image plus an
+  // expanding window of neighbors so a swipe in either direction never
+  // hits an empty image frame.
+  // ────────────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const length = deckItems.length;
+    if (!length) return;
+    const NEIGHBOR_WINDOW = 2;
+    const seen = new Set<string>();
+    for (let offset = -NEIGHBOR_WINDOW; offset <= NEIGHBOR_WINDOW; offset += 1) {
+      const idx = ((deckIndex + offset) % length + length) % length;
+      const entry = deckItems[idx];
+      const url =
+        entry?.kind === 'market'
+          ? entry.item.imageUrl
+          : entry?.kind === 'sponsored'
+          ? entry.ad.payload?.imageUrl
+          : undefined;
+      if (url && !seen.has(url)) {
+        seen.add(url);
+        Image.prefetch(url).catch(() => null);
+      }
+    }
+  }, [deckItems, deckIndex]);
 
   useEffect(() => {
     setSelectedOptionIds((prev) => prev.filter((id) => !committedOfferedItemIds.has(id)));
@@ -380,9 +503,9 @@ export default function PublicShowcaseScreen() {
   };
 
   const getActionLabel = (status: MarketplaceItem['status']) => {
-    if (status === 'ForSale') return 'Comprar';
-    if (status === 'ForTrade') return 'Intercambiar';
-    return 'Ofertar';
+    if (status === 'ForSale') return t('publicShowcase.actions.buy');
+    if (status === 'ForTrade') return t('publicShowcase.actions.trade');
+    return t('publicShowcase.actions.offer');
   };
 
   const buildOfferTarget = (entry: MarketplaceItem) => {
@@ -402,9 +525,11 @@ export default function PublicShowcaseScreen() {
       .map((opt) => ({
         userItemId: opt.userItemId,
         name: opt.name,
+        nickname: (opt as { nickname?: string }).nickname,
         rarity: opt.rarity,
         imageUrl: opt.imageUrl,
         collectionName: opt.collectionName,
+        collectionTagName: (opt as { collectionTagName?: string }).collectionTagName,
         itemNumber: opt.itemNumber,
         condition: opt.condition,
         inventoryValue: opt.inventoryValue,
@@ -597,8 +722,14 @@ export default function PublicShowcaseScreen() {
 
       isTransitioning.current = true;
       setAuraReady(false);
-      const outX = direction === 'right' ? width * 1.05 : -width * 1.05;
-      const enterFromX = direction === 'right' ? -width * 0.35 : width * 0.35;
+      // direction 'right' (gesture.dx > 0) → user pulled card right → previous card enters from left.
+      // 'left' (gesture.dx < 0) → next card enters from right.
+      // Only the focused card is mounted; we slide it out, rotate the deck index,
+      // pre-place the new card on the opposite side, then slide it in. No peek of
+      // neighbors, no mounted siblings that could capture touch.
+      const exitDistance = cardWidth + 48;
+      const outX = direction === 'right' ? exitDistance : -exitDistance;
+      const inX = direction === 'right' ? -exitDistance : exitDistance;
 
       swipe.stopAnimation();
       cardOpacity.stopAnimation();
@@ -606,41 +737,78 @@ export default function PublicShowcaseScreen() {
       Animated.parallel([
         Animated.timing(swipe, {
           toValue: outX,
-          duration: 170,
-          easing: Easing.out(Easing.cubic),
+          duration: 200,
+          easing: Easing.in(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(cardOpacity, {
-          toValue: 0.92,
-          duration: 170,
-          easing: Easing.out(Easing.cubic),
+          toValue: 0,
+          duration: 180,
+          easing: Easing.in(Easing.cubic),
           useNativeDriver: true,
         }),
-      ]).start(() => {
-        moveDeck(direction);
-        swipe.setValue(enterFromX);
-        cardOpacity.setValue(0);
-
-        Animated.parallel([
-          Animated.timing(swipe, {
-            toValue: 0,
-            duration: 190,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-          Animated.timing(cardOpacity, {
-            toValue: 1,
-            duration: 190,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-        ]).start(() => {
+      ]).start(({ finished: outFinished }) => {
+        if (!outFinished) {
+          // Slide-out was interrupted (e.g. unmount). Restore safe state.
+          swipe.setValue(0);
+          cardOpacity.setValue(1);
           isTransitioning.current = false;
           setAuraReady(true);
+          return;
+        }
+
+        // ANTI-FLICKER PROTOCOL (mandatory order, do not reorder):
+        //
+        //   1. Park the animated values at the new card's start position
+        //      (off-screen, opacity 0) BEFORE changing the React index.
+        //      This guarantees that when the next React commit mounts the
+        //      new card, both the JS-side props and the native-side shadow
+        //      transforms describe the same invisible parked position.
+        //
+        //   2. Commit the new deck index. The new content mounts, but it
+        //      has opacity 0 so nothing visual can leak in.
+        //
+        //   3. Wait two animation frames before kicking the slide-in
+        //      animation. The first frame lets React flush the new card
+        //      tree; the second lets the native driver paint the parked
+        //      transform. Only after that is it safe to animate to home.
+        //
+        // This is the deterministic recipe — never the inverse — that
+        // eliminates the one-frame "old transform + new content" flash.
+        swipe.setValue(inX);
+        cardOpacity.setValue(0);
+        moveDeck(direction);
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            Animated.parallel([
+              Animated.timing(swipe, {
+                toValue: 0,
+                duration: 240,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+              }),
+              Animated.timing(cardOpacity, {
+                toValue: 1,
+                duration: 260,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+              }),
+            ]).start(({ finished }) => {
+              // Defensive: even if the animation is interrupted, leave the
+              // deck in a usable state (next gesture must be accepted).
+              isTransitioning.current = false;
+              if (!finished) {
+                swipe.setValue(0);
+                cardOpacity.setValue(1);
+              }
+              setAuraReady(true);
+            });
+          });
         });
       });
     },
-    [cardOpacity, deckItems.length, moveDeck, swipe, width],
+    [cardOpacity, cardWidth, deckItems.length, moveDeck, swipe],
   );
 
   const panResponder = useMemo(
@@ -692,37 +860,163 @@ export default function PublicShowcaseScreen() {
 
   /* ---------------- RENDER CARD ---------------- */
 
+  // ── Mi Vitrina inspector wiring ──────────────────────────────────────────
+  // Each Mi Vitrina card IS a single user copy. The MarketplaceItem already
+  // carries every field needed to render the library inspector, so we
+  // synthesize the DisplayItem/DisplayCollection synchronously here. No async
+  // hydration → no transitional "wishlist / not owned" flash.
+
+  const buildDisplayItemFromMarketplace = useCallback((item: MarketplaceItem): DisplayItem => {
+    const createdAt = item.createdAt ? new Date(item.createdAt) : new Date();
+    const updatedAt = item.updatedAt ? new Date(item.updatedAt) : new Date();
+    return {
+      id: item.id,
+      userId: item.userId,
+      itemId: item.entityId || item.id,
+      itemVersionId: item.type === 'itemVersion' ? (item.entityId || item.id) : undefined,
+      status: item.status, // 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' → never 'InWishlist' here
+      condition: item.condition,
+      acquisitionType: item.acquisitionType || 'Unknown',
+      pricePaid: item.pricePaid,
+      currency: item.currency,
+      currentEstimatedValue: item.currentEstimatedValue ?? item.inventoryValue,
+      location: item.location,
+      nickname: item.nickname,
+      notes: item.notes,
+      specialCharacteristics: item.specialCharacteristics,
+      createdAt,
+      updatedAt,
+      item: {
+        id: item.entityId || item.id,
+        number: item.itemNumber,
+        year: item.collectionYear,
+        name: item.name,
+        imageUrl: item.imageUrl,
+        description: item.description,
+        rarity: item.rarity,
+        marketPriceMin: item.marketMinPrice ?? null,
+        marketPriceMax: item.marketMaxPrice ?? null,
+        marketPriceAvg: item.marketAvgPrice ?? null,
+        marketPriceCurrency: item.currency,
+        collectionId: item.collectionId || '',
+        collection: item.collectionName
+          ? {
+              id: item.collectionId || '',
+              name: item.collectionName,
+              year: item.collectionYear,
+              publisherName: item.publisherName,
+              collectionTagName: item.collectionTagName,
+              tagName: item.collectionTagName,
+            }
+          : undefined,
+      },
+      number: item.itemNumber,
+      name: item.name,
+      imageUrl: item.imageUrl,
+      year: item.collectionYear,
+      rarity: item.rarity,
+      collectionName: item.collectionName,
+      publisherName: item.publisherName,
+      collectionTagName: item.collectionTagName,
+      tagName: item.collectionTagName,
+      displayName: item.nickname || item.name,
+      isEditable: true,
+      isNew: false,
+      isWishlisted: false,
+      primaryImageUrl: item.imageUrl,
+      inventoryPrimaryImageUrl: item.imageUrl,
+    };
+  }, []);
+
   const handleOpenInspector = useCallback((item: MarketplaceItem, origin: InspectorOrigin) => {
     setInspectorOrigin(origin);
     if (item.type === 'collection') {
-      setCollectionInspector({
-        id: item.entityId || item.collectionId || item.id,
+      // Build a DisplayCollection-shaped object so CollectionInspector behaves
+      // the same as in Biblioteca. In Vitrina the copy IS this collection.
+      const userCollection: any = {
+        id: item.id,
+        userId: item.userId,
+        collectionId: item.collectionId || item.entityId,
+        status: item.status,
+        acquisitionType: item.acquisitionType || 'Unknown',
+        condition: item.condition,
+        nickname: item.nickname,
         name: item.name,
         imageUrl: item.imageUrl,
-        manufacturer: item.collectionName,
         year: item.collectionYear,
-        nickname: item.nickname,
-        description: item.description,
-      });
+        rarity: item.rarity,
+        publisherName: item.publisherName,
+        collectionTagName: item.collectionTagName,
+        tagName: item.collectionTagName,
+        pricePaid: item.pricePaid,
+        currency: item.currency,
+        currentEstimatedValue: item.currentEstimatedValue,
+        location: item.location,
+        notes: item.notes,
+        specialCharacteristics: item.specialCharacteristics,
+        createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
+        updatedAt: item.updatedAt ? new Date(item.updatedAt) : new Date(),
+        collection: {
+          id: item.collectionId || item.entityId,
+          name: item.collectionName || item.name,
+          year: item.collectionYear,
+          publisherName: item.publisherName,
+          collectionTagName: item.collectionTagName,
+          tagName: item.collectionTagName,
+        },
+        displayName: item.nickname || item.name,
+        isEditable: true,
+        completionPercentage: item.collectionCompletion,
+        ownedItemsCount: item.ownedItemsCount,
+        totalItemsCount: item.itemsCount,
+        primaryImageUrl: item.imageUrl,
+      };
+      setCollectionInspector(userCollection);
       setItemInspector(null);
+      setInspectorCopies([]);
+      setInspectorCopyId(null);
       return;
     }
 
-    setCollectionInspector(null);
-    setItemInspector({
+    // Build TemplateItem (catalog reference) from MarketplaceItem.
+    const template: any = {
       id: item.entityId || item.id,
-      itemId: item.entityId || item.id,
-      itemVersionId: item.type === 'itemVersion' ? (item.entityId || item.id) : undefined,
-      collectionId: item.collectionId,
-      collectionName: item.collectionName,
-      type: item.type,
       name: item.name,
       number: item.itemNumber,
       imageUrl: item.imageUrl,
+      description: item.description,
       rarity: item.rarity,
-      status: item.status,
-    });
-  }, []);
+      collectionId: item.collectionId,
+      collectionName: item.collectionName,
+      publisherName: item.publisherName,
+      itemVersionId: item.type === 'itemVersion' ? (item.entityId || item.id) : undefined,
+      subset: item.subset,
+      isChase: item.isChase,
+      isPromo: item.isPromo,
+      isError: item.isError,
+      collection: item.collectionName
+        ? { name: item.collectionName, year: item.collectionYear }
+        : undefined,
+      marketPriceMin: item.marketMinPrice,
+      marketPriceMax: item.marketMaxPrice,
+      marketPriceAvg: item.marketAvgPrice,
+      marketPriceCurrency: item.currency,
+    };
+
+    setCollectionInspector(null);
+    if (showcaseMode === 'mine') {
+      const synthesized = buildDisplayItemFromMarketplace(item);
+      // Set copies BEFORE itemInspector so the inspector's first render
+      // already sees `copies.length === 1` and never hits the empty/wishlist
+      // fallback branch.
+      setInspectorCopies([synthesized]);
+      setInspectorCopyId(synthesized.id);
+    } else {
+      setInspectorCopies([]);
+      setInspectorCopyId(null);
+    }
+    setItemInspector(template);
+  }, [buildDisplayItemFromMarketplace, showcaseMode]);
 
   const handleLongPressCard = useCallback(
     (item: MarketplaceItem, event: any) => {
@@ -747,7 +1041,7 @@ export default function PublicShowcaseScreen() {
     [handleOpenInspector, pressScale],
   );
 
-  const renderMarketCard = (item: MarketplaceItem) => {
+  const renderMarketCard = (item: MarketplaceItem, options?: { gridWidth?: number; gridHeight?: number; hideAction?: boolean }) => {
     const completion = Number.isFinite(Number(item.collectionCompletion))
       ? Number(item.collectionCompletion)
       : item.perfectMatch
@@ -761,6 +1055,9 @@ export default function PublicShowcaseScreen() {
     const matchLevel: 'none' | 'match' | 'full-match' =
       highlight === 'gold' ? 'full-match' : highlight === 'orange' ? 'match' : 'none';
     const pulseAura = matchLevel === 'full-match' && resolvePulse(item);
+    const widthOverride = options?.gridWidth ?? cardWidth;
+    const heightOverride = options?.gridHeight ?? cardHeight;
+    const hideAction = options?.hideAction === true;
 
     if (item.type === 'collection') {
       return (
@@ -770,6 +1067,10 @@ export default function PublicShowcaseScreen() {
           tagName={item.collectionTagName}
           distanceKm={item.distanceKm}
           distanceLabel={item.distanceLabel}
+          ownerDisplayName={item.ownerDisplayName}
+          ownerAvatarUrl={item.ownerAvatarUrl}
+          ownerCity={item.ownerCity}
+          ownerCountry={item.ownerCountry}
           imageUrl={item.imageUrl}
           completionPercentage={completion}
           collectionMarketValue={item.collectionMarketValue}
@@ -780,13 +1081,13 @@ export default function PublicShowcaseScreen() {
           year={item.collectionYear}
           itemsCount={item.itemsCount}
           ownedItemsCount={item.ownedItemsCount}
-          cardWidthOverride={cardWidth}
-          cardHeightOverride={cardHeight}
+          cardWidthOverride={widthOverride}
+          cardHeightOverride={heightOverride}
           matchLevel={matchLevel}
           pulseAura={pulseAura}
           auraEnabled={auraReady}
-          onAction={() => void handleMarketAction(item)}
-          actionLabel={getActionLabel(item.status)}
+          onAction={hideAction ? undefined : () => void handleMarketAction(item)}
+          actionLabel={hideAction ? undefined : getActionLabel(item.status)}
           actionAccent={matchLevel !== 'none'}
           actionDisabled={item.status === 'Trading' || submittingOfferId === item.id}
           actionLoading={false}
@@ -803,6 +1104,10 @@ export default function PublicShowcaseScreen() {
         collectionName={item.collectionName}
         distanceKm={item.distanceKm}
         distanceLabel={item.distanceLabel}
+        ownerDisplayName={item.ownerDisplayName}
+        ownerAvatarUrl={item.ownerAvatarUrl}
+        ownerCity={item.ownerCity}
+        ownerCountry={item.ownerCountry}
         imageUrl={item.imageUrl}
         condition={item.condition}
         rarity={item.rarity}
@@ -812,13 +1117,13 @@ export default function PublicShowcaseScreen() {
         status={item.status}
         publisherName={item.publisherName}
         year={item.collectionYear}
-        cardWidthOverride={cardWidth}
-        cardHeightOverride={cardHeight}
+        cardWidthOverride={widthOverride}
+        cardHeightOverride={heightOverride}
         matchLevel={matchLevel}
         pulseAura={pulseAura}
         auraEnabled={auraReady}
-        onAction={() => void handleMarketAction(item)}
-        actionLabel={getActionLabel(item.status)}
+        onAction={hideAction ? undefined : () => void handleMarketAction(item)}
+        actionLabel={hideAction ? undefined : getActionLabel(item.status)}
         actionAccent={matchLevel !== 'none'}
         actionDisabled={item.status === 'Trading' || submittingOfferId === item.id}
         actionLoading={false}
@@ -876,79 +1181,265 @@ export default function PublicShowcaseScreen() {
 
   /* ---------------- DISCOVERY STACK VIEW ---------------- */
 
-  const router = useRouter();
   const showcaseModeChips = useMemo(
     () => [
       {
         key: 'mode-public',
-        icon: 'storefront' as const,
-        label: 'Comunidad',
-        tone: 'cta' as const,
+        icon: 'cart-outline' as const,
+        label: t('publicShowcase.modePublicChip'),
+        tone: showcaseMode === 'public' ? ('cta' as const) : ('info' as const),
+        active: showcaseMode === 'public',
+        onPress: () => setShowcaseMode('public'),
       },
       {
         key: 'mode-mine',
-        icon: 'grid' as const,
-        label: 'Mi vitrina',
-        tone: 'info' as const,
-        onPress: () => router.navigate('/(tabs)/MyShowcase' as never),
+        icon: 'cube-outline' as const,
+        label: t('publicShowcase.modeShowcaseChip'),
+        tone: showcaseMode === 'mine' ? ('cta' as const) : ('info' as const),
+        active: showcaseMode === 'mine',
+        onPress: () => setShowcaseMode('mine'),
       },
     ],
-    [router],
+    [showcaseMode, t],
   );
 
+  const showcaseHeaderTitle = showcaseMode === 'public'
+    ? t('publicShowcase.modePublicTitle')
+    : t('publicShowcase.modeShowcaseTitle');
+
   const showcaseHeaderOverlay = useMemo(
-    () => <CollectorLayerHeader title="menu.items.PublicShowcase" header={{ chips: showcaseModeChips }} />,
-    [showcaseModeChips],
+    () => <CollectorLayerHeader title={showcaseHeaderTitle} header={{ chips: showcaseModeChips }} />,
+    [showcaseHeaderTitle, showcaseModeChips],
   );
+  const showcaseWelcomeTabKey = showcaseMode === 'public' ? 'PublicShowcase' : 'MyShowcase';
 
   useHeaderOverlay({ ownerId: headerOwnerId, content: showcaseHeaderOverlay, priority: 20 });
 
-  // Welcome / Welcome+Error / Loading -> patron canonico unificado del ecosistema
+  const gridGutter = 14;
+  const gridGap = 10;
+  const gridCardWidth = Math.floor((effectiveScreenWidth - gridGutter * 2 - gridGap) / 2);
+  const gridImageHeight = Math.round(gridCardWidth * (150 / 160));
+
+  const formatPriceForGrid = useCallback((value?: number, currency?: string): string => {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric) || numeric <= 0) return '—';
+    const code = String(currency || 'USD').toUpperCase();
+    try {
+      const amount = new Intl.NumberFormat('es-CO', {
+        maximumFractionDigits: 0,
+      }).format(numeric);
+      return `${code} ${amount}`;
+    } catch {
+      return `${code} ${Math.round(numeric)}`;
+    }
+  }, []);
+
+  const formatPriceAmount = useCallback((value?: number): string | undefined => {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric) || numeric <= 0) return undefined;
+    try {
+      return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(numeric);
+    } catch {
+      return String(Math.round(numeric));
+    }
+  }, []);
+
+  const normalizeCurrency = useCallback((currency?: string): string | undefined => {
+    const code = String(currency || '').trim().toUpperCase();
+    return code || undefined;
+  }, []);
+
+  const resolveMarketStatusIcon = useCallback((status?: MarketplaceItem['status']) => {
+    if (status === 'ForSale') return 'pricetag-outline' as const;
+    if (status === 'ForTrade') return 'swap-horizontal-outline' as const;
+    if (status === 'ForAuction') return 'gavel';
+    if (status === 'Trading') return 'time-outline' as const;
+    return undefined;
+  }, []);
+
+  const renderMineGridItem = useCallback((item: MarketplaceItem) => {
+    const priceLine = formatPriceForGrid(
+      item.inventoryValue ?? item.currentEstimatedValue ?? item.templateMarketValue ?? item.marketAvgPrice,
+      item.currency,
+    );
+    const priceStatusIcon = resolveMarketStatusIcon(item.status);
+
+    if (item.type === 'collection') {
+      return (
+        <CollectionCard
+          name={item.name}
+          tagName={item.collectionTagName}
+          nickname={item.nickname}
+          imageUrl={item.imageUrl}
+          manufacturer={item.publisherName}
+          year={item.collectionYear}
+          itemsCount={item.itemsCount}
+          ownedItemsCount={item.ownedItemsCount}
+          completionPercentage={item.collectionCompletion}
+          size="compact"
+          cardWidthOverride={gridCardWidth}
+          imageHeightOverride={gridImageHeight}
+          priceLine={priceLine}
+          priceStatusIcon={priceStatusIcon}
+          onLongPress={(event) => handleLongPressCard(item, event)}
+        />
+      );
+    }
+
+    return (
+      <ItemCard
+        name={item.name}
+        number={item.itemNumber}
+        tagName={item.collectionTagName}
+        nickname={item.nickname}
+        collectionName={item.collectionName}
+        manufacturer={item.publisherName}
+        year={item.collectionYear}
+        rarity={item.rarity}
+        imageUrl={item.imageUrl}
+        owned
+        size="compact"
+        cardWidthOverride={gridCardWidth}
+        imageHeightOverride={gridImageHeight}
+        priceLine={priceLine}
+        priceStatusIcon={priceStatusIcon}
+        onLongPress={(event) => handleLongPressCard(item, event)}
+      />
+    );
+  }, [formatPriceForGrid, gridCardWidth, gridImageHeight, handleLongPressCard, resolveMarketStatusIcon]);
+
+  // Global canonical pattern: loading/error/empty resolved by ApiDataTab +
+  // TabWelcome. We only switch welcome source based on public/private mode.
   if (loading || error || deckItems.length === 0) {
     return (
       <ApiDataTab
-        title="menu.items.PublicShowcase"
+        title={showcaseWelcomeTabKey}
         loading={loading}
         error={error}
         onRefresh={() => void fetchMarketplace()}
       >
-        {/* empty -> ApiDataTab renders TabWelcome automatically */}
+        {/* empty -> ApiDataTab renders TabWelcome using showcaseWelcomeTabKey */}
       </ApiDataTab>
     );
   }
 
   const renderDiscoveryStack = () => {
-    const getDeckItem = (offset: number) => {
-      const length = deckItems.length;
-      return deckItems[(deckIndex + offset + length) % length];
-    };
-
-    const currentItem = getDeckItem(0);
+    const length = deckItems.length;
+    const currentItem = deckItems[((deckIndex % length) + length) % length];
 
     return (
       <View style={[styles.stage, { paddingHorizontal: horizontalFree }]} onLayout={handleStageLayout}>
-        <Animated.View
-          {...panResponder.panHandlers}
-          style={[
-            styles.cardWrapper,
-            {
-              width: cardWidth,
-              height: cardHeight,
-              opacity: cardOpacity,
-              transform: [
-                { translateX: swipe },
-                { scale: pressScale },
-                { scale: absorbScale },
-              ],
-            },
-          ]}
-        >
-          {renderDeckCard(currentItem)}
-        </Animated.View>
-
+        {/* Clipping window — only the focused card is ever visible. The card
+            slides out beyond this window during transitions; neighbors are not
+            mounted at all, so they cannot bleed visually or capture touches. */}
+        <View style={[styles.deckWindow, { width: cardWidth, height: cardHeight }]}>
+          <Animated.View
+            {...panResponder.panHandlers}
+            style={[
+              styles.cardWrapper,
+              {
+                width: cardWidth,
+                height: cardHeight,
+                opacity: cardOpacity,
+                transform: [
+                  { translateX: swipe },
+                  { scale: pressScale },
+                  { scale: absorbScale },
+                ],
+              },
+            ]}
+          >
+            {renderDeckCard(currentItem)}
+          </Animated.View>
+        </View>
       </View>
     );
   };
+
+  const renderMineGrid = () => {
+    const mineItems = privateMarketItems;
+    return (
+      <FlatList
+        key="mine-grid-2col"
+        data={mineItems}
+        keyExtractor={(item) => `mine-${item.id}`}
+        numColumns={2}
+        columnWrapperStyle={{ gap: gridGap, paddingHorizontal: gridGutter, marginBottom: gridGap }}
+        contentContainerStyle={{ paddingTop: gridGutter, paddingBottom: gridGutter + 12 }}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => (
+          <View style={{ width: gridCardWidth }}>
+            {renderMineGridItem(item)}
+          </View>
+        )}
+      />
+    );
+  };
+
+  const renderMineList = () => {
+    const mineItems = privateMarketItems;
+    return (
+      <FlatList
+        key="mine-list-1col"
+        data={mineItems}
+        keyExtractor={(item) => `mine-list-${item.id}`}
+        contentContainerStyle={{ paddingTop: gridGutter, paddingBottom: gridGutter + 12 }}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => {
+          const rawValue = item.inventoryValue ?? item.currentEstimatedValue ?? item.templateMarketValue ?? item.marketAvgPrice;
+          const priceAmount = formatPriceAmount(rawValue);
+          const priceCurrency = priceAmount ? normalizeCurrency(item.currency) || 'USD' : undefined;
+          const priceStatusIcon = resolveMarketStatusIcon(item.status);
+          if (item.type === 'collection') {
+            return (
+              <MiVitrinaCollectionList
+                id={item.id}
+                name={item.name}
+                tagName={item.collectionTagName}
+                nickname={item.nickname}
+                imageUrl={item.imageUrl}
+                manufacturer={item.publisherName}
+                year={item.collectionYear}
+                priceCurrency={priceCurrency}
+                priceAmount={priceAmount}
+                priceStatusIcon={priceStatusIcon}
+                onLongPress={(event) => handleLongPressCard(item, event)}
+                delayLongPress={180}
+              />
+            );
+          }
+          return (
+            <MiVitrinaItemList
+              id={item.id}
+              name={item.name}
+              number={item.itemNumber}
+              nickname={item.nickname}
+              imageUrl={item.imageUrl}
+              collectionName={item.collectionName}
+              manufacturer={item.publisherName}
+              year={item.collectionYear}
+              rarity={item.rarity}
+              priceCurrency={priceCurrency}
+              priceAmount={priceAmount}
+              priceStatusIcon={priceStatusIcon}
+              onLongPress={(event) => handleLongPressCard(item, event)}
+              delayLongPress={180}
+            />
+          );
+        }}
+      />
+    );
+  };
+
+  const renderMineSurface = () => (
+    <PinchGestureHandler onHandlerStateChange={onPinchStateChange}>
+      <View collapsable={false} style={{ flex: 1 }}>
+        <ViewModeTransition mode={viewMode} style={{ flex: 1 }}>
+          {viewMode === 'card' ? renderMineGrid() : renderMineList()}
+        </ViewModeTransition>
+      </View>
+    </PinchGestureHandler>
+  );
 
 
 
@@ -959,132 +1450,217 @@ export default function PublicShowcaseScreen() {
           <View
             style={styles.contentLayer}
           >
-            <View style={{ height: contentTopInset }} />
-            {renderDiscoveryStack()}
+            <View style={{ height: globalTopInset }} />
+            {showcaseMode === 'mine' ? renderMineSurface() : renderDiscoveryStack()}
             <View style={{ height: menuHeight }} />
           </View>
         </SafeAreaView>
       </View>
 
-      {actionEntry ? (
-        <View style={styles.modalOverlay}>
-          <TouchableOpacity style={styles.modalBackdrop} onPress={() => setActionEntry(null)} />
-          <View style={[styles.modalCard, { backgroundColor: palette.card, borderColor: palette.uiCardBorder }]}>
-            <Text style={[styles.modalTitle, { color: palette.ivoryWhite }]}>
-              {actionEntry.status === 'ForTrade' ? 'Proponer intercambio' : 'Configurar puja'}
-            </Text>
+      <Modal
+        visible={!!actionEntry}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setActionEntry(null)}
+      >
+        {actionEntry ? (
+          <Pressable style={styles.sheetOverlay} onPress={() => setActionEntry(null)}>
+            <Pressable
+              style={[
+                styles.sheetCard,
+                {
+                  backgroundColor: withAlpha(palette.collectorSurface, 0.98),
+                  borderColor: withAlpha(palette.collectorBorderSoft, 0.62),
+                },
+              ]}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <View style={styles.sheetHeader}>
+                <View style={{ width: 20 }} />
+                <Text
+                  style={[styles.sheetTitle, { color: palette.collectorTextHeading }]}
+                  numberOfLines={1}
+                >
+                  {actionEntry.status === 'ForTrade'
+                    ? t('publicShowcase.sheet.titleTrade')
+                    : t('publicShowcase.sheet.titleAuction')}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setActionEntry(null)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="close" size={20} color={palette.collectorTextMeta} />
+                </TouchableOpacity>
+              </View>
 
-            <ScrollView style={styles.modalOptions} contentContainerStyle={styles.modalOptionsContent}>
-              {actionOptions.length === 0 ? (
-                <Text style={[styles.emptyOptions, { color: palette.textSecondary }]}>No hay opciones disponibles.</Text>
-              ) : (
-                actionOptions.map((opt) => {
-                  const isSelected = selectedOptionIds.includes(opt.userItemId);
-                  const itemLine = [
-                    opt.collectionName || 'Colección N/D',
-                    formatItemNumber(opt.itemNumber) || null,
-                    opt.rarity || null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ');
+              <ScrollView
+                style={styles.sheetOptions}
+                contentContainerStyle={styles.sheetOptionsContent}
+              >
+                {actionOptions.length === 0 ? (
+                  <Text style={[styles.sheetEmptyText, { color: palette.collectorTextMeta }]}>
+                    {t('publicShowcase.sheet.empty')}
+                  </Text>
+                ) : (
+                  actionOptions.map((opt, idx) => {
+                    const isSelected = selectedOptionIds.includes(opt.userItemId);
+                    // Title row: "NNN · ItemName" (padded number, matches the
+                    // pattern used across Items/CollectionItems lists).
+                    const numberLabel = formatItemNumber(opt.itemNumber);
+                    const titleLine = [numberLabel, opt.name].filter(Boolean).join(' · ');
+                    // Secondary row: "Collection · Tag" (tag falls back when
+                    // backend hasn't denormalized it yet).
+                    const collectionLabel =
+                      opt.collectionName || t('publicShowcase.sheet.collectionFallback');
+                    const tagLabel = opt.collectionTagName?.trim();
+                    const collectionLine = tagLabel
+                      ? `${collectionLabel} · ${tagLabel}`
+                      : collectionLabel;
+                    // Tertiary row: "Rarity · Condition · Price".
+                    const detailLine = [
+                      opt.rarity || t('publicShowcase.sheet.rarityFallback'),
+                      opt.condition || t('publicShowcase.sheet.conditionFallback'),
+                      formatOptionValue(opt, actionEntry.currency),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
 
-                  const detailLine = `${opt.condition || 'Sin condición'} - ${formatOptionValue(opt, actionEntry.currency)}`;
-
-                  return (
-                    <TouchableOpacity
-                      key={opt.userItemId}
-                      activeOpacity={0.9}
-                      onPress={() => toggleSelectedOption(opt.userItemId)}
-                      style={[
-                        styles.optionButton,
-                        {
-                          borderColor: isSelected ? palette.accent : palette.uiCardBorder,
-                          backgroundColor: isSelected ? palette.accent : `${palette.uiCardOverlay}55`,
-                        },
-                      ]}
-                    >
-                      <View style={styles.optionRow}>
-                        {opt.imageUrl ? (
-                          <Image
-                            source={{ uri: opt.imageUrl }}
-                            style={styles.optionImage}
-                            resizeMode="cover"
-                          />
-                        ) : (
-                          <View style={[styles.optionImage, { backgroundColor: `${palette.uiCardOverlay}88` }]} />
-                        )}
-
-                        <View style={styles.optionContent}>
-                          <Text style={[styles.optionName, { color: isSelected ? palette.accentForeground : palette.ivoryWhite }]} numberOfLines={1}>
-                            {opt.name}
+                    return (
+                      <TouchableOpacity
+                        key={opt.userItemId}
+                        activeOpacity={0.85}
+                        onPress={() => toggleSelectedOption(opt.userItemId)}
+                        style={[
+                          styles.sheetPickRow,
+                          idx > 0 && {
+                            borderTopColor: withAlpha(palette.collectorBorderSoft, 0.25),
+                            borderTopWidth: StyleSheet.hairlineWidth,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.sheetIconBox, { overflow: 'visible' }]}>
+                          {opt.imageUrl ? (
+                            <Image
+                              source={{ uri: opt.imageUrl }}
+                              style={{ width: '100%', height: '100%', borderRadius: 8 }}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <Ionicons name="cube-outline" size={32} color={palette.pastelGold} />
+                          )}
+                          {opt.nickname ? (() => {
+                            const markerFontSize = 9;
+                            const markerMetrics = buildListMarkerMetrics(72, markerFontSize);
+                            const markerColors = getDefaultBrushColors(palette.card, palette.uiBadgeAccentText);
+                            return (
+                              <ListBrushMarker
+                                label={String(opt.nickname).slice(0, 10)}
+                                textColor={markerColors.textColor}
+                                brushColor={markerColors.brushColor}
+                                strokeColor={markerColors.strokeColor}
+                                fontSize={markerFontSize}
+                                lineHeight={markerMetrics.lineHeight}
+                                top={6}
+                                left={0}
+                                width={markerMetrics.brushWidth}
+                                height={markerMetrics.height}
+                              />
+                            );
+                          })() : null}
+                        </View>
+                        <View style={styles.sheetRowBody}>
+                          <Text
+                            style={[styles.sheetRowLabel, { color: palette.ivoryWhite }]}
+                            numberOfLines={1}
+                          >
+                            {titleLine || opt.name}
                           </Text>
-                          <Text style={[styles.optionMeta, { color: isSelected ? palette.accentForeground : palette.textSecondary }]} numberOfLines={1}>
-                            {itemLine}
+                          <Text
+                            style={[styles.sheetRowHint, { color: palette.collectorTextMeta }]}
+                            numberOfLines={1}
+                          >
+                            {collectionLine}
                           </Text>
-                          <Text style={[styles.optionMeta, { color: isSelected ? palette.accentForeground : palette.textSecondary }]} numberOfLines={2}>
+                          <Text
+                            style={[styles.sheetRowHint, { color: palette.collectorTextMeta }]}
+                            numberOfLines={1}
+                          >
                             {detailLine}
                           </Text>
                         </View>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })
-              )}
-            </ScrollView>
+                        <Ionicons
+                          name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={22}
+                          color={isSelected ? palette.pastelGold : palette.collectorTextMeta}
+                        />
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+              </ScrollView>
 
-            <View style={[styles.summaryBox, { borderColor: palette.uiCardBorder, backgroundColor: `${palette.uiCardOverlay}55` }]}>
-              {actionEntry.status === 'ForTrade' ? (
-                <Text style={[styles.summaryText, { color: palette.ivoryWhite }]}>Elementos seleccionados para intercambio: {selectedCount}</Text>
-              ) : (
-                <>
-                  <Text style={[styles.summaryText, { color: palette.ivoryWhite }]}>Elementos a ofertar: {selectedCount}</Text>
-                  <Text style={[styles.summaryText, { color: palette.ivoryWhite }]}>Dinero a ofertar:</Text>
-                  <View style={styles.amountRow}>
-                    <Text style={[styles.currencyPill, { color: palette.uiBadgeAccentText, borderColor: palette.uiBadgeBorder, backgroundColor: `${palette.uiBadgeBg}22` }]}>
-                      {preferredCurrency}
+              <View style={styles.sheetFooter}>
+                <View style={[styles.summaryBox, { borderColor: palette.uiCardBorder, backgroundColor: `${palette.uiCardOverlay}55` }]}>
+                  {actionEntry.status === 'ForTrade' ? (
+                    <Text style={[styles.summaryText, { color: palette.ivoryWhite }]}>
+                      {t('publicShowcase.sheet.summary.selectedTrade', { count: selectedCount })}
                     </Text>
-                    <TextInput
-                      value={offerAmount}
-                      onChangeText={setOfferAmount}
-                      placeholder="0"
-                      placeholderTextColor={palette.textSecondary}
-                      keyboardType="decimal-pad"
-                      style={[
-                        styles.amountInput,
-                        {
-                          color: palette.ivoryWhite,
-                          borderColor: palette.uiCardBorder,
-                          backgroundColor: `${palette.uiCardOverlay}66`,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.summaryText, { color: palette.textSecondary }]}>
-                    Total: {formatMoneyWithCurrency(Number(offerAmount), preferredCurrency) || `${preferredCurrency} 0.00`}
-                  </Text>
-                </>
-              )}
-            </View>
+                  ) : (
+                    <>
+                      <Text style={[styles.summaryText, { color: palette.ivoryWhite }]}>
+                        {t('publicShowcase.sheet.summary.selectedAuction', { count: selectedCount })}
+                      </Text>
+                      <Text style={[styles.summaryText, { color: palette.ivoryWhite }]}>
+                        {t('publicShowcase.sheet.summary.amountLabel')}
+                      </Text>
+                      <View style={styles.amountRow}>
+                        <Text style={[styles.currencyPill, { color: palette.uiBadgeAccentText, borderColor: palette.uiBadgeBorder, backgroundColor: `${palette.uiBadgeBg}22` }]}>
+                          {preferredCurrency}
+                        </Text>
+                        <TextInput
+                          value={offerAmount}
+                          onChangeText={setOfferAmount}
+                          placeholder="0"
+                          placeholderTextColor={palette.textSecondary}
+                          keyboardType="decimal-pad"
+                          style={[
+                            styles.amountInput,
+                            {
+                              color: palette.ivoryWhite,
+                              borderColor: palette.uiCardBorder,
+                              backgroundColor: `${palette.uiCardOverlay}66`,
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text style={[styles.summaryText, { color: palette.textSecondary }]}>
+                        {t('publicShowcase.sheet.summary.totalLabel')}: {formatMoneyWithCurrency(Number(offerAmount), preferredCurrency) || `${preferredCurrency} 0.00`}
+                      </Text>
+                    </>
+                  )}
+                </View>
 
-            <TouchableOpacity
-              activeOpacity={0.9}
-              disabled={isConfirmDisabled}
-              onPress={() => void submitPanelAction()}
-              style={[
-                styles.confirmButton,
-                {
-                  backgroundColor: palette.uiBadgeBg,
-                  opacity: isConfirmDisabled ? 0.6 : 1,
-                },
-              ]}
-            >
-              <Text style={[styles.confirmText, { color: palette.uiBadgeAccentText }]}>
-                Confirmar
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      ) : null}
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  disabled={isConfirmDisabled}
+                  onPress={() => void submitPanelAction()}
+                  style={[
+                    styles.confirmButton,
+                    {
+                      backgroundColor: palette.uiBadgeBg,
+                      opacity: isConfirmDisabled ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.confirmText, { color: palette.uiBadgeAccentText }]}>
+                    {t('publicShowcase.sheet.confirm')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </Pressable>
+          </Pressable>
+        ) : null}
+      </Modal>
 
       <CollectionInspector
         visible={!!collectionInspector}
@@ -1099,14 +1675,14 @@ export default function PublicShowcaseScreen() {
         visible={!!itemInspector}
         origin={inspectorOrigin}
         item={itemInspector}
-        copies={[]}
-
+        copies={inspectorCopies}
+        selectedCopyId={inspectorCopyId}
         collectionName={itemInspector?.collectionName}
-
-
         onClose={() => {
           setItemInspector(null);
           setInspectorOrigin(null);
+          setInspectorCopies([]);
+          setInspectorCopyId(null);
         }}
       />
     </TabScreen>
@@ -1145,6 +1721,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
     zIndex: 20,
     overflow: 'visible',
+  },
+  // Deck window: only the focused card lives here. We keep overflow visible so
+  // the premium aura halo can extend beyond the card silhouette; neighbors are
+  // never mounted, so nothing else can bleed into view.
+  deckWindow: {
+    position: 'relative',
+    overflow: 'visible',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   loaderWrap: {
     flex: 1,
@@ -1201,31 +1786,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
   },
-  modalOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 70,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+  modalOptions: {
+    flex: 1,
+    maxHeight: 360,
   },
-  modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 520,
-    minHeight: '62%',
-    maxHeight: '84%',
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
-    gap: 10,
-  },
-  modalTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+  modalOptionsContent: {
+    gap: 8,
   },
   amountRow: {
     flexDirection: 'row',
@@ -1248,43 +1814,83 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
   },
-  modalOptions: {
+  sheetOverlay: {
     flex: 1,
-    maxHeight: 360,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'flex-end',
   },
-  modalOptionsContent: {
-    gap: 8,
+  sheetCard: {
+    width: '100%',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 18,
+    maxHeight: '92%',
   },
-  emptyOptions: {
-    fontSize: 12,
-  },
-  optionButton: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  optionRow: {
+  sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
     gap: 10,
   },
-  optionImage: {
-    width: 46,
-    height: 46,
-    borderRadius: 8,
+  sheetTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: Fonts.serifSemiBold,
+    fontSize: 15,
+    letterSpacing: 0.4,
   },
-  optionContent: {
+  sheetOptions: {
+    maxHeight: 360,
+    paddingHorizontal: 8,
+  },
+  sheetOptionsContent: {
+    paddingBottom: 8,
+  },
+  sheetFooter: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    gap: 10,
+  },
+  sheetEmptyText: {
+    fontSize: 12,
+    textAlign: 'center',
+    paddingVertical: 18,
+  },
+  sheetPickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 14,
+  },
+  sheetIconBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  sheetRowBody: {
     flex: 1,
     minWidth: 0,
+    gap: 3,
   },
-  optionName: {
+  sheetRowLabel: {
+    fontFamily: Fonts.sans,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
-  optionMeta: {
+  sheetRowHint: {
+    fontFamily: Fonts.sans,
     fontSize: 12,
-    marginTop: 2,
+    lineHeight: 16,
   },
   confirmButton: {
     minHeight: 42,

@@ -161,64 +161,127 @@ export class CatalogStatsJob {
   }
 
   // -----------------------------------------------------------------------
-  // Individual price calculators
+  // Individual price calculators — event-sourced reconciliation.
+  // Reads from completed, dispute-free TradingTransaction rows and rebuilds
+  // accumulators (totalTransactionsCount/totalVolumeTraded/marketPrice*) plus
+  // the exact median. Mirrors the hot-path math; idempotent.
   // -----------------------------------------------------------------------
 
-  private async recalculateItemPrices(itemId: string): Promise<void> {
-    const agg = await this.prisma.userItem.aggregate({
-      where: { ItemId: itemId, CurrentEstimatedValue: { not: null } },
-      _min: { CurrentEstimatedValue: true },
-      _max: { CurrentEstimatedValue: true },
-      _avg: { CurrentEstimatedValue: true },
-      _count: { CurrentEstimatedValue: true },
-    });
-    await this.prisma.item.update({
-      where: { id: itemId },
-      data: {
-        marketPriceMin: agg._min.CurrentEstimatedValue,
-        marketPriceMax: agg._max.CurrentEstimatedValue,
-        marketPriceAvg: agg._avg.CurrentEstimatedValue,
-        marketPriceCount: agg._count.CurrentEstimatedValue,
+  private async reconcileFromTransactions(
+    where: { ItemId?: string; ItemVersionId?: string; CollectionId?: string },
+  ): Promise<{
+    count: number;
+    volume: number;
+    min: number | null;
+    max: number | null;
+    median: number | null;
+    currency: string | null;
+    firstAt: Date | null;
+    lastAt: Date | null;
+    lastPrice: number | null;
+    lastCurrency: string | null;
+  }> {
+    const rows = await this.prisma.tradingTransaction.findMany({
+      where: {
+        ...where,
+        Status: 'COMPLETED' as any,
+        HasUnresolvedDispute: false,
+        SettledPrice: { not: null },
+        Type: { notIn: ['GIFT'] as any },
       },
+      select: { SettledPrice: true, SettledCurrency: true, SettledAt: true, CompletedAt: true },
     });
+    if (rows.length === 0) {
+      return {
+        count: 0, volume: 0, min: null, max: null, median: null, currency: null,
+        firstAt: null, lastAt: null, lastPrice: null, lastCurrency: null,
+      };
+    }
+    let volume = 0;
+    let min: number | null = null;
+    let max: number | null = null;
+    let firstAt: Date | null = null;
+    let lastAt: Date | null = null;
+    let lastPrice: number | null = null;
+    let lastCurrency: string | null = null;
+    const prices: number[] = [];
+    const currencyTally = new Map<string, number>();
+    for (const r of rows as any[]) {
+      const price = Number(r.SettledPrice);
+      if (!Number.isFinite(price) || price <= 0) continue;
+      volume += price;
+      prices.push(price);
+      min = min == null ? price : Math.min(min, price);
+      max = max == null ? price : Math.max(max, price);
+      const at: Date | null = r.SettledAt || r.CompletedAt || null;
+      if (at) {
+        if (!firstAt || at.getTime() < firstAt.getTime()) firstAt = at;
+        if (!lastAt || at.getTime() > lastAt.getTime()) {
+          lastAt = at;
+          lastPrice = price;
+          lastCurrency = r.SettledCurrency || null;
+        }
+      }
+      const c = String(r.SettledCurrency || '').toUpperCase();
+      if (c) currencyTally.set(c, (currencyTally.get(c) || 0) + 1);
+    }
+    let dominant: string | null = null;
+    let dominantCount = 0;
+    for (const [c, n] of currencyTally) {
+      if (n > dominantCount) { dominant = c; dominantCount = n; }
+    }
+    prices.sort((a, b) => a - b);
+    let median: number | null = null;
+    if (prices.length === 1) median = prices[0];
+    else if (prices.length > 1) {
+      const mid = Math.floor(prices.length / 2);
+      median = prices.length % 2 === 0 ? (prices[mid - 1] + prices[mid]) / 2 : prices[mid];
+    }
+    return {
+      count: prices.length,
+      volume: Number(volume.toFixed(2)),
+      min: min != null ? Number(min.toFixed(2)) : null,
+      max: max != null ? Number(max.toFixed(2)) : null,
+      median: median != null ? Number(median.toFixed(2)) : null,
+      currency: dominant,
+      firstAt, lastAt,
+      lastPrice: lastPrice != null ? Number(lastPrice.toFixed(2)) : null,
+      lastCurrency,
+    };
+  }
+
+  private buildStatsPatch(s: Awaited<ReturnType<CatalogStatsJob['reconcileFromTransactions']>>): any {
+    const avg = s.count > 0 ? Number((s.volume / s.count).toFixed(2)) : null;
+    return {
+      marketPriceMin: s.min as any,
+      marketPriceMax: s.max as any,
+      marketPriceAvg: avg as any,
+      marketPriceMedian: s.median as any,
+      marketPriceCount: s.count,
+      marketPriceCurrency: s.currency,
+      totalTransactionsCount: s.count,
+      totalVolumeTraded: s.volume as any,
+      firstTransactionAt: s.firstAt,
+      lastTransactionAt: s.lastAt,
+      lastTransactionPrice: s.lastPrice as any,
+      lastTransactionCurrency: s.lastCurrency,
+      marketStatsUpdatedAt: new Date(),
+    };
+  }
+
+  private async recalculateItemPrices(itemId: string): Promise<void> {
+    const stats = await this.reconcileFromTransactions({ ItemId: itemId });
+    await this.prisma.item.update({ where: { id: itemId }, data: this.buildStatsPatch(stats) });
   }
 
   private async recalculateItemVersionPrices(itemVersionId: string): Promise<void> {
-    const agg = await this.prisma.userItemVersion.aggregate({
-      where: { ItemVersionId: itemVersionId, CurrentEstimatedValue: { not: null } },
-      _min: { CurrentEstimatedValue: true },
-      _max: { CurrentEstimatedValue: true },
-      _avg: { CurrentEstimatedValue: true },
-      _count: { CurrentEstimatedValue: true },
-    });
-    await this.prisma.itemVersion.update({
-      where: { id: itemVersionId },
-      data: {
-        marketPriceMin: agg._min.CurrentEstimatedValue,
-        marketPriceMax: agg._max.CurrentEstimatedValue,
-        marketPriceAvg: agg._avg.CurrentEstimatedValue,
-        marketPriceCount: agg._count.CurrentEstimatedValue,
-      },
-    });
+    const stats = await this.reconcileFromTransactions({ ItemVersionId: itemVersionId });
+    await this.prisma.itemVersion.update({ where: { id: itemVersionId }, data: this.buildStatsPatch(stats) });
   }
 
   private async recalculateCollectionPrices(collectionId: string): Promise<void> {
-    const agg = await this.prisma.userCollection.aggregate({
-      where: { CollectionId: collectionId, CurrentEstimatedValue: { not: null } },
-      _min: { CurrentEstimatedValue: true },
-      _max: { CurrentEstimatedValue: true },
-      _avg: { CurrentEstimatedValue: true },
-      _count: { CurrentEstimatedValue: true },
-    });
-    await this.prisma.collection.update({
-      where: { id: collectionId },
-      data: {
-        marketPriceMin: agg._min.CurrentEstimatedValue,
-        marketPriceMax: agg._max.CurrentEstimatedValue,
-        marketPriceAvg: agg._avg.CurrentEstimatedValue,
-        marketPriceCount: agg._count.CurrentEstimatedValue,
-      },
-    });
+    const stats = await this.reconcileFromTransactions({ CollectionId: collectionId });
+    await this.prisma.collection.update({ where: { id: collectionId }, data: this.buildStatsPatch(stats) });
   }
 
   // -----------------------------------------------------------------------

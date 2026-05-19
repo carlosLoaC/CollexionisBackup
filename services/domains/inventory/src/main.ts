@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import { SwaggerModule } from '@nestjs/swagger';
 import 'reflect-metadata';
 import { AppModule } from './app.module';
+import { BigIntSerializationInterceptor } from './interceptors/bigint-serialization.interceptor';
 
 function assertHttpUrl(name: string, value: string, { requireHttps }: { requireHttps: boolean }) {
   let url: URL;
@@ -185,6 +186,8 @@ async function bootstrap() {
       },
     }),
   );
+
+  app.useGlobalInterceptors(new BigIntSerializationInterceptor());
 
   const publicUrl = process.env.SERVICE_IP?.replace(/\/$/, '') || `http://localhost:${port}`;
   const swaggerConfig = createSwaggerConfig({

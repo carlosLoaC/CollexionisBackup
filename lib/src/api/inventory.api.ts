@@ -27,18 +27,10 @@ import type {
 import type { DisplayCollection, DisplayItem } from '../models/inventory.models';
 
 type InventoryCollectionUpdateInput = Partial<DisplayCollection> &
-  Partial<UpdateUserCollectionRequest> & {
-    inventoryPrimaryImageUrl?: string;
-    inventoryImages?: unknown;
-    InventoryImages?: unknown;
-  };
+  Partial<UpdateUserCollectionRequest>;
 
 type InventoryItemUpdateInput = Partial<DisplayItem> &
-  Partial<UpdateUserItemRequest> & {
-    inventoryPrimaryImageUrl?: string;
-    inventoryImages?: unknown;
-    InventoryImages?: unknown;
-  };
+  Partial<UpdateUserItemRequest>;
 
 type InventoryImageRequestList = Array<{
       url: string;
@@ -46,7 +38,6 @@ type InventoryImageRequestList = Array<{
       altText?: string;
       sortOrder?: number;
       visibility?: string;
-      source?: string;
     }>;
 
 const base = () => getApiBase('inventory', 'inventory');
@@ -134,6 +125,8 @@ export function mapInventoryCollectionContractToDisplay(contract: UserCollection
             contract.Collection.TagName ||
             contract.Collection.CollectionTag?.Name ||
             undefined,
+          collectionTypeName: (contract.Collection as any).CollectionTypeName || undefined,
+          containerType: (contract.Collection as any).ContainerType || undefined,
           publisher: contract.Collection.Publisher
             ? {
                 id: contract.Collection.Publisher.Id,
@@ -145,17 +138,45 @@ export function mapInventoryCollectionContractToDisplay(contract: UserCollection
                 name: contract.Collection.CollectionTag.Name || undefined,
               }
             : undefined,
+          marketPriceMin: contract.Collection.MarketPriceMin ?? undefined,
+          marketPriceMax: contract.Collection.MarketPriceMax ?? undefined,
+          marketPriceAvg: contract.Collection.MarketPriceAvg ?? undefined,
+          marketPriceMedian: contract.Collection.MarketPriceMedian ?? undefined,
+          marketPriceCurrency: contract.Collection.MarketPriceCurrency || undefined,
+          marketPriceCount: contract.Collection.MarketPriceCount ?? undefined,
+          marketStatsUpdatedAt: contract.Collection.MarketStatsUpdatedAt || undefined,
+          lastTransactionAt: contract.Collection.LastTransactionAt || undefined,
+          lastTransactionPrice: contract.Collection.LastTransactionPrice ?? undefined,
+          lastTransactionCurrency: contract.Collection.LastTransactionCurrency || undefined,
         }
       : undefined,
     displayName,
     isEditable: contract.Status !== 'Trading',
-    completionPercentage: contract.completionPercentage,
-    ownedItemsCount: contract.ownedItemsCount,
-    missingItemsCount: contract.missingItemsCount,
-    totalItemsCount: contract.totalItemsCount,
-    copiesCount: contract.copiesCount,
-    marketStatus: contract.marketStatus,
-    valueSummary: contract.valueSummary,
+    completionPercentage: contract.CompletionPercentage,
+    ownedItemsCount: contract.OwnedItemsCount,
+    missingItemsCount: contract.MissingItemsCount,
+    totalItemsCount: contract.TotalItemsCount,
+    copiesCount: contract.CopiesCount,
+    marketStatus: contract.MarketStatus
+      ? {
+          exchange: contract.MarketStatus.Exchange,
+          sale: contract.MarketStatus.Sale,
+          auction: contract.MarketStatus.Auction,
+          salePrice: contract.MarketStatus.SalePrice,
+          auctionMinimum: contract.MarketStatus.AuctionMinimum,
+        }
+      : undefined,
+    valueSummary: contract.ValueSummary
+      ? {
+          totalPricePaid: contract.ValueSummary.TotalPricePaid,
+          totalEstimatedValue: contract.ValueSummary.TotalEstimatedValue,
+          appraisedItemsCount: contract.ValueSummary.AppraisedItemsCount,
+          unappraisedItemsCount: contract.ValueSummary.UnappraisedItemsCount,
+          bundledItemsCount: contract.ValueSummary.BundledItemsCount,
+          unevaluatedBundledItemsCount: contract.ValueSummary.UnevaluatedBundledItemsCount,
+          canDistribute: contract.ValueSummary.CanDistribute,
+        }
+      : undefined,
     images,
     primaryImageUrl: primaryImageUrl || undefined,
     storageReference: contract.StorageReference || undefined,
@@ -166,6 +187,10 @@ export function mapInventoryCollectionContractToDisplay(contract: UserCollection
 
 export function mapInventoryItemContractToDisplay(contract: UserItemResponse): DisplayItem {
   const itemName = contract.Item?.Name;
+  const resolvedYear =
+    contract.Item?.Year ??
+    contract.Item?.Collection?.Year ??
+    undefined;
   const displayName = contract.Nickname || itemName || 'Item';
   const images = contract.InventoryImages
     ?.map((entry) => String(entry?.url || '').trim())
@@ -179,6 +204,7 @@ export function mapInventoryItemContractToDisplay(contract: UserItemResponse): D
     id: contract.Id,
     userId: contract.UserId,
     itemId: contract.ItemId,
+    itemVersionId: contract.ItemVersionId || undefined,
     userCollectionId: contract.UserCollectionId || undefined,
     status: contract.Status,
     condition: contract.Condition,
@@ -196,17 +222,50 @@ export function mapInventoryItemContractToDisplay(contract: UserItemResponse): D
     item: contract.Item
       ? {
           id: contract.Item.Id,
-          number: contract.Item.Number,
+          number: contract.Item.Number ?? undefined,
+          year: contract.Item.Year ?? undefined,
           name: contract.Item.Name,
           imageUrl: contract.Item.ImageUrl || undefined,
           description: contract.Item.Description || undefined,
           rarity: contract.Item.Rarity || undefined,
+          marketPriceMin: contract.Item.MarketPriceMin ?? undefined,
+          marketPriceMax: contract.Item.MarketPriceMax ?? undefined,
+          marketPriceAvg: contract.Item.MarketPriceAvg ?? undefined,
+          marketPriceMedian: contract.Item.MarketPriceMedian ?? undefined,
+          marketPriceCurrency: contract.Item.MarketPriceCurrency || undefined,
+          marketPriceCount: contract.Item.MarketPriceCount ?? undefined,
+          lastTransactionPrice: contract.Item.LastTransactionPrice ?? undefined,
+          lastTransactionAt: contract.Item.LastTransactionAt || undefined,
+          lastTransactionCurrency: contract.Item.LastTransactionCurrency || undefined,
+          totalOwners: contract.Item.TotalOwners ?? undefined,
+          totalListings: contract.Item.TotalListings ?? undefined,
+          totalCopiesReported: contract.Item.TotalCopiesReported ?? undefined,
+          listingsForSaleCount: contract.Item.ListingsForSaleCount ?? undefined,
+          listingsForTradeCount: contract.Item.ListingsForTradeCount ?? undefined,
+          listingsForAuctionCount: contract.Item.ListingsForAuctionCount ?? undefined,
+          wishlistCount: contract.Item.WishlistCount ?? undefined,
+          advisorTrackedCount: contract.Item.AdvisorTrackedCount ?? undefined,
+          listingsCreatedCount: contract.Item.ListingsCreatedCount ?? undefined,
+          listingsRemovedCount: contract.Item.ListingsRemovedCount ?? undefined,
+          closedListingsCount: contract.Item.ClosedListingsCount ?? undefined,
+          totalListingDurationSeconds: contract.Item.TotalListingDurationSeconds ?? undefined,
+          firstListingAt: contract.Item.FirstListingAt || undefined,
+          lastListingAt: contract.Item.LastListingAt || undefined,
+          firstDelistAt: contract.Item.FirstDelistAt || undefined,
+          lastDelistAt: contract.Item.LastDelistAt || undefined,
+          salePrice: contract.Item.SalePrice ?? undefined,
+          auctionMinimum: contract.Item.AuctionMinimum ?? undefined,
+          totalTransactionsCount: contract.Item.TotalTransactionsCount ?? undefined,
+          totalVolumeTraded: contract.Item.TotalVolumeTraded ?? undefined,
+          firstTransactionAt: contract.Item.FirstTransactionAt || undefined,
+          rarityScore: contract.Item.RarityScore ?? undefined,
           collectionId: contract.Item.CollectionId,
           collection: contract.Item.Collection
             ? {
                 id: contract.Item.Collection.Id,
                 name: contract.Item.Collection.Name,
                 slug: contract.Item.Collection.Slug || undefined,
+            year: contract.Item.Collection.Year ?? undefined,
                 publisherName: contract.Item.Collection.PublisherName || undefined,
                 collectionTagName:
                   contract.Item.Collection.CollectionTagName ||
@@ -225,9 +284,10 @@ export function mapInventoryItemContractToDisplay(contract: UserItemResponse): D
             : undefined,
         }
       : undefined,
-    number: contract.Item?.Number,
+    number: contract.Item?.Number ?? undefined,
     name: itemName || undefined,
     imageUrl: primaryImageUrl || undefined,
+    year: resolvedYear,
     rarity: contract.Item?.Rarity || undefined,
     collectionName:
       contract.Item?.CollectionName ||
@@ -262,28 +322,36 @@ function buildCreateCollectionRequest(data: {
   status?: string;
   acquisitionType?: string;
   condition?: string;
+  currency?: string;
 }): CreateUserCollectionRequest {
+  const currency = String(data.currency || '').trim().toUpperCase();
   return {
     CollectionId: data.collectionId,
     ...(data.status ? { Status: data.status } : {}),
     ...(data.acquisitionType ? { AcquisitionType: data.acquisitionType } : {}),
     ...(data.condition ? { Condition: data.condition } : {}),
+    ...(currency.length === 3 ? { Currency: currency } : {}),
   };
 }
 
 function buildCreateItemRequest(data: {
   itemId: string;
+  itemVersionId?: string;
   userCollectionId?: string;
   condition?: string;
   status?: string;
   acquisitionType?: string;
+  currency?: string;
 }): CreateUserItemRequest {
+  const currency = String(data.currency || '').trim().toUpperCase();
   return {
     ItemId: data.itemId,
+    ...(data.itemVersionId ? { ItemVersionId: data.itemVersionId } : {}),
     ...(data.userCollectionId ? { UserCollectionId: data.userCollectionId } : {}),
     ...(data.condition ? { Condition: data.condition } : {}),
     ...(data.status ? { Status: data.status } : {}),
     ...(data.acquisitionType ? { AcquisitionType: data.acquisitionType } : {}),
+    ...(currency.length === 3 ? { Currency: currency } : {}),
   };
 }
 
@@ -305,38 +373,35 @@ function buildInventoryImages(images: unknown):
 }
 
 function buildUpdateCollectionRequest(data: InventoryCollectionUpdateInput): UpdateUserCollectionRequest {
-  const inventoryImagesSource = data.InventoryImages || data.inventoryImages;
+  const inventoryImagesSource = data.InventoryImages;
   const inventoryImages: InventoryImageRequestList | undefined =
     Array.isArray(inventoryImagesSource)
       ? (inventoryImagesSource as InventoryImageRequestList)
       : buildInventoryImages(data.images);
-  const storageReference = data.StorageReference ?? data.storageReference;
-  const inventoryPrimaryImageUrl =
-    data.InventoryPrimaryImageUrl ||
-    data.inventoryPrimaryImageUrl ||
-    data.primaryImageUrl;
+  const storageReference = data.StorageReference;
+  const inventoryPrimaryImageUrl = data.InventoryPrimaryImageUrl;
 
   return {
-    ...(data.Status !== undefined || data.status !== undefined
-      ? { Status: data.Status ?? data.status }
+    ...(data.Status !== undefined
+      ? { Status: data.Status }
       : {}),
-    ...(data.AcquisitionType !== undefined || data.acquisitionType !== undefined
-      ? { AcquisitionType: data.AcquisitionType ?? data.acquisitionType }
+    ...(data.AcquisitionType !== undefined
+      ? { AcquisitionType: data.AcquisitionType }
       : {}),
-    ...(data.Condition !== undefined || data.condition !== undefined
-      ? { Condition: data.Condition ?? data.condition }
+    ...(data.Condition !== undefined
+      ? { Condition: data.Condition }
       : {}),
-    ...(data.PricePaid !== undefined || data.pricePaid !== undefined
-      ? { PricePaid: data.PricePaid ?? data.pricePaid }
+    ...(data.PricePaid !== undefined
+      ? { PricePaid: data.PricePaid }
       : {}),
-    ...(data.Currency !== undefined || data.currency !== undefined
-      ? { Currency: data.Currency ?? data.currency }
+    ...(data.Currency !== undefined
+      ? { Currency: data.Currency }
       : {}),
-    ...(data.CurrentEstimatedValue !== undefined || data.currentEstimatedValue !== undefined
-      ? { CurrentEstimatedValue: data.CurrentEstimatedValue ?? data.currentEstimatedValue }
+    ...(data.CurrentEstimatedValue !== undefined
+      ? { CurrentEstimatedValue: data.CurrentEstimatedValue }
       : {}),
-    ...(data.Location !== undefined || data.location !== undefined
-      ? { Location: data.Location ?? data.location }
+    ...(data.Location !== undefined
+      ? { Location: data.Location }
       : {}),
     ...(storageReference !== undefined
       ? { StorageReference: String(storageReference || '') }
@@ -345,54 +410,54 @@ function buildUpdateCollectionRequest(data: InventoryCollectionUpdateInput): Upd
       ? { InventoryPrimaryImageUrl: inventoryPrimaryImageUrl }
       : {}),
     ...(inventoryImages ? { InventoryImages: inventoryImages } : {}),
-    ...(data.Nickname !== undefined || data.nickname !== undefined
-      ? { Nickname: data.Nickname ?? data.nickname }
+    ...(data.Nickname !== undefined
+      ? { Nickname: data.Nickname }
       : {}),
-    ...(data.Notes !== undefined || data.notes !== undefined
-      ? { Notes: data.Notes ?? data.notes }
+    ...(data.Notes !== undefined
+      ? { Notes: data.Notes }
       : {}),
-    ...(data.SpecialCharacteristics !== undefined || data.specialCharacteristics !== undefined
-      ? { SpecialCharacteristics: data.SpecialCharacteristics ?? data.specialCharacteristics }
+    ...(data.SpecialCharacteristics !== undefined
+      ? { SpecialCharacteristics: data.SpecialCharacteristics }
       : {}),
   };
 }
 
 function buildUpdateItemRequest(data: InventoryItemUpdateInput): UpdateUserItemRequest {
-  const inventoryImagesSource = data.InventoryImages || data.inventoryImages;
+  const inventoryImagesSource = data.InventoryImages;
   const inventoryImages: InventoryImageRequestList | undefined =
     Array.isArray(inventoryImagesSource)
       ? (inventoryImagesSource as InventoryImageRequestList)
       : buildInventoryImages(data.images);
-  const storageReference = data.StorageReference ?? data.storageReference;
-  const inventoryPrimaryImageUrl =
-    data.InventoryPrimaryImageUrl ||
-    data.inventoryPrimaryImageUrl ||
-    data.primaryImageUrl;
+  const storageReference = data.StorageReference;
+  const inventoryPrimaryImageUrl = data.InventoryPrimaryImageUrl;
 
   return {
-    ...(data.Status !== undefined || data.status !== undefined
-      ? { Status: data.Status ?? data.status }
+    ...(data.Status !== undefined
+      ? { Status: data.Status }
       : {}),
-    ...(data.AcquisitionType !== undefined || data.acquisitionType !== undefined
-      ? { AcquisitionType: data.AcquisitionType ?? data.acquisitionType }
+    ...(data.AcquisitionType !== undefined
+      ? { AcquisitionType: data.AcquisitionType }
       : {}),
-    ...(data.Condition !== undefined || data.condition !== undefined
-      ? { Condition: data.Condition ?? data.condition }
+    ...(data.Condition !== undefined
+      ? { Condition: data.Condition }
       : {}),
-    ...(data.Quantity !== undefined || data.quantity !== undefined
-      ? { Quantity: data.Quantity ?? data.quantity }
+    ...(data.Quantity !== undefined
+      ? { Quantity: data.Quantity }
       : {}),
-    ...(data.PricePaid !== undefined || data.pricePaid !== undefined
-      ? { PricePaid: data.PricePaid ?? data.pricePaid }
+    ...(data.ItemVersionId !== undefined
+      ? { ItemVersionId: data.ItemVersionId ?? null }
       : {}),
-    ...(data.Currency !== undefined || data.currency !== undefined
-      ? { Currency: data.Currency ?? data.currency }
+    ...(data.PricePaid !== undefined
+      ? { PricePaid: data.PricePaid }
       : {}),
-    ...(data.CurrentEstimatedValue !== undefined || data.currentEstimatedValue !== undefined
-      ? { CurrentEstimatedValue: data.CurrentEstimatedValue ?? data.currentEstimatedValue }
+    ...(data.Currency !== undefined
+      ? { Currency: data.Currency }
       : {}),
-    ...(data.Location !== undefined || data.location !== undefined
-      ? { Location: data.Location ?? data.location }
+    ...(data.CurrentEstimatedValue !== undefined
+      ? { CurrentEstimatedValue: data.CurrentEstimatedValue }
+      : {}),
+    ...(data.Location !== undefined
+      ? { Location: data.Location }
       : {}),
     ...(storageReference !== undefined
       ? { StorageReference: String(storageReference || '') }
@@ -401,14 +466,14 @@ function buildUpdateItemRequest(data: InventoryItemUpdateInput): UpdateUserItemR
       ? { InventoryPrimaryImageUrl: inventoryPrimaryImageUrl }
       : {}),
     ...(inventoryImages ? { InventoryImages: inventoryImages } : {}),
-    ...(data.Nickname !== undefined || data.nickname !== undefined
-      ? { Nickname: data.Nickname ?? data.nickname }
+    ...(data.Nickname !== undefined
+      ? { Nickname: data.Nickname }
       : {}),
-    ...(data.Notes !== undefined || data.notes !== undefined
-      ? { Notes: data.Notes ?? data.notes }
+    ...(data.Notes !== undefined
+      ? { Notes: data.Notes }
       : {}),
-    ...(data.SpecialCharacteristics !== undefined || data.specialCharacteristics !== undefined
-      ? { SpecialCharacteristics: data.SpecialCharacteristics ?? data.specialCharacteristics }
+    ...(data.SpecialCharacteristics !== undefined
+      ? { SpecialCharacteristics: data.SpecialCharacteristics }
       : {}),
   };
 }
@@ -444,6 +509,7 @@ export const inventoryApi = {
     status?: string;
     acquisitionType?: string;
     condition?: string;
+    currency?: string;
   }, options?: { lite?: boolean }): Promise<DisplayCollection> {
     void data.userId;
     const request = buildCreateCollectionRequest({
@@ -451,6 +517,7 @@ export const inventoryApi = {
       status: data.status,
       acquisitionType: data.acquisitionType,
       condition: data.condition,
+      currency: data.currency,
     });
 
     const endpoint = options?.lite ? `${base()}/user-collections?lite=1` : `${base()}/user-collections`;
@@ -484,10 +551,10 @@ export const inventoryApi = {
     userCollectionId?: string,
   ): Promise<CollectionItemsWithUserDataResponse> {
     void userId;
-    const params = new URLSearchParams({ collectionId });
+    const params = new URLSearchParams();
     if (userCollectionId) params.set('userCollectionId', userCollectionId);
-
-    const raw = await httpClient.get<unknown>(`${base()}/user-items/collection/${collectionId}?${params.toString()}`);
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    const raw = await httpClient.get<unknown>(`${base()}/user-items/collection/${collectionId}${suffix}`);
     const parsed = parseCollectionItemsWithUserData(raw);
     if (!parsed) throw new Error('getCollectionItemsWithUserData response failed validation');
     return parsed;
@@ -496,18 +563,22 @@ export const inventoryApi = {
   async addItemToInventory(data: {
     userId?: string;
     itemId: string;
+    itemVersionId?: string;
     userCollectionId?: string;
     condition?: string;
     status?: string;
     acquisitionType?: string;
+    currency?: string;
   }, options?: { lite?: boolean }): Promise<DisplayItem> {
     void data.userId;
     const request = buildCreateItemRequest({
       itemId: data.itemId,
+      itemVersionId: data.itemVersionId,
       userCollectionId: data.userCollectionId,
       condition: data.condition,
       status: data.status,
       acquisitionType: data.acquisitionType,
+      currency: data.currency,
     });
 
     const endpoint = options?.lite ? `${base()}/user-items?lite=1` : `${base()}/user-items`;
@@ -524,24 +595,31 @@ export const inventoryApi = {
    */
   async addItemsToInventoryBatch(entries: Array<{
     itemId: string;
+    itemVersionId?: string;
     userCollectionId?: string;
     count?: number;
     status?: string;
     condition?: string;
     acquisitionType?: string;
+    currency?: string;
   }>): Promise<{ created: number; copiesByItemId: Record<string, number> }> {
     if (!Array.isArray(entries) || entries.length === 0) {
       return { created: 0, copiesByItemId: {} };
     }
     const payload = {
-      Entries: entries.map((e) => ({
-        ItemId: e.itemId,
-        UserCollectionId: e.userCollectionId,
-        Count: e.count,
-        Status: e.status,
-        Condition: e.condition,
-        AcquisitionType: e.acquisitionType,
-      })),
+      Entries: entries.map((e) => {
+        const cur = String(e.currency || '').trim().toUpperCase();
+        return {
+          ItemId: e.itemId,
+          ItemVersionId: e.itemVersionId,
+          UserCollectionId: e.userCollectionId,
+          Count: e.count,
+          Status: e.status,
+          Condition: e.condition,
+          AcquisitionType: e.acquisitionType,
+          ...(cur.length === 3 ? { Currency: cur } : {}),
+        };
+      }),
     };
     const raw = await httpClient.post<{ Created?: number; CopiesByItemId?: Record<string, number> }>(
       `${base()}/user-items/batch`,
@@ -575,6 +653,22 @@ export const inventoryApi = {
     return mapInventoryCollectionContractToDisplay(parsed);
   },
 
+  /**
+   * Distributes the collection's bundle PricePaid across items that have
+   * AcquisitionType=BundledWithCollection using rarity-weighted allocation.
+   * Pass force=true to redistribute ALL bundled items (resets existing prices).
+   */
+  async distributeBundlePricePaid(
+    userCollectionId: string,
+    force = false,
+  ): Promise<{ distributed: number; skipped: number; totalAssigned: number }> {
+    const raw = await httpClient.post<unknown>(
+      `${base()}/user-collections/${userCollectionId}/distribute-bundle-price`,
+      { force },
+    );
+    return raw as { distributed: number; skipped: number; totalAssigned: number };
+  },
+
   async removeUserCollection(id: string): Promise<void> {
     await httpClient.delete(`${base()}/user-collections/${id}`);
   },
@@ -589,16 +683,38 @@ export const inventoryApi = {
     itemVersionId: string;
   }): Promise<DisplayItem> {
     void data.userId;
-    const request = {
-      UserItemId: data.userItemId,
+    const raw = await httpClient.patch<unknown>(`${base()}/user-items/${data.userItemId}`, {
       ItemVersionId: data.itemVersionId,
-    };
-    const raw = await httpClient.post<unknown>(`${base()}/user-item-versions`, request);
+    });
     const parsed = parseItem(raw);
     if (!parsed) throw new Error('addItemVersionToInventory response failed validation');
     return mapInventoryItemContractToDisplay(parsed);
   },
 
+  /**
+   * Assigns or clears the catalog ItemVersion classification of a UserItem.
+   * Pass `null` to unclassify.
+   */
+  async assignUserItemVersion(userItemId: string, itemVersionId: string | null): Promise<DisplayItem> {
+    const raw = await httpClient.patch<unknown>(`${base()}/user-items/${userItemId}`, {
+      ItemVersionId: itemVersionId ?? null,
+    });
+    const parsed = parseItem(raw);
+    if (!parsed) throw new Error(`assignUserItemVersion ${userItemId} response failed validation`);
+    return mapInventoryItemContractToDisplay(parsed);
+  },
+
+  /**
+   * Returns all UserItem copies the current user owns for a given catalog Item,
+   * including the optional ItemVersionId classification.
+   */
+  async getUserItemsForItem(itemId: string): Promise<DisplayItem[]> {
+    const params = new URLSearchParams({ itemId, page: '1', limit: '200' });
+    const raw = await httpClient.get<unknown>(`${base()}/user-items?${params.toString()}`);
+    return parseItemList(raw).map(mapInventoryItemContractToDisplay);
+  },
+
+  /** @deprecated Use `getUserItemsForItem` and inspect `itemVersionId` per copy. */
   async getUserItemVersions(userItemId: string): Promise<DisplayItem[]> {
     const raw = await httpClient.get<unknown>(`${base()}/user-item-versions?userItemId=${userItemId}`);
     return parseItemList(raw).map(mapInventoryItemContractToDisplay);
@@ -617,5 +733,57 @@ export const inventoryApi = {
 
   async removeUserItemVersion(id: string): Promise<void> {
     await httpClient.delete(`${base()}/user-item-versions/${id}`);
+  },
+
+  // ---------------------------------------------------------------------
+  // Movements / gifts / per-item appraisal (Phase 2 backend)
+  // ---------------------------------------------------------------------
+
+  async moveDuplicates(
+    sourceUserCollectionId: string,
+    targetUserCollectionId: string,
+  ): Promise<{ movedCount: number; sourceUserCollectionId: string; targetUserCollectionId: string }> {
+    return httpClient.post(
+      `${base()}/user-collections/${sourceUserCollectionId}/move-duplicates`,
+      { targetUserCollectionId },
+    );
+  },
+
+  async moveUserItem(userItemId: string, targetUserCollectionId: string): Promise<DisplayItem> {
+    const raw = await httpClient.post<unknown>(
+      `${base()}/user-items/${userItemId}/move`,
+      { targetUserCollectionId },
+    );
+    const parsed = parseItem(raw);
+    if (!parsed) throw new Error(`moveUserItem ${userItemId} response failed validation`);
+    return mapInventoryItemContractToDisplay(parsed);
+  },
+
+  async giftUserItem(
+    userItemId: string,
+    recipientActorId: string,
+  ): Promise<{ ok: true; recipientActorId: string; targetUserCollectionId: string }> {
+    return httpClient.post(`${base()}/user-items/${userItemId}/gift`, { recipientActorId });
+  },
+
+  async giftUserCollection(
+    userCollectionId: string,
+    recipientActorId: string,
+  ): Promise<{ ok: true; recipientActorId: string; targetUserCollectionId: string }> {
+    return httpClient.post(`${base()}/user-collections/${userCollectionId}/gift`, { recipientActorId });
+  },
+
+  async setUserItemPurchasePrice(
+    userItemId: string,
+    price: number | null,
+    currency?: string,
+  ): Promise<DisplayItem> {
+    const raw = await httpClient.patch<unknown>(
+      `${base()}/user-items/${userItemId}/purchase-price`,
+      { price, ...(currency ? { currency } : {}) },
+    );
+    const parsed = parseItem(raw);
+    if (!parsed) throw new Error(`setUserItemPurchasePrice ${userItemId} response failed validation`);
+    return mapInventoryItemContractToDisplay(parsed);
   },
 };

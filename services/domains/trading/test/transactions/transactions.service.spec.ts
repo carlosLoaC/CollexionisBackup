@@ -98,6 +98,14 @@ describe('TransactionsService', () => {
     prismaMock.userCollection.findMany.mockResolvedValue([]);
     prismaMock.userItem.findMany.mockResolvedValue([]);
     prismaMock.userItemVersion.findMany.mockResolvedValue([]);
+    txMock.tradingDispute.findFirst.mockResolvedValue(null);
+    txMock.tradingTransaction.update.mockResolvedValue({
+      Id: 'tx-default',
+      Status: 'PENDING_CONFIRMATION',
+      ItemId: null,
+      ItemVersionId: null,
+      CollectionId: null,
+    });
   });
 
   it('gets all transactions and disputes', async () => {
@@ -783,6 +791,7 @@ describe('TransactionsService', () => {
 
   it('opens disputes with creation flow and without status mutation for completed transactions', async () => {
     const service = new TransactionsService(prismaMock);
+    const dispatchSpy = jest.spyOn(service as any, 'dispatchMarketPriceRecompute').mockImplementation(() => undefined);
 
     txMock.tradingTransaction.findUnique
       .mockResolvedValueOnce({
@@ -809,14 +818,16 @@ describe('TransactionsService', () => {
       expect.objectContaining({ Id: 'disp-2' }),
     );
 
-    expect(txMock.tradingTransaction.update).toHaveBeenCalledTimes(1);
+    expect(txMock.tradingTransaction.update).toHaveBeenCalledTimes(3);
     expect(txMock.tradingTransfer.updateMany).toHaveBeenCalledTimes(1);
+    expect(dispatchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('resolves disputes as system for cancel, resume and reject actions', async () => {
     const service = new TransactionsService(prismaMock);
     const snapshotSpy = jest.spyOn(service as any, 'getTransactionSnapshotTx').mockResolvedValue({ Id: 'tx-system' });
     const cancelTxSpy = jest.spyOn(service as any, 'cancelTransactionTx').mockResolvedValue(undefined);
+    const dispatchSpy = jest.spyOn(service as any, 'dispatchMarketPriceRecompute').mockImplementation(() => undefined);
 
     txMock.tradingDispute.findUnique
       .mockResolvedValueOnce({ Id: 'sd-1', Status: 'OPEN', TransactionId: 'tx-system-1' })
@@ -826,6 +837,13 @@ describe('TransactionsService', () => {
       .mockResolvedValueOnce({ Id: 'tx-system-1', Status: 'DISPUTED', transfers: [] })
       .mockResolvedValueOnce({ Id: 'tx-system-2', Status: 'DISPUTED', transfers: [] })
       .mockResolvedValueOnce({ Id: 'tx-system-3', Status: 'COMPLETED', transfers: [] });
+    txMock.tradingTransaction.update
+      .mockResolvedValueOnce({ Id: 'tx-system-1', Status: 'PENDING_CONFIRMATION', ItemId: null, ItemVersionId: null, CollectionId: null })
+      .mockResolvedValueOnce({ Id: 'tx-system-1', Status: 'PENDING_CONFIRMATION', ItemId: null, ItemVersionId: null, CollectionId: null })
+      .mockResolvedValueOnce({ Id: 'tx-system-2', Status: 'PENDING_CONFIRMATION', ItemId: null, ItemVersionId: null, CollectionId: null })
+      .mockResolvedValueOnce({ Id: 'tx-system-2', Status: 'PENDING_CONFIRMATION', ItemId: null, ItemVersionId: null, CollectionId: null })
+      .mockResolvedValueOnce({ Id: 'tx-system-3', Status: 'COMPLETED', ItemId: 'i3', ItemVersionId: 'iv3', CollectionId: 'c3' })
+      .mockResolvedValueOnce({ Id: 'tx-system-3', Status: 'COMPLETED', ItemId: 'i3', ItemVersionId: 'iv3', CollectionId: 'c3' });
 
     await expect(service.resolveDisputeAsSystem('sd-1', userA, 'CANCEL_TRANSACTION', 'cancel')).resolves.toEqual({ Id: 'tx-system' });
     await expect(service.resolveDisputeAsSystem('sd-2', userA, 'RESUME', 'resume')).resolves.toEqual({ Id: 'tx-system' });
@@ -836,5 +854,6 @@ describe('TransactionsService', () => {
       expect.objectContaining({ where: expect.objectContaining({ Status: 'DISPUTED' }) }),
     );
     expect(snapshotSpy).toHaveBeenCalled();
+    expect(dispatchSpy).toHaveBeenCalledTimes(1);
   });
 });

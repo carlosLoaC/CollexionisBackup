@@ -5,39 +5,40 @@ import {
     Logger,
     OnModuleDestroy,
     OnModuleInit,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { StorageAuthService } from './storage-auth.service';
 
 type UploadBody = {
-  scope?: string;
-  file?: string;
-  entityId?: string;
-  userId?: string;
-  path?: string;
-  fileName?: string;
-  mimeType?: string;
-  base64?: string;
-  makePublic?: boolean;
-  persist?: boolean;
-  bucket?: string;
-  expiresInSeconds?: number;
-  upsert?: boolean;
+  Scope?: string;
+  File?: string;
+  EntityId?: string;
+  UserId?: string;
+  Path?: string;
+  FileName?: string;
+  MimeType?: string;
+  Base64?: string;
+  MakePublic?: boolean;
+  Persist?: boolean;
+  Bucket?: string;
+  ExpiresInSeconds?: number;
+  Upsert?: boolean;
 };
 
 type SignedUrlBody = {
-  path: string;
-  bucket?: string;
-  expiresInSeconds?: number;
+  Path: string;
+  Bucket?: string;
+  ExpiresInSeconds?: number;
 };
 
 type DeleteBody = {
-  scope?: string;
-  entityId?: string;
-  path: string;
-  bucket?: string;
-  clearPersistedLink?: boolean;
+  Scope?: string;
+  EntityId?: string;
+  Path: string;
+  Bucket?: string;
+  ClearPersistedLink?: boolean;
 };
 
 @Injectable()
@@ -46,7 +47,28 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   private readonly supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
   private readonly supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   private readonly defaultBucket = process.env.SUPABASE_STORAGE_BUCKET || 'collexionis';
+  private readonly maxUploadBytes = Number(process.env.MAX_UPLOAD_BYTES || 20 * 1024 * 1024);
   private readonly defaultSignedUrlExpiration = Number(process.env.SUPABASE_STORAGE_SIGNED_URL_EXPIRATION || 3600);
+  private readonly scopeToBucketMap: Record<string, string> = {
+    wikiPublisherSuggestionLogo: 'profile-images',
+    avatar: 'profile-images',
+    profileAvatar: 'profile-images',
+    profileAvatarByAuthUser: 'profile-images',
+    organizationLogo: 'profile-images',
+    organizationBanner: 'profile-images',
+    wikiCollectionSuggestionImage: 'collection-images',
+    wikiCollectionTagSuggestionImage: 'collection-images',
+    wikiCollectionTypeSuggestionIcon: 'collection-images',
+    collectionImage: 'collection-images',
+    collectionThumbnail: 'collection-images',
+    wikiItemSuggestionImage: 'item-images',
+    itemImage: 'item-images',
+    wikiItemVersionSuggestionImage: 'item-version-images',
+    itemVersionImage: 'item-version-images',
+    userCollectionMedia: 'inventory-images',
+    userItemMedia: 'inventory-images',
+    userItemVersionMedia: 'inventory-images',
+  };
   private readonly configuredBuckets = Array.from(
     new Set(
       [
@@ -139,41 +161,41 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getPublicUrl(body: SignedUrlBody) {
-    if (!body.path) {
+    if (!body.Path) {
       throw new BadRequestException('path is required');
     }
-    const bucket = body.bucket || this.defaultBucket;
+    const bucket = body.Bucket || this.defaultBucket;
     return {
-      bucket,
-      path: body.path,
-      publicUrl: this.createPublicUrl(bucket, body.path),
+      Bucket: bucket,
+      Path: body.Path,
+      PublicUrl: this.createPublicUrl(bucket, body.Path),
     };
   }
 
   async getSignedUrl(body: SignedUrlBody) {
-    if (!body.path) {
+    if (!body.Path) {
       throw new BadRequestException('path is required');
     }
-    const bucket = body.bucket || this.defaultBucket;
-    const expiresInSeconds = body.expiresInSeconds || this.defaultSignedUrlExpiration;
-    const signedUrl = await this.createSignedUrl(bucket, body.path, expiresInSeconds);
+    const bucket = body.Bucket || this.defaultBucket;
+    const expiresInSeconds = body.ExpiresInSeconds || this.defaultSignedUrlExpiration;
+    const signedUrl = await this.createSignedUrl(bucket, body.Path, expiresInSeconds);
     return {
-      bucket,
-      path: body.path,
-      expiresInSeconds,
-      signedUrl,
+      Bucket: bucket,
+      Path: body.Path,
+      ExpiresInSeconds: expiresInSeconds,
+      SignedUrl: signedUrl,
     };
   }
 
   async upload(body: UploadBody) {
-    const filePayload = body.file || body.base64;
+    const filePayload = body.File || body.Base64;
     if (!filePayload) {
       throw new BadRequestException('file (or base64) is required');
     }
 
-    const mimeType = body.mimeType || 'application/octet-stream';
+    const mimeType = body.MimeType || 'application/octet-stream';
     const extension = this.extensionFromMimeType(mimeType);
-    const bucket = body.bucket || this.getBucketForScope(body.scope);
+    const bucket = this.resolveBucketForUpload(body.Scope, body.Bucket);
     const rawBase64 = filePayload.replace(/^data:[^;]+;base64,/, '');
     const binary = Buffer.from(rawBase64, 'base64');
 
@@ -181,9 +203,15 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Invalid base64 payload');
     }
 
-    const scope = body.scope || bucket || 'uploads';
-    const storagePath = body.path
-      ? this.buildStoragePathFromInput(body.path, extension)
+    if (Number.isFinite(this.maxUploadBytes) && this.maxUploadBytes > 0 && binary.length > this.maxUploadBytes) {
+      throw new PayloadTooLargeException(
+        `Image too large: ${binary.length} bytes (max ${this.maxUploadBytes}). Reduce resolution or quality.`,
+      );
+    }
+
+    const scope = body.Scope || bucket || 'uploads';
+    const storagePath = body.Path
+      ? this.buildStoragePathFromInput(body.Path, extension)
       : this.buildStoragePath(scope, extension);
 
     await this.uploadToSupabaseStorage({
@@ -191,52 +219,52 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
       path: storagePath,
       contentType: mimeType,
       data: binary,
-      upsert: body.upsert ?? true,
+      upsert: body.Upsert ?? true,
     });
 
     const publicUrl = this.createPublicUrl(bucket, storagePath);
     const signedUrl = await this.createSignedUrl(
       bucket,
       storagePath,
-      body.expiresInSeconds || this.defaultSignedUrlExpiration,
+      body.ExpiresInSeconds || this.defaultSignedUrlExpiration,
     );
 
-    const shouldPersist = body.persist ?? true;
-    const persisted = shouldPersist && body.entityId
-      ? await this.persistLink(scope, body.entityId, publicUrl)
+    const shouldPersist = body.Persist ?? true;
+    const persisted = shouldPersist && body.EntityId
+      ? await this.persistLink(scope, body.EntityId, publicUrl)
       : false;
 
     return {
-      bucket,
-      scope,
-      storagePath,
-      mimeType,
-      size: binary.length,
-      publicUrl: body.makePublic === false ? undefined : publicUrl,
-      signedUrl,
-      persisted,
+      Bucket: bucket,
+      Scope: scope,
+      StoragePath: storagePath,
+      MimeType: mimeType,
+      Size: binary.length,
+      PublicUrl: body.MakePublic === false ? undefined : publicUrl,
+      SignedUrl: signedUrl,
+      Persisted: persisted,
     };
   }
 
   async delete(body: DeleteBody) {
-    if (!body.path) {
+    if (!body.Path) {
       throw new BadRequestException('path is required');
     }
 
-    const bucket = body.bucket || this.getBucketForScope(body.scope);
-    await this.deleteFromSupabaseStorage(bucket, body.path);
+    const bucket = body.Bucket || this.getBucketForScope(body.Scope);
+    await this.deleteFromSupabaseStorage(bucket, body.Path);
 
     let persisted = false;
-    const shouldClear = body.clearPersistedLink ?? true;
-    if (shouldClear && body.scope && body.entityId) {
-      persisted = await this.persistLink(body.scope, body.entityId, null);
+    const shouldClear = body.ClearPersistedLink ?? true;
+    if (shouldClear && body.Scope && body.EntityId) {
+      persisted = await this.persistLink(body.Scope, body.EntityId, null);
     }
 
     return {
-      deleted: true,
-      bucket,
-      path: body.path,
-      persisted,
+      Success: true,
+      Bucket: bucket,
+      Path: body.Path,
+      ClearedPersistedLink: persisted,
     };
   }
 
@@ -313,34 +341,25 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private getBucketForScope(scope?: string): string {
-    switch (scope) {
-      case 'wikiPublisherSuggestionLogo':
-      case 'avatar':
-      case 'profileAvatar':
-      case 'profileAvatarByAuthUser':
-      case 'organizationLogo':
-      case 'organizationBanner':
-        return 'profile-images';
-      case 'wikiCollectionSuggestionImage':
-      case 'wikiCollectionTagSuggestionImage':
-      case 'wikiCollectionTypeSuggestionIcon':
-      case 'collectionImage':
-      case 'collectionThumbnail':
-        return 'collection-images';
-      case 'wikiItemSuggestionImage':
-      case 'itemImage':
-        return 'item-images';
-      case 'wikiItemVersionSuggestionImage':
-      case 'itemVersionImage':
-        return 'item-version-images';
-      case 'userCollectionMedia':
-      case 'userItemMedia':
-      case 'userItemVersionMedia':
-        return 'inventory-images';
-      default:
-        return this.defaultBucket;
+  private resolveBucketForUpload(scope?: string, requestedBucket?: string): string {
+    const normalizedScope = String(scope || '').trim();
+    const normalizedRequestedBucket = String(requestedBucket || '').trim();
+    const mappedBucket = normalizedScope ? this.scopeToBucketMap[normalizedScope] : undefined;
+
+    if (mappedBucket) {
+      if (normalizedRequestedBucket && normalizedRequestedBucket !== mappedBucket) {
+        this.logger.warn(
+          `Ignoring requested bucket \"${normalizedRequestedBucket}\" for scope \"${normalizedScope}\"; using mapped bucket \"${mappedBucket}\"`,
+        );
+      }
+      return mappedBucket;
     }
+
+    return normalizedRequestedBucket || this.defaultBucket;
+  }
+
+  private getBucketForScope(scope?: string): string {
+    return this.resolveBucketForUpload(scope);
   }
 
   private buildStoragePath(scope: string, extension: string): string {

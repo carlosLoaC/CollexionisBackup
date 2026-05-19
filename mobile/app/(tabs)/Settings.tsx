@@ -4,6 +4,7 @@ import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
@@ -265,6 +266,12 @@ export function SettingsContent() {
 				await profileApi.updateProfileSettings(profileData.id, payload);
 			} else {
 				await profileApi.createProfileSettings(profileData.id, payload);
+			}
+
+			// Mark this user's currency as explicitly chosen so the login seeder
+			// never overrides it again with a locale-detected value.
+			if (user?.id) {
+				await AsyncStorage.setItem(`@currency_seeded:${user.id}`, '1').catch(() => null);
 			}
 
 			setProfileSettingsMessage('Preferencias guardadas correctamente');

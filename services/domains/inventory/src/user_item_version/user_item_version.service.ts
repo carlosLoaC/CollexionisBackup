@@ -54,6 +54,11 @@ export class UserItemVersionService {
 
     // Permitir múltiples entradas del mismo elemento (el usuario puede tener varias copias con diferentes condiciones)
     const defaultNickname = this.normalizeNickname(`copia ${existingCount + 1}`) || `copia ${existingCount + 1}`;
+    const numericPricePaid = dto.PricePaid != null ? Number(dto.PricePaid) : null;
+    const hasExplicitEstimated = dto.CurrentEstimatedValue != null;
+    const inferredEstimated = !hasExplicitEstimated && numericPricePaid != null && Number.isFinite(numericPricePaid) && numericPricePaid > 0
+      ? Number(dto.PricePaid)
+      : dto.CurrentEstimatedValue;
 
     const userItemVersion = await this.prismaService.userItemVersion.create({
       data: {
@@ -64,7 +69,7 @@ export class UserItemVersionService {
         Condition: dto.Condition || 'NearMint',
         PricePaid: dto.PricePaid,
         Currency: dto.Currency || 'USD',
-        CurrentEstimatedValue: dto.CurrentEstimatedValue,
+        CurrentEstimatedValue: inferredEstimated,
         Location: dto.Location,
         StorageReference: dto.StorageReference,
         Nickname: this.normalizeNickname(dto.Nickname) || defaultNickname,
@@ -238,6 +243,21 @@ export class UserItemVersionService {
     if (updateNickname !== undefined) updateData.Nickname = this.normalizeNickname(updateNickname as any);
     if (updateNotes !== undefined) updateData.Notes = updateNotes;
     if (updateSpecialCharacteristics !== undefined) updateData.SpecialCharacteristics = updateSpecialCharacteristics;
+
+    // Keep valuation coherent for newly paid records: if caller sets PricePaid
+    // but leaves CurrentEstimatedValue empty and record has no estimate yet,
+    // mirror PricePaid as an initial estimate.
+    const explicitEstimatedProvided = updateCurrentEstimatedValue !== undefined;
+    const incomingPricePaid = updatePricePaid !== undefined
+      ? Number(updatePricePaid)
+      : Number((existing as any).PricePaid);
+    const existingEstimated = Number((existing as any).CurrentEstimatedValue);
+    if (!explicitEstimatedProvided && Number.isFinite(incomingPricePaid) && incomingPricePaid > 0) {
+      const alreadyEstimated = Number.isFinite(existingEstimated) && existingEstimated > 0;
+      if (!alreadyEstimated) {
+        updateData.CurrentEstimatedValue = incomingPricePaid;
+      }
+    }
 
     // Stamp ListedAt when first transitioning into a marketplace status.
     if (willBeListed && !wasListed) updateData.ListedAt = new Date();
@@ -472,5 +492,49 @@ export class UserItemVersionService {
         IsShowcase: image.isShowcase,
       })),
     });
+
+    // Mirror the primary inventory image into the parent ItemVersion.imageUrl
+    // on every primary change. Mirrors the behavior of UserItem/UserCollection.
+    await this.maybePromoteFirstImageToWiki(userItemVersionId, images);
+  }
+
+  /**
+   * Mirrors the primary inventory image of this UserItemVersion into the
+   * parent `ItemVersion.imageUrl` on every primary change. Best-effort:
+   * failures are logged, not thrown.
+   *
+   * Only mirrors when the image is publicly visible to keep private
+   * inventory out of the catalog.
+   */
+  private async maybePromoteFirstImageToWiki(
+    userItemVersionId: string,
+    images: ReturnType<typeof buildInventoryImagesPayload>,
+  ): Promise<void> {
+    try {
+      const primary = images.find((img) => img.isPrimary) ?? images[0];
+      if (!primary?.url) return;
+      if (primary.visibility && primary.visibility !== 'PUBLIC') return;
+
+      const record = await this.prismaService.userItemVersion.findUnique({
+        where: { Id: userItemVersionId },
+        select: {
+          ItemVersionId: true,
+          itemVersion: { select: { id: true, imageUrl: true } },
+        },
+      });
+      const itemVersion = record?.itemVersion;
+      if (!itemVersion) return;
+      if (itemVersion.imageUrl === primary.url) return;
+
+      await this.prismaService.itemVersion.update({
+        where: { id: itemVersion.id },
+        data: { imageUrl: primary.url },
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[inventory] mirror primary image to wiki failed for userItemVersion=${userItemVersionId}: ${String(err)}`,
+      );
+    }
   }
 }

@@ -1,5 +1,5 @@
-import { ItemCard } from '@/components/features/Item.card';
-import { ItemList } from '@/components/features/Item.list';
+import { ItemVersionCard } from '@/components/features/ItemVersion.card';
+import { ItemVersionList } from '@/components/features/ItemVersion.list';
 
 type WikiItemVersionEntry = {
   id: string;
@@ -38,9 +38,10 @@ export function WikiItemVersionExplorer({
 
   if (mode === 'card') {
     return (
-      <ItemCard
+      <ItemVersionCard
         id={entry.id}
         name={displayName}
+        versionCode={entry.versionCode}
         imageUrl={entry.imageUrl}
         collectionName={collectionLabel}
         manufacturer={entry.publisherName}
@@ -48,7 +49,7 @@ export function WikiItemVersionExplorer({
         rarity={entry.name}
         owned
         onLongPress={onLongPress}
-        delayLongPress={500}
+        delayLongPress={180}
         size={isSingleColumn ? 'md' : 'compact'}
         cardWidthOverride={!isSingleColumn ? cardWidth : undefined}
         imageHeightOverride={!isSingleColumn ? imageHeight : undefined}
@@ -58,9 +59,10 @@ export function WikiItemVersionExplorer({
   }
 
   return (
-    <ItemList
+    <ItemVersionList
       id={entry.id}
       name={displayName}
+      versionCode={entry.versionCode}
       imageUrl={entry.imageUrl}
       collectionName={collectionLabel}
       manufacturer={entry.publisherName}
@@ -69,7 +71,7 @@ export function WikiItemVersionExplorer({
       userStatus="OWNED"
       density={density}
       onLongPress={onLongPress}
-      delayLongPress={500}
+      delayLongPress={180}
     />
   );
 }

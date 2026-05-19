@@ -1,0 +1,1 @@
+ALTER TYPE "AcquisitionType" ADD VALUE IF NOT EXISTS 'None';

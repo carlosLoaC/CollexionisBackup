@@ -1,6 +1,7 @@
 import { buildListMarkerMetrics, getDefaultBrushColors, ListBrushMarker } from '@/components/features/ListBrushMarker';
 import { getStandardListLayoutContract } from '@/components/features/card-standard';
 import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
+import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { formatItemNumber } from '@/utils/format-item-number';
@@ -44,6 +45,7 @@ export interface ItemListProps {
   rarity?: string;
   userStatus?: ItemUserStatus;
   userCopies?: number;
+  variantsCount?: number;
   isNew?: boolean;
   newCount?: number;
   statusLabel?: string;
@@ -55,6 +57,12 @@ export interface ItemListProps {
   onLongPress?: (event: GestureResponderEvent) => void;
   delayLongPress?: number;
   density?: 'xs' | 'sm' | 'md' | 'lg';
+  /**
+   * Empuja el contenido de la columna informativa hacia abajo en
+   * "filas" lógicas (~1 fila ≈ una línea de meta). Útil para variantes
+   * donde el bloque informativo debe respirar más desde el inicio.
+   */
+  infoLeadingRows?: number;
 }
 
 export function ItemList({
@@ -68,6 +76,7 @@ export function ItemList({
   rarity,
   userStatus = 'NONE',
   userCopies = 0,
+  variantsCount = 0,
   isNew = false,
   newCount = 0,
   density = 'md',
@@ -79,6 +88,7 @@ export function ItemList({
   onSelect,
   onLongPress,
   delayLongPress,
+  infoLeadingRows = 0,
 }: ItemListProps) {
   const palette = useThemePalette();
   const { width: screenWidth } = useWindowDimensions();
@@ -132,7 +142,12 @@ export function ItemList({
   const bottomMetaLine = formatPublisherYearLine(manufacturer, year) || rarity || '—';
   const copiesValue = Math.max(0, userCopies);
   const hasCopies = isOwned && copiesValue > 0;
-  const copiesLabel = copiesValue > 1 ? `×${copiesValue}` : '✓';
+  // First copy = checkmark. Extra copies = numeric badge (×1, ×2, ...).
+  const extraCopies = Math.max(0, copiesValue - 1);
+  const copiesLabel = extraCopies > 0 ? `×${extraCopies}` : '✓';
+  const variantsValue = Math.max(0, Math.trunc(Number(variantsCount) || 0));
+  const hasVariants = variantsValue > 1;
+  const variantsLabel = `${variantsValue}v`;
   const isFresh = isOwned && isNew;
   const freshLabel = newCount > 1 ? `NEW x${newCount}` : 'NEW';
 
@@ -182,6 +197,8 @@ export function ItemList({
           style={StyleSheet.absoluteFillObject}
         />
       </Animated.View>
+      {/* Premium depth (subtle row variant) */}
+      {isOwned ? <CardFinish variant="row" glintInset={mediaWidth + metrics.rowGap} /> : null}
       <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaWidth }]}>
         <View
           style={[
@@ -223,7 +240,7 @@ export function ItemList({
               fontSize={markerFontSize}
               lineHeight={markerMetrics.lineHeight}
               top={Math.max(6, Math.round(8 * scale))}
-              right={0}
+              left={0}
               width={markerMetrics.brushWidth}
               height={markerMetrics.height}
             />
@@ -240,6 +257,9 @@ export function ItemList({
             },
           ]}
         >
+          {infoLeadingRows > 0 ? (
+            <View style={{ height: Math.round((metaSize + 6) * infoLeadingRows) }} />
+          ) : null}
           <View style={{ minHeight: titleBlockMinHeight, justifyContent: 'center' }}>
             <Text
               style={[
@@ -254,6 +274,18 @@ export function ItemList({
               numberOfLines={2}
             >
               {titleText}
+              {hasVariants ? (
+                <Text
+                  style={{
+                    color: isOwned ? palette.collectorAccent : ITEM_LIST_GRAY.secondary,
+                    fontFamily: Fonts.serif,
+                    fontSize: Math.round(titleSize * 0.78),
+                    fontWeight: '500',
+                  }}
+                >
+                  {`  (${variantsValue})`}
+                </Text>
+              ) : null}
             </Text>
           </View>
 

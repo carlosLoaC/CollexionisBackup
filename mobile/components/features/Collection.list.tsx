@@ -1,5 +1,6 @@
 import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { getStandardListLayoutContract } from '@/components/features/card-standard';
+import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
@@ -114,14 +115,12 @@ export function CollectionList({
   }, [progress, safeOwnedItems, safeTotalItems, safeCopies]);
 
   useEffect(() => {
-    const increased = safeOwnedItems > prevOwnedRef.current || safeCopies > prevCopiesRef.current;
-    if (increased) {
-      pulseAnim.setValue(0);
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1, duration: 340, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0, duration: 620, useNativeDriver: true }),
-      ]).start();
-    }
+  if (safeOwnedItems > prevOwnedRef.current || safeCopies > prevCopiesRef.current) {
+    Animated.sequence([
+      Animated.timing(pulseAnim, { toValue: 1, duration: 340, useNativeDriver: true }),
+      Animated.timing(pulseAnim, { toValue: 0, duration: 620, useNativeDriver: true }),
+    ]).start();
+  }
     prevOwnedRef.current = safeOwnedItems;
     prevCopiesRef.current = safeCopies;
   }, [safeOwnedItems, safeCopies, pulseAnim]);
@@ -148,7 +147,7 @@ export function CollectionList({
   const markerBrushWidth = Math.max(markerTenCharsSlotWidth, Math.round(mediaWidth * 0.84));
   const markerStrokeWidth = Math.max(2.4, 2.4 * scale);
   const markerTop = Math.max(6, Math.round(8 * scale));
-  const markerRight = 0;
+  const markerLeft = 0;
   const markerTextOffsetY = -2;
   const clampedProgress = Math.max(0, Math.min(100, displayProgress));
   const progressBarWidth = Math.max(28, Math.round(rightBlockWidth * 0.72));
@@ -182,6 +181,8 @@ export function CollectionList({
         end={{ x: 0.8, y: 1 }}
         style={StyleSheet.absoluteFillObject}
       />
+      {/* Premium depth (subtle row variant) */}
+      <CardFinish variant="row" glintInset={mediaWidth + metrics.rowGap} />
       <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaWidth }]}>
         <View style={[styles.mediaColumn, { width: mediaWidth, height: mediaWidth }]}>
           {imageUrl ? (
@@ -202,9 +203,9 @@ export function CollectionList({
           ) : null}
 
           {markerLabel ? (
-            <View style={[styles.markerAnchor, { top: markerTop, right: markerRight }]}>
+            <View style={[styles.markerAnchor, { top: markerTop, left: markerLeft }]}>
               <View style={[styles.markerBrush, { width: markerBrushWidth, minHeight: markerBrushHeight }]}>
-                <Svg style={styles.markerSvg} viewBox="0 0 300 80" preserveAspectRatio="none">
+                <Svg style={[styles.markerSvg, styles.markerSvgMirrored]} viewBox="0 0 300 80" preserveAspectRatio="none">
                   <Path
                     d="M10 30 C 16 22, 26 18, 38 20 L 248 20 C 266 20, 279 23, 292 28 L 292 42 C 279 47, 266 50, 248 50 L 40 50 C 27 53, 18 50, 10 43 C 6 39, 6 34, 10 30 Z"
                     fill={withAlpha(palette.uiBadgeAccentText, 0.92)}
@@ -307,26 +308,43 @@ export function CollectionList({
             },
           ]}
         >
-          <Text style={[styles.progress, { fontSize: totalSize }]} numberOfLines={1}>
-            <Text style={{ color: palette.collectorAccent, fontWeight: '700' }}>{Math.round(displayOwnedItems)}</Text>
-            <Text style={{ color: palette.collectorTextMeta }}>{'/'}</Text>
-            <Text style={{ color: palette.collectorTextMeta }}>{Math.round(displayTotalItems)}</Text>
-            {Math.round(displayCopies) > 0 ? <Text style={{ color: palette.collectorTextMeta }}>{'/'}</Text> : null}
-            {Math.round(displayCopies) > 0 ? <Text style={{ color: palette.collectorTextBody }}>{Math.round(displayCopies)}</Text> : null}
+          {/* Porcentaje grande, dominante visual */}
+          <Text
+            style={[
+              styles.percentageBig,
+              {
+                color: palette.collectorAccent,
+                fontFamily: Fonts.serifSemiBold || Fonts.serif,
+                fontSize: Math.round(titleSize * 2.1),
+                lineHeight: Math.round(titleSize * 2.1),
+              },
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {percentLabel}
           </Text>
 
+          {/* Barra de progreso (orden canónico: %, barra, contadores) */}
           <View style={[styles.progressBarTrack, { width: progressBarWidth, backgroundColor: palette.uiProgressTrack }]}>
             <LinearGradient
-              colors={[withAlpha(palette.uiProgressStart, 0.9), withAlpha(palette.uiProgressEnd, 0.74)]}
+              colors={[withAlpha(palette.uiProgressEnd, 0.74), withAlpha(palette.uiProgressStart, 0.94)]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={[styles.progressBarFill, { width: `${clampedProgress}%` }]}
             />
           </View>
 
-          <Text style={[styles.percentage, { color: palette.collectorAccent, fontSize: totalSize }]} numberOfLines={1}>
-            {percentLabel}
+          {/* Contadores debajo del % y barra */}
+          <Text style={[styles.progress, { fontSize: Math.round(metaSize * 1.05) }]} numberOfLines={1}>
+            <Text style={{ color: palette.collectorAccent, fontWeight: '700' }}>{Math.round(displayOwnedItems)}</Text>
+            <Text style={{ color: palette.ivoryWhite }}>{'/'}</Text>
+            <Text style={{ color: palette.ivoryWhite }}>{Math.round(displayTotalItems)}</Text>
+            {Math.round(displayCopies) > 0 ? <Text style={{ color: palette.collectorTextMeta }}>{'/'}</Text> : null}
+            {Math.round(displayCopies) > 0 ? <Text style={{ color: palette.collectorTextMeta }}>{Math.round(displayCopies)}</Text> : null}
           </Text>
+
           <Animated.View
             pointerEvents="none"
             style={[
@@ -387,7 +405,7 @@ const styles = StyleSheet.create({
   markerAnchor: {
     position: 'absolute',
     top: 7,
-    right: 0,
+    left: 0,
   },
   markerBrush: {
     minWidth: 64,
@@ -398,6 +416,9 @@ const styles = StyleSheet.create({
   },
   markerSvg: {
     ...StyleSheet.absoluteFillObject,
+  },
+  markerSvgMirrored: {
+    transform: [{ scaleX: -1 }],
   },
   markerTextCenter: {
     ...StyleSheet.absoluteFillObject,
@@ -458,6 +479,11 @@ const styles = StyleSheet.create({
   percentage: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  percentageBig: {
+    fontWeight: '800',
+    textAlign: 'center',
+    letterSpacing: 0.4,
   },
   progressBarTrack: {
     height: 4,

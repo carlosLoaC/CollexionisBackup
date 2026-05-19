@@ -82,7 +82,6 @@ function buildInventoryImageInputs(images: string[]) {
     isPrimary: index === 0,
     sortOrder: index,
     visibility: 'OWNER_ONLY' as const,
-    source: 'collector_upload',
   }));
 }
 
@@ -326,9 +325,9 @@ export function MyCollectionInspector({
         value,
         `Actualización de ${label} desde inspector de colecciones`,
         {
-          entityType: 'COLLECTION',
-          tableName: 'Collection',
-          entityId: String(entityId),
+          EntityType: 'COLLECTION',
+          TableName: 'Collection',
+          EntityId: String(entityId),
         },
       );
 
@@ -366,7 +365,7 @@ export function MyCollectionInspector({
       const newStatus = currentlyActive ? 'Active' : statusMap[type];
 
       await inventoryApi.updateUserCollection(targetCollectionId, {
-        status: newStatus,
+        Status: newStatus,
       });
 
       const newMarketStatus: MarketStatus = {
@@ -434,7 +433,7 @@ export function MyCollectionInspector({
     setIsAdding(true);
     try {
       if (status === 'Active' && resolvedStatus === 'InWishlist' && targetCollectionId) {
-        await inventoryApi.updateUserCollection(targetCollectionId, { status: 'Active' });
+        await inventoryApi.updateUserCollection(targetCollectionId, { Status: 'Active' });
         if (setInspectorData) {
           const currentData = inspectorData || {};
           const updatedItems = Array.isArray(currentData.userItems)
@@ -581,15 +580,15 @@ export function MyCollectionInspector({
     try {
       const fileContent = await fileToBase64(file);
       const upload = await storageApi.upload({
-        scope: 'collectionImage',
-        entityId: resolvedCollectionId,
-        fileName: file.name,
-        mimeType: file.type || 'image/jpeg',
-        file: fileContent,
-        makePublic: true,
+        Scope: 'collectionImage',
+        EntityId: resolvedCollectionId,
+        FileName: file.name,
+        MimeType: file.type || 'image/jpeg',
+        File: fileContent,
+        MakePublic: true,
       });
 
-      const uploadedUrl = upload.publicUrl || upload.signedUrl;
+      const uploadedUrl = upload.PublicUrl || upload.SignedUrl;
       if (!uploadedUrl) {
         throw new Error('No se obtuvo URL pública de la imagen cargada.');
       }
@@ -600,12 +599,12 @@ export function MyCollectionInspector({
           buildCatalogImageSuggestionPayload(uploadedUrl).catalogImages,
           'Usuario sugiere nueva imagen para la plantilla de la colección',
           {
-            entityType: 'COLLECTION',
-            tableName: 'Collection',
-            entityId: String(resolvedCollectionId),
-            oldValue: imageUrl || undefined,
-            newValueOverride: uploadedUrl,
-            payload: buildCatalogImageSuggestionPayload(uploadedUrl),
+            EntityType: 'COLLECTION',
+            TableName: 'Collection',
+            EntityId: String(resolvedCollectionId),
+            OldValue: imageUrl || undefined,
+            NewValueOverride: uploadedUrl,
+            Payload: buildCatalogImageSuggestionPayload(uploadedUrl),
           },
         );
         alert('Sugerencia de imagen enviada a governance.');
@@ -615,9 +614,9 @@ export function MyCollectionInspector({
       const nextImages = Array.from(new Set([...inventoryImages, uploadedUrl]));
       const payload = buildInventoryImagesPayload(nextImages);
       await inventoryApi.updateUserCollection(String(targetUserCollectionId), {
-        storageReference: payload,
-        inventoryPrimaryImageUrl: nextImages[0],
-        inventoryImages: buildInventoryImageInputs(nextImages),
+        StorageReference: payload,
+        InventoryPrimaryImageUrl: nextImages[0],
+        InventoryImages: buildInventoryImageInputs(nextImages),
       });
       setInventoryImages(nextImages);
 
@@ -628,7 +627,6 @@ export function MyCollectionInspector({
               idx === copyIndex
                 ? ({
                     ...item,
-                    storageReference: payload,
                     StorageReference: payload,
                     inventoryPrimaryImageUrl: nextImages[0],
                     inventoryImages: buildInventoryImageInputs(nextImages),

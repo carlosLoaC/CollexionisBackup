@@ -56,7 +56,7 @@ export default function ClanesPage() {
   }, [leaderboard]);
 
   const activeClanProposals = useMemo(
-    () => suggestions.filter((entry: any) => String(entry?.type || '').toUpperCase().includes('CLAN')),
+    () => suggestions.filter((entry: any) => `${entry?.EntityType || ''} ${entry?.FieldName || ''} ${entry?.NewValue || ''}`.toUpperCase().includes('CLAN')),
     [suggestions],
   );
 

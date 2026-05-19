@@ -52,7 +52,7 @@ export function SearchResultRow({
         {
           backgroundColor: withAlpha(palette.uiListBg, 0.88),
           borderColor: withAlpha(palette.uiListBorder, 0.9),
-          marginHorizontal: metrics.horizontalMargin,
+          marginHorizontal: 0,
         },
       ]}
     >

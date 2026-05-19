@@ -1,6 +1,8 @@
 import { ExtractUserIdMiddleware, ResilientHttpModule } from '@collexionis/lib/nestjs';
 import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ContentReportController } from './content-report.controller';
+import { ContentReportService } from './content-report.service';
 import { GovernanceSuggestionController } from './governance.controller';
 import { GovernanceSuggestionService } from './governance.service';
 import { HealthController } from './health.controller';
@@ -15,8 +17,8 @@ import { PushSenderService } from './push-sender.service';
     }),
     ResilientHttpModule.forRoot(),
   ],
-  providers: [PrismaService, GovernanceSuggestionService, PushSenderService],
-  controllers: [HealthController, MetricsController, GovernanceSuggestionController],
+  providers: [PrismaService, GovernanceSuggestionService, PushSenderService, ContentReportService],
+  controllers: [HealthController, MetricsController, GovernanceSuggestionController, ContentReportController],
 })
 export class AppModule {
   configure(consumer: MiddlewareConsumer) {

@@ -49,7 +49,7 @@ export default function Screen() {
         transactions: tx.length,
         openDisputes: Array.isArray(disputes) ? disputes.length : 0,
         suggestions: sugg.length,
-        approved: sugg.filter((entry: any) => String(entry?.status || '').toUpperCase() === 'APPROVED').length,
+        approved: sugg.filter((entry: any) => String(entry?.Status || '').toUpperCase() === 'APPROVED').length,
         governance: Array.isArray(governance) ? governance.length : 0,
         unreadNotifications: unreadCount,
         servicesUp: healthyServices,

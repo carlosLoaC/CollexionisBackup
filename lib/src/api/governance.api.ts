@@ -19,14 +19,14 @@ export const governanceApi = {
 	},
 
 	async listSuggestions(filters?: {
-		status?: GovernanceSuggestionStatus;
-		entityType?: GovernanceEntityType;
-		entityId?: string;
+		Status?: GovernanceSuggestionStatus;
+		EntityType?: GovernanceEntityType;
+		EntityId?: string;
 	}): Promise<GovernanceSuggestion[]> {
 		const params = new URLSearchParams();
-		if (filters?.status) params.set('status', filters.status);
-		if (filters?.entityType) params.set('entityType', filters.entityType);
-		if (filters?.entityId) params.set('entityId', filters.entityId);
+		if (filters?.Status) params.set('Status', filters.Status);
+		if (filters?.EntityType) params.set('EntityType', filters.EntityType);
+		if (filters?.EntityId) params.set('EntityId', filters.EntityId);
 		const suffix = params.toString();
 
 		return httpClient.get<GovernanceSuggestion[]>(`${base()}/suggestions${suffix ? `?${suffix}` : ''}`, {
@@ -49,16 +49,16 @@ export const governanceApi = {
 	async listMyAuditFeed(options?: { page?: number; limit?: number; actorId?: string; approvedOnly?: boolean }): Promise<GovernanceAuditFeedResponse> {
 		const params = new URLSearchParams();
 		if (Number.isFinite(Number(options?.page)) && Number(options?.page) > 0) {
-			params.set('page', String(Math.trunc(Number(options?.page))));
+			params.set('Page', String(Math.trunc(Number(options?.page))));
 		}
 		if (Number.isFinite(Number(options?.limit)) && Number(options?.limit) > 0) {
-			params.set('limit', String(Math.trunc(Number(options?.limit))));
+			params.set('Limit', String(Math.trunc(Number(options?.limit))));
 		}
 		if (String(options?.actorId || '').trim()) {
-			params.set('actorId', String(options?.actorId).trim());
+			params.set('ActorId', String(options?.actorId).trim());
 		}
 		if (typeof options?.approvedOnly === 'boolean') {
-			params.set('approvedOnly', options.approvedOnly ? 'true' : 'false');
+			params.set('ApprovedOnly', options.approvedOnly ? 'true' : 'false');
 		}
 		const suffix = params.toString();
 		return httpClient.get<GovernanceAuditFeedResponse>(`${base()}/suggestions/me/audit-feed${suffix ? `?${suffix}` : ''}`, {
@@ -72,10 +72,10 @@ export const governanceApi = {
 	): Promise<GovernanceAuditFeedResponse> {
 		const params = new URLSearchParams();
 		if (Number.isFinite(Number(options?.page)) && Number(options?.page) > 0) {
-			params.set('page', String(Math.trunc(Number(options?.page))));
+			params.set('Page', String(Math.trunc(Number(options?.page))));
 		}
 		if (Number.isFinite(Number(options?.limit)) && Number(options?.limit) > 0) {
-			params.set('limit', String(Math.trunc(Number(options?.limit))));
+			params.set('Limit', String(Math.trunc(Number(options?.limit))));
 		}
 		const suffix = params.toString();
 		return httpClient.get<GovernanceAuditFeedResponse>(`${base()}/suggestions/${id}/audit${suffix ? `?${suffix}` : ''}`, {
@@ -93,6 +93,29 @@ export const governanceApi = {
 			{ voteType, reasoning },
 			{ credentials: 'include' },
 		);
+	},
+
+	async createReport(input: {
+		EntityType: 'COLLECTION' | 'ITEM' | 'ITEM_VERSION' | 'COLLECTION_TAG' | 'COLLECTION_TYPE' | 'PUBLISHER';
+		EntityId: string;
+		Reason:
+			| 'COPY_OF_ORIGINAL'
+			| 'RULES_INFRINGEMENT'
+			| 'INAPPROPRIATE_CONTENT'
+			| 'SPAM_OR_LOW_QUALITY'
+			| 'WRONG_DATA'
+			| 'OTHER';
+		OriginalEntityType?:
+			| 'COLLECTION'
+			| 'ITEM'
+			| 'ITEM_VERSION'
+			| 'COLLECTION_TAG'
+			| 'COLLECTION_TYPE'
+			| 'PUBLISHER';
+		OriginalEntityId?: string;
+		Description?: string;
+	}): Promise<{ Id: string; Status: string; AggregateCount: number }> {
+		return httpClient.post(`${base()}/reports`, input, { credentials: 'include' });
 	},
 };
 

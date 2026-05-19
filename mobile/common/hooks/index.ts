@@ -6,6 +6,6 @@
  * Consumers NEVER use raw API responses
  */
 
-export { useMyCollections, type UseMyCollectionsOptions, type UseMyCollectionsResult } from './useMyCollections';
-export { useMyItems, type UseMyItemsOptions, type UseMyItemsResult } from './useMyItems';
+export { useLibraryCollections, type UseLibraryCollectionsOptions, type UseLibraryCollectionsResult } from './useLibraryCollections';
+export { useCollectionItems, type UseCollectionItemsOptions, type UseCollectionItemsResult } from './useCollectionItems';
 export { useInventoryMutations } from './useInventoryMutations';

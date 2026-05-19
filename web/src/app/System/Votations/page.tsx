@@ -35,7 +35,7 @@ export default function SystemVotationsPage() {
   const byType = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of suggestions) {
-      const type = String(entry?.type || 'UNKNOWN');
+      const type = String(entry?.EntityType || 'UNKNOWN');
       map.set(type, (map.get(type) || 0) + 1);
     }
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
@@ -46,12 +46,12 @@ export default function SystemVotationsPage() {
     setSubmitting(true);
     try {
       await governanceApi.createSuggestion({
-        entityType: 'COLLECTION',
-        tableName: 'Collection',
-        fieldName: 'description',
-        entityId: 'system-votations',
-        oldValue: 'none',
-        newValue: `${form.type}: ${form.title.trim()}${form.description.trim() ? `\n${form.description.trim()}` : ''}`,
+        EntityType: 'COLLECTION',
+        TableName: 'Collection',
+        FieldName: 'description',
+        EntityId: 'system-votations',
+        OldValue: 'none',
+        NewValue: `${form.type}: ${form.title.trim()}${form.description.trim() ? `\n${form.description.trim()}` : ''}`,
       });
       setForm({ type: 'COMMUNITY_VOTE', title: '', description: '' });
       await load();
@@ -95,10 +95,10 @@ export default function SystemVotationsPage() {
           <thead className="text-left"><tr className="border-b border-border/20"><th className="py-2">Tipo</th><th className="py-2">Título</th><th className="py-2">Fecha</th></tr></thead>
           <tbody>
             {suggestions.map((entry) => (
-              <tr key={String(entry?.id)} className="border-b border-border/10 last:border-0">
-                <td className="py-2">{entry?.type || '—'}</td>
-                <td className="py-2">{entry?.title || '—'}</td>
-                <td className="py-2">{entry?.createdAt ? new Date(entry.createdAt).toLocaleString() : '—'}</td>
+              <tr key={String(entry?.Id)} className="border-b border-border/10 last:border-0">
+                <td className="py-2">{entry?.EntityType || '—'}</td>
+                <td className="py-2">{entry?.FieldName || entry?.TableName || '—'}</td>
+                <td className="py-2">{entry?.CreatedAt ? new Date(entry.CreatedAt).toLocaleString() : '—'}</td>
               </tr>
             ))}
             {!loading && suggestions.length === 0 && <tr><td colSpan={3} className="py-6 text-center text-muted-foreground">Sin sugerencias.</td></tr>}

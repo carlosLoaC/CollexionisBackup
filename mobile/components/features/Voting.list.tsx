@@ -55,8 +55,8 @@ function extractCatalogImagesFromPayload(entry: GovernanceVotingFeedSuggestion):
   thumbnailUrl?: string;
   isPrimary?: boolean;
 }> {
-  if (entry.fieldName !== 'catalogImages') return [];
-  const payload = entry.payload as { catalogImages?: unknown } | undefined;
+  if (entry.FieldName !== 'catalogImages') return [];
+  const payload = entry.Payload as { catalogImages?: unknown } | undefined;
   if (!payload || !Array.isArray(payload.catalogImages)) return [];
 
   return payload.catalogImages
@@ -65,8 +65,8 @@ function extractCatalogImagesFromPayload(entry: GovernanceVotingFeedSuggestion):
 }
 
 function buildChangeSummary(entry: GovernanceVotingFeedSuggestion): string {
-  const oldValue = normalizeValue(entry.oldValue);
-  const newValue = normalizeValue(entry.newValue);
+  const oldValue = normalizeValue(entry.OldValue);
+  const newValue = normalizeValue(entry.NewValue);
   return `${oldValue}  →  ${newValue}`;
 }
 
@@ -77,16 +77,16 @@ function normalizeItemNumberPrefix(value: string): string {
 }
 
 function normalizeEntityDisplay(entry: GovernanceVotingFeedSuggestion): string {
-  const rawEntityName = String(entry.entityName || entry.entityId || '').trim();
+  const rawEntityName = String(entry.EntityName || entry.EntityId || '').trim();
   const entityName =
-    entry.entityType === 'ITEM' && rawEntityName
+    entry.EntityType === 'ITEM' && rawEntityName
       ? normalizeItemNumberPrefix(rawEntityName)
       : rawEntityName;
 
   if (entityName) return entityName;
 
-  const fallback = `${entry.entityLabel || 'Entidad'} ${entry.entityId || ''}`.trim();
-  return entry.entityType === 'ITEM' ? normalizeItemNumberPrefix(fallback) : fallback;
+  const fallback = `${entry.EntityLabel || 'Entidad'} ${entry.EntityId || ''}`.trim();
+  return entry.EntityType === 'ITEM' ? normalizeItemNumberPrefix(fallback) : fallback;
 }
 
 function formatDateTime(value?: string) {
@@ -123,19 +123,19 @@ export function VotingList({
   const isSm = metrics.isSm;
   const scale = metrics.scale;
   const stageLabel =
-    entry.reviewStage === 'PUBLISHER_REVIEW'
+    entry.ReviewStage === 'PUBLISHER_REVIEW'
       ? 'Publisher'
-      : entry.reviewStage === 'SYSTEM_REVIEW'
+      : entry.ReviewStage === 'SYSTEM_REVIEW'
         ? 'Sistema'
-        : entry.reviewStage === 'EXPERT_REVIEW'
+        : entry.ReviewStage === 'EXPERT_REVIEW'
           ? 'Experto'
           : 'Comunidad';
-  const fieldLabel = humanizeFieldName(entry.fieldName);
+  const fieldLabel = humanizeFieldName(entry.FieldName);
   const changeSummary = buildChangeSummary(entry);
   const suggestionLine = `Se sugirio cambiar ${fieldLabel}`;
-  const shouldShowCreator = entry.isCreator;
-  const shouldShowVoteActions = !entry.isCreator && entry.canVote && onApprove && onReject;
-  const shouldShowVoted = !entry.isCreator && !entry.canVote;
+  const shouldShowCreator = entry.IsCreator;
+  const shouldShowVoteActions = !entry.IsCreator && entry.CanVote && onApprove && onReject;
+  const shouldShowVoted = !entry.IsCreator && !entry.CanVote;
   const entityDisplay = normalizeEntityDisplay(entry);
   const payloadImages = extractCatalogImagesFromPayload(entry);
   const payloadPrimaryImage = payloadImages.find((img) => img.isPrimary)?.thumbnailUrl
@@ -143,7 +143,7 @@ export function VotingList({
     || payloadImages[0]?.thumbnailUrl
     || payloadImages[0]?.url
     || '';
-  const mediaUrl = String(entry.entityImageUrl || payloadPrimaryImage || '').trim();
+  const mediaUrl = String(entry.EntityImageUrl || payloadPrimaryImage || '').trim();
   const mediaWidth = metrics.mediaWidth;
   const rightBlockWidth = Math.round((isXs ? 64 : isSm ? 72 : 78) * scale);
   const titleSize = metrics.titleSize;
@@ -154,7 +154,7 @@ export function VotingList({
   const rightDateSize = Math.round((isXs ? 8 : 9) * scale);
   const horizontalMargin = metrics.horizontalMargin;
   const containerPadRight = metrics.containerPadRight;
-  const dateLabel = formatDateTime(entry.closedAt || entry.createdAt);
+  const dateLabel = formatDateTime(entry.ClosedAt || entry.CreatedAt);
 
   // ── icon button metrics ────────────────────────────────────────────────────
   const iconActionSize = Math.max(30, Math.round((isXs ? 30 : isSm ? 32 : 34) * scale));
@@ -163,16 +163,16 @@ export function VotingList({
 
   // ── animated vote transition ──────────────────────────────────────────────
   // Tracks canVote across renders to detect the moment a vote is cast.
-  const voteOpacity = useRef(new Animated.Value(!entry.isCreator && entry.canVote ? 1 : 0)).current;
-  const votedOpacity = useRef(new Animated.Value(!entry.isCreator && !entry.canVote ? 1 : 0)).current;
+  const voteOpacity = useRef(new Animated.Value(!entry.IsCreator && entry.CanVote ? 1 : 0)).current;
+  const votedOpacity = useRef(new Animated.Value(!entry.IsCreator && !entry.CanVote ? 1 : 0)).current;
   const approveScale = useRef(new Animated.Value(1)).current;
   const rejectScale = useRef(new Animated.Value(1)).current;
-  const prevCanVoteRef = useRef(entry.canVote);
+  const prevCanVoteRef = useRef(entry.CanVote);
 
   useEffect(() => {
     const was = prevCanVoteRef.current;
-    prevCanVoteRef.current = entry.canVote;
-    if (was && !entry.canVote) {
+    prevCanVoteRef.current = entry.CanVote;
+    if (was && !entry.CanVote) {
       // Vote registered: dissolve buttons out, spring voted badge in.
       Animated.parallel([
         Animated.timing(voteOpacity, { toValue: 0, duration: 210, useNativeDriver: true }),
@@ -182,7 +182,7 @@ export function VotingList({
         ]),
       ]).start();
     }
-  }, [entry.canVote, voteOpacity, votedOpacity]);
+  }, [entry.CanVote, voteOpacity, votedOpacity]);
 
   const handleApprove = useCallback(() => {
     if (busy || !onApprove) return;
@@ -190,8 +190,8 @@ export function VotingList({
       Animated.timing(approveScale, { toValue: 0.70, duration: 80, useNativeDriver: true }),
       Animated.spring(approveScale, { toValue: 1, friction: 3, tension: 200, useNativeDriver: true }),
     ]).start();
-    onApprove(entry.id);
-  }, [approveScale, busy, entry.id, onApprove]);
+    onApprove(entry.Id);
+  }, [approveScale, busy, entry.Id, onApprove]);
 
   const handleReject = useCallback(() => {
     if (busy || !onReject) return;
@@ -199,8 +199,8 @@ export function VotingList({
       Animated.timing(rejectScale, { toValue: 0.70, duration: 80, useNativeDriver: true }),
       Animated.spring(rejectScale, { toValue: 1, friction: 3, tension: 200, useNativeDriver: true }),
     ]).start();
-    onReject(entry.id);
-  }, [rejectScale, busy, entry.id, onReject]);
+    onReject(entry.Id);
+  }, [rejectScale, busy, entry.Id, onReject]);
 
   return (
     <TouchableOpacity

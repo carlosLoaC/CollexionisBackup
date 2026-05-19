@@ -3,9 +3,44 @@ set -e
 
 # Service directory is where this script was called from (PWD)
 # e.g., when called from /home/loa/Collexionis/services/domains/auth/, PWD=/home/loa/Collexionis/services/domains/auth
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICE_DIR="$PWD"
 SERVICE_NAME=$(basename "$SERVICE_DIR")
 ENV_FILE="$SERVICE_DIR/.env.dev"
+DEV_LOCK_FILE="${TMPDIR:-/tmp}/collexionisapp-dev-build.lock"
+DEV_LOCK_MODE=""
+DEV_LOCK_DIR=""
+
+acquire_build_lock() {
+  if command -v flock >/dev/null 2>&1; then
+    exec {DEV_LOCK_FD}>"$DEV_LOCK_FILE"
+    flock "$DEV_LOCK_FD"
+    DEV_LOCK_MODE="flock"
+    return
+  fi
+
+  DEV_LOCK_DIR="${DEV_LOCK_FILE}.d"
+  while ! mkdir "$DEV_LOCK_DIR" 2>/dev/null; do
+    sleep 0.2
+  done
+  DEV_LOCK_MODE="mkdir"
+}
+
+release_build_lock() {
+  if [ "$DEV_LOCK_MODE" = "flock" ]; then
+    exec {DEV_LOCK_FD}>&-
+  elif [ "$DEV_LOCK_MODE" = "mkdir" ] && [ -n "$DEV_LOCK_DIR" ]; then
+    rmdir "$DEV_LOCK_DIR" 2>/dev/null || true
+  fi
+}
+
+cleanup() {
+  release_build_lock
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 expand_env_refs() {
   local value="$1"
@@ -90,10 +125,22 @@ echo "🧹 Clearing port $PORT..."
 if command -v lsof >/dev/null 2>&1; then
   pids=$(lsof -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)
   if [ -n "$pids" ]; then
-    kill -9 $pids 2>/dev/null || true
+    if [ "${COLLEXIONIS_DEV_FORCE_KILL:-0}" = "1" ]; then
+      kill -9 $pids 2>/dev/null || true
+    else
+      echo "⚠️  Port $PORT is already in use. Set COLLEXIONIS_DEV_FORCE_KILL=1 to reclaim it."
+      exit 1
+    fi
   fi
 elif command -v fuser >/dev/null 2>&1; then
-  fuser -k "${PORT}/tcp" 2>/dev/null || true
+  if [ "${COLLEXIONIS_DEV_FORCE_KILL:-0}" = "1" ]; then
+    fuser -k "${PORT}/tcp" 2>/dev/null || true
+  else
+    if fuser "${PORT}/tcp" >/dev/null 2>&1; then
+      echo "⚠️  Port $PORT is already in use. Set COLLEXIONIS_DEV_FORCE_KILL=1 to reclaim it."
+      exit 1
+    fi
+  fi
 fi
 
 # Detect entrypoint - standard NestJS location
@@ -104,7 +151,15 @@ if [ ! -f "$ENTRY" ]; then
 fi
 
 echo "🏗️  Building..."
+acquire_build_lock
+echo "🔒 Shared build lock acquired."
 pnpm build
+release_build_lock
 
 echo "▶️  Starting dev server on port $PORT..."
+if [ -z "${NODE_OPTIONS:-}" ]; then
+  export NODE_OPTIONS="--max-old-space-size=${COLLEXIONIS_DEV_NODE_MAX_OLD_SPACE_SIZE:-1536}"
+elif ! printf '%s' "$NODE_OPTIONS" | grep -q -- '--max-old-space-size='; then
+  export NODE_OPTIONS="$NODE_OPTIONS --max-old-space-size=${COLLEXIONIS_DEV_NODE_MAX_OLD_SPACE_SIZE:-1536}"
+fi
 pnpm start

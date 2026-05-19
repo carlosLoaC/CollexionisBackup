@@ -1,13 +1,16 @@
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
+import { ContentTransition } from '@/components/ui/ContentTransition';
+import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { TabScreen } from '@/components/ui/TabScreen';
-import { TabLoadingState } from '@/components/ui/TabLoadingState';
 import { ServiceErrorCard } from '@/components/ui/ServiceErrorCard';
 import { withAlpha } from '@/constants/globals';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useHeaderOverlay } from '@/hooks/use-header-overlay';
+import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { billingApi, socialApi } from '@collexionis/lib';
 import type { HomeFeedCard, PlanInfo, TokenBalance } from '@collexionis/lib';
 import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
@@ -25,10 +28,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
-
-function clamp(value: number, min: number, max: number) {
-	return Math.max(min, Math.min(max, value));
-}
 
 function asRecord(value: unknown): Record<string, unknown> {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -162,6 +161,7 @@ export default function HomeScreen() {
 	const { t } = useI18n();
 	const palette = useThemePalette();
 	const { contentTopInset, menuCollapsedVisualHeight, screenHeight } = useTabLayer();
+	const homeWelcome = useTabWelcomeContent('Home');
 
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
@@ -256,10 +256,7 @@ export default function HomeScreen() {
 	);
 	useHeaderOverlay({ ownerId: headerOwnerId, content: homeHeaderContent, priority: 20 });
 
-	// Keep Home content below the full top transparency transition band (percentage-based).
-	const topTransparencyBand = Math.round(clamp(screenHeight * 0.032, 16, 32));
-	const topSafetyOffset = Math.round(clamp(screenHeight * 0.012, 6, 14));
-	const feedTopInset = Math.round(clamp(contentTopInset + topTransparencyBand + topSafetyOffset, 94, 148));
+	const feedTopInset = getGlobalTabPreContentInset(contentTopInset, screenHeight);
 	const feedBottomInset = Math.round(Math.max(menuCollapsedVisualHeight + 12, 72));
 	const pageHeight = screenHeight;
 
@@ -285,61 +282,59 @@ export default function HomeScreen() {
 		);
 	}, [feedBottomInset, feedTopInset, mapCardTypeLabel, pageHeight, palette, t]);
 
-	if (loading) {
-		return <TabLoadingState />;
-	}
-
-	if (error && homeFeedCards.length === 0) {
-		return (
-			<TabScreen respectLayerSpacing={false}>
-				<View style={[styles.errorWrap, { paddingTop: feedTopInset, paddingBottom: feedBottomInset }]}>
-					<ServiceErrorCard error={error} onRetry={() => load('initial', 0)} />
-				</View>
-			</TabScreen>
-		);
-	}
-
 	return (
 		<TabScreen respectLayerSpacing={false}>
-			<FlatList
-				ref={listRef}
-				data={homeFeedCards}
-				keyExtractor={(item) => item.id}
-				renderItem={renderCard}
-				pagingEnabled
-				snapToInterval={pageHeight}
-				snapToAlignment="start"
-				disableIntervalMomentum
-				decelerationRate="fast"
-				showsVerticalScrollIndicator={false}
-				contentContainerStyle={{ paddingTop: 0, paddingBottom: 0 }}
-				onMomentumScrollEnd={(event) => {
-					const y = Math.max(0, event.nativeEvent.contentOffset.y);
-					const rawIndex = Math.round(y / Math.max(1, pageHeight));
-					const maxIndex = Math.max(0, homeFeedCards.length - 1);
-					const clampedRaw = Math.max(0, Math.min(maxIndex, rawIndex));
-					const prev = settledIndexRef.current;
-					const next = Math.max(prev - 1, Math.min(prev + 1, clampedRaw));
+			<ContentTransition loading={loading} style={styles.list}>
+				{error && homeFeedCards.length === 0 ? (
+					<View style={[styles.errorWrap, { paddingTop: feedTopInset, paddingBottom: feedBottomInset }]}>
+						<ServiceErrorCard error={error} onRetry={() => load('initial', 0)} />
+					</View>
+				) : homeFeedCards.length === 0 ? (
+					<View style={[styles.emptyWrap, { paddingTop: feedTopInset, paddingBottom: feedBottomInset }]}>
+						<TabWelcome content={homeWelcome} />
+					</View>
+				) : (
+					<FlatList
+						ref={listRef}
+						data={homeFeedCards}
+						keyExtractor={(item) => item.id}
+						renderItem={renderCard}
+						pagingEnabled
+						snapToInterval={pageHeight}
+						snapToAlignment="start"
+						disableIntervalMomentum
+						decelerationRate="fast"
+						showsVerticalScrollIndicator={false}
+						contentContainerStyle={{ paddingTop: 0, paddingBottom: 0 }}
+						onMomentumScrollEnd={(event) => {
+							const y = Math.max(0, event.nativeEvent.contentOffset.y);
+							const rawIndex = Math.round(y / Math.max(1, pageHeight));
+							const maxIndex = Math.max(0, homeFeedCards.length - 1);
+							const clampedRaw = Math.max(0, Math.min(maxIndex, rawIndex));
+							const prev = settledIndexRef.current;
+							const next = Math.max(prev - 1, Math.min(prev + 1, clampedRaw));
 
-					if (next !== clampedRaw && listRef.current) {
-						listRef.current.scrollToOffset({
-							offset: next * pageHeight,
-							animated: true,
-						});
-					}
+							if (next !== clampedRaw && listRef.current) {
+								listRef.current.scrollToOffset({
+									offset: next * pageHeight,
+									animated: true,
+								});
+							}
 
-					settledIndexRef.current = next;
-				}}
-				refreshControl={
-					<RefreshControl
-						refreshing={refreshing}
-						onRefresh={() => load('refresh')}
-						tintColor={palette.accentGold}
-						colors={[palette.accentGold]}
+							settledIndexRef.current = next;
+						}}
+						refreshControl={
+							<RefreshControl
+								refreshing={refreshing}
+								onRefresh={() => load('refresh')}
+								tintColor={palette.accentGold}
+								colors={[palette.accentGold]}
+							/>
+						}
+						style={styles.list}
 					/>
-				}
-				style={styles.list}
-			/>
+				)}
+			</ContentTransition>
 		</TabScreen>
 	);
 }
@@ -422,6 +417,11 @@ const styles = StyleSheet.create({
 		fontWeight: '700',
 	},
 	errorWrap: {
+		flex: 1,
+		paddingHorizontal: 20,
+		justifyContent: 'center',
+	},
+	emptyWrap: {
 		flex: 1,
 		paddingHorizontal: 20,
 		justifyContent: 'center',

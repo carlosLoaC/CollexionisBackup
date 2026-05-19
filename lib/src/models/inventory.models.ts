@@ -51,6 +51,8 @@ export interface DisplayCollection {
     publisherName?: string;
     collectionTagName?: string;
     tagName?: string;
+    collectionTypeName?: string;
+    containerType?: string;
     publisher?: {
       id: string;
       name: string;
@@ -58,6 +60,18 @@ export interface DisplayCollection {
     collectionTag?: {
       name?: string;
     };
+    // Catalog-level market aggregates (read-only). All optional — UI must
+    // gracefully omit any missing field.
+    marketPriceMin?: number | null;
+    marketPriceMax?: number | null;
+    marketPriceAvg?: number | null;
+    marketPriceMedian?: number | null;
+    marketPriceCurrency?: string;
+    marketPriceCount?: number | null;
+    marketStatsUpdatedAt?: string;
+    lastTransactionAt?: string;
+    lastTransactionPrice?: number | null;
+    lastTransactionCurrency?: string;
   };
 
   // Computed fields
@@ -81,6 +95,14 @@ export interface DisplayCollection {
   valueSummary?: {
     totalPricePaid?: number;
     totalEstimatedValue?: number;
+    appraisedItemsCount?: number;
+    unappraisedItemsCount?: number;
+    /** How many items in this copy have AcquisitionType=BundledWithCollection */
+    bundledItemsCount?: number;
+    /** Bundled items still without PricePaid (candidates for distribution) */
+    unevaluatedBundledItemsCount?: number;
+    /** True when bundle PricePaid > 0 and there are unevaluated bundled items */
+    canDistribute?: boolean;
   };
 
   // Images
@@ -96,6 +118,7 @@ export interface DisplayItem {
   id: string;
   userId: string;
   itemId: string;
+  itemVersionId?: string;
   userCollectionId?: string;
 
   // Status
@@ -123,15 +146,48 @@ export interface DisplayItem {
   item?: {
     id: string;
     number?: string | number;
+    year?: number;
     name: string;
     imageUrl?: string;
     description?: string;
     rarity?: string;
+    marketPriceMin?: number | null;
+    marketPriceMax?: number | null;
+    marketPriceAvg?: number | null;
+    marketPriceMedian?: number | null;
+    marketPriceCurrency?: string;
+    marketPriceCount?: number | null;
+    lastTransactionPrice?: number | null;
+    lastTransactionAt?: string;
+    lastTransactionCurrency?: string;
+    totalOwners?: number | null;
+    totalListings?: number | null;
+    totalCopiesReported?: number | null;
+    listingsForSaleCount?: number | null;
+    listingsForTradeCount?: number | null;
+    listingsForAuctionCount?: number | null;
+    wishlistCount?: number | null;
+    advisorTrackedCount?: number | null;
+    listingsCreatedCount?: number | null;
+    listingsRemovedCount?: number | null;
+    closedListingsCount?: number | null;
+    totalListingDurationSeconds?: number | null;
+    firstListingAt?: string;
+    lastListingAt?: string;
+    firstDelistAt?: string;
+    lastDelistAt?: string;
+    salePrice?: number | null;
+    auctionMinimum?: number | null;
+    totalTransactionsCount?: number | null;
+    totalVolumeTraded?: number | null;
+    firstTransactionAt?: string;
+    rarityScore?: number | null;
     collectionId: string;
     collection?: {
       id: string;
       name: string;
       slug?: string;
+      year?: number;
       publisherName?: string;
       collectionTagName?: string;
       tagName?: string;
@@ -144,6 +200,7 @@ export interface DisplayItem {
   number?: string | number;
   name?: string;
   imageUrl?: string;
+  year?: number;
   rarity?: string;
   collectionName?: string;
   publisherName?: string;

@@ -4,7 +4,7 @@ import {
 import { dispatchSystemNotification } from '@collexionis/lib/nestjs';
 import { fireAndForget } from '@collexionis/lib/utils';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { OfferStatus, OfferType, TradingOffer } from '@collexionis/lib/prisma-client';
+import type { OfferStatus, OfferType, OwnershipStatus, TradingOffer } from '@collexionis/lib/prisma-client';
 import { Prisma } from '@collexionis/lib/prisma-client';
 import { PrismaService } from '../prisma.service';
 import { TransactionsService } from '../transactions/transactions.service';
@@ -70,6 +70,13 @@ export class OffersService {
     }
 
     this.assertOfferTypeCompatibleWithTarget(dto.offerType, targetAsset.status);
+
+    // Anti-spam: PURCHASE and EXCHANGE require a full-match between the
+    // requester and the target. BID stays open by design (auctions are
+    // competitive bids, not 1:1 negotiations). This mirrors the mobile
+    // CTA gating in ItemShowcase.card.tsx so the rule is enforced at both
+    // layers and cannot be bypassed by crafted API calls.
+    await this.assertFullMatchOrThrow(dto, targetAsset);
 
     // Validar tipo de oferta
     if (dto.offerType === 'EXCHANGE' && (!dto.offeredUserItemIds || dto.offeredUserItemIds.length === 0)) {
@@ -359,12 +366,6 @@ export class OffersService {
     return { sent, received };
   }
 
-  private normalizeOwnershipStatus(
-    status: 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive',
-  ): 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive' {
-    return status;
-  }
-
   private async notifyTransactionPendingFromOffer(
     offerId: string,
     initiatorId: string,
@@ -454,7 +455,7 @@ export class OffersService {
       type: 'collection' | 'item' | 'itemVersion';
       ownerUserId: string;
       entityId: string;
-      status: 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive';
+      status: OwnershipStatus;
       collectionId?: string;
       rarity?: string;
       valuationCurrency?: string;
@@ -550,7 +551,7 @@ export class OffersService {
         type: 'collection' as const,
         ownerUserId: userCollection.UserId,
         entityId: userCollection.CollectionId,
-        status: this.normalizeOwnershipStatus(userCollection.Status),
+        status: userCollection.Status,
         collectionId: userCollection.CollectionId,
         rarity: userCollection.collection?.rarity || undefined,
         valuationCurrency: userCollection.Currency,
@@ -585,7 +586,7 @@ export class OffersService {
         type: 'item' as const,
         ownerUserId: userItem.UserId,
         entityId: userItem.ItemId,
-        status: this.normalizeOwnershipStatus(userItem.Status),
+        status: userItem.Status,
         collectionId: userItem.item?.collectionId || undefined,
         rarity: userItem.item?.rarity || undefined,
         valuationCurrency: userItem.Currency,
@@ -625,7 +626,7 @@ export class OffersService {
         type: 'itemVersion' as const,
         ownerUserId: userItemVersion.UserId,
         entityId: userItemVersion.ItemVersionId,
-        status: this.normalizeOwnershipStatus(userItemVersion.Status),
+        status: userItemVersion.Status,
         collectionId: userItemVersion.itemVersion?.item?.collectionId || undefined,
         rarity:
           userItemVersion.itemVersion?.rarity ||
@@ -1001,10 +1002,14 @@ export class OffersService {
 
   private assertOfferTypeCompatibleWithTarget(
     offerType: OfferType,
-    targetStatus: 'Pending' | 'New' | 'Active' | 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' | 'Inactive',
+    targetStatus: OwnershipStatus,
   ) {
     if (targetStatus === 'Trading') {
       throw new BadRequestException('Target asset is already in Trading and cannot receive new offers');
+    }
+
+    if (targetStatus === 'Unclassified') {
+      throw new BadRequestException('Unclassified assets cannot be offered until classified');
     }
 
     if (offerType === 'PURCHASE' && targetStatus !== 'ForSale') {
@@ -1017,6 +1022,86 @@ export class OffersService {
 
     if (offerType === 'BID' && targetStatus !== 'ForAuction') {
       throw new BadRequestException('BID offers require target status ForAuction');
+    }
+  }
+
+  /**
+   * Anti-spam: enforce full-match access for PURCHASE/EXCHANGE offers.
+   *
+   * Business rule (mirrored from the mobile CTA gating):
+   *   - PURCHASE (ForSale): requester must wishlist the target asset.
+   *   - EXCHANGE (ForTrade): mutual wishlist — requester wishlists the
+   *     target AND the target owner wishlists at least one of the offered
+   *     UserItems.
+   *   - BID (ForAuction): no gate. Auctions are competitive by design.
+   *
+   * This prevents drive-by negotiation spam that would otherwise drown
+   * the owner's inbox in irrelevant offers, while keeping the market
+   * mechanic open for genuinely matched collectors.
+   */
+  private async assertFullMatchOrThrow(
+    dto: CreateOfferDto,
+    targetAsset: { type: 'collection' | 'item' | 'itemVersion'; entityId: string; ownerUserId: string },
+  ): Promise<void> {
+    if (dto.offerType === 'BID') return;
+
+    const targetType: 'COLLECTION' | 'ITEM' | 'ITEM_VERSION' =
+      targetAsset.type === 'collection'
+        ? 'COLLECTION'
+        : targetAsset.type === 'item'
+          ? 'ITEM'
+          : 'ITEM_VERSION';
+
+    const requesterWishlist = await this.prisma.wishlist.findFirst({
+      where: {
+        ActorId: dto.fromUserId,
+        TargetType: targetType,
+        TargetId: targetAsset.entityId,
+      },
+      select: { Id: true },
+    });
+
+    if (!requesterWishlist) {
+      throw new ForbiddenException(
+        'Match required: this action is only available when you have a full match with the seller',
+      );
+    }
+
+    if (dto.offerType !== 'EXCHANGE') return;
+
+    // EXCHANGE: also require the target owner to wishlist at least one of
+    // the offered UserItems. We resolve each offered UserItem to its
+    // canonical ItemId (the granularity wishlists support for items).
+    const offeredIds = dto.offeredUserItemIds || [];
+    if (offeredIds.length === 0) return; // already guarded above for EXCHANGE
+
+    const offeredItems = await this.prisma.userItem.findMany({
+      where: { Id: { in: offeredIds }, UserId: dto.fromUserId },
+      select: { ItemId: true },
+    });
+    const candidateItemIds = Array.from(
+      new Set(offeredItems.map((row) => row.ItemId).filter(Boolean)),
+    );
+
+    if (candidateItemIds.length === 0) {
+      throw new ForbiddenException(
+        'Match required: none of the offered items are wishlisted by the owner',
+      );
+    }
+
+    const ownerWishlistMatch = await this.prisma.wishlist.findFirst({
+      where: {
+        ActorId: targetAsset.ownerUserId,
+        TargetType: 'ITEM',
+        TargetId: { in: candidateItemIds },
+      },
+      select: { Id: true },
+    });
+
+    if (!ownerWishlistMatch) {
+      throw new ForbiddenException(
+        'Match required: none of the offered items are wishlisted by the owner',
+      );
     }
   }
 }

@@ -33,7 +33,7 @@ export function PublisherSuggestForm({ query, onCreateNew, onCancel }: Props) {
   const uploadLogo = async () => {
     try {
       setUploading(true);
-      const url = await pickAndUploadImage({ bucket: 'profile-images', scope: 'wikiPublisherSuggestionLogo', fileNamePrefix: 'publisher' });
+      const url = await pickAndUploadImage({ scope: 'wikiPublisherSuggestionLogo', fileNamePrefix: 'publisher' });
       if (url) handleChange('logoUrl', url);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.form.collectionSuggest.uploadFailed'));
@@ -51,12 +51,12 @@ export function PublisherSuggestForm({ query, onCreateNew, onCancel }: Props) {
     try {
       setLoading(true);
       const payload: any = {
-        name: formData.name.trim(),
-        description: formData.description.trim() || undefined,
-        logoUrl: formData.logoUrl.trim() || undefined,
-        websiteUrl: formData.websiteUrl.trim() || undefined,
-        countryCode: formData.countryCode.trim().toUpperCase() || undefined,
-        foundedYear: formData.foundedYear ? Number(formData.foundedYear) : undefined,
+        Name: formData.name.trim(),
+        Description: formData.description.trim() || undefined,
+        LogoUrl: formData.logoUrl.trim() || undefined,
+        WebsiteUrl: formData.websiteUrl.trim() || undefined,
+        CountryCode: formData.countryCode.trim().toUpperCase() || undefined,
+        FoundedYear: formData.foundedYear ? Number(formData.foundedYear) : undefined,
       };
       const created = await wikiApi.suggestPublisher(payload);
       await onCreateNew(created);

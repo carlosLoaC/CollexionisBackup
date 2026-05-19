@@ -141,9 +141,10 @@ export function CollectionTypeAutocomplete({
     setSuggestError('');
     try {
       const data = await wikiApi.suggestCollectionType({
-        name: query,
-        description: suggestFormData.description,
-        iconUrl: suggestFormData.iconUrl || undefined,
+        Name: query,
+        Description: suggestFormData.description,
+        IconUrl: suggestFormData.iconUrl || undefined,
+        MetadataType: 'OTHER',
       });
 
       onChange(String(data.id), query);

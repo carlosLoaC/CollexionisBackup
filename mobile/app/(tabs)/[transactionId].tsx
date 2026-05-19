@@ -1,5 +1,6 @@
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useTabLayer } from '@/contexts/TabLayerContext';
+import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import {
   type PublicMeetingPlaceModel,
@@ -9,6 +10,7 @@ import {
   type TransactionGuideStepKey,
   type TransactionGuideThreadModel,
 } from '@collexionis/lib';
+import { ContentTransition } from '@/components/ui/ContentTransition';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
@@ -226,7 +228,8 @@ export default function ChatThreadScreen() {
   const palette = useThemePalette();
   const { t } = useI18n();
   const router = useRouter();
-  const { contentTopInset, menuHeight } = useTabLayer();
+  const { contentTopInset, menuHeight, screenHeight } = useTabLayer();
+  const globalTopInset = getGlobalTabPreContentInset(contentTopInset, screenHeight);
   const params = useLocalSearchParams<{ transactionId?: string }>();
   const transactionId = String(params.transactionId || '').trim();
 
@@ -343,6 +346,7 @@ export default function ChatThreadScreen() {
     .filter((m) => m.kind === 'USER_SELECTION');
   const viewerName = viewerProfile?.displayName || viewerProfile?.username || user?.email?.split?.('@')[0] || 'Tú';
   const viewerInitial = viewerName.charAt(0).toUpperCase();
+  const shouldShowLoadingShell = Boolean(loading || guideLoading);
 
   const formatGuideMessage = useCallback((stepKey: TransactionGuideStepKey, value: string) => {
     const lower = value.toLowerCase();
@@ -400,7 +404,7 @@ export default function ChatThreadScreen() {
     <TabScreen respectLayerSpacing={false}>
       <View style={styles.container}>
         <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-          <View style={[styles.layer2, { paddingTop: contentTopInset }]}>
+          <View style={[styles.layer2, { paddingTop: globalTopInset }]}>
             <View style={[styles.header, { borderBottomColor: withAlpha(palette.uiListBorder, 0.25) }]}>
               <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
                 <Text style={[styles.backBtnText, { color: palette.collectorAccent }]}>‹</Text>
@@ -427,22 +431,13 @@ export default function ChatThreadScreen() {
               </View>
             ) : null}
 
-            {loading ? (
-              <View style={styles.centerWrap}>
-                <ThemedText style={{ color: palette.collectorTextMeta }}>{t('chat.loading')}</ThemedText>
-              </View>
-            ) : (
+            <ContentTransition loading={shouldShowLoadingShell} label={t('chat.loading')}>
               <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={[styles.scrollContent, { paddingBottom: menuHeight + 24 }]}
-                showsVerticalScrollIndicator={false}
+              style={styles.scroll}
+              contentContainerStyle={[styles.scrollContent, { paddingBottom: menuHeight + 24 }]}
+              showsVerticalScrollIndicator={false}
               >
-                {guideLoading ? (
-                  <View style={styles.centerWrap}>
-                    <ThemedText style={{ color: palette.collectorTextMeta }}>{t('chat.loading')}</ThemedText>
-                  </View>
-                ) : (
-                  <>
+              <>
                     {messages.length > 0 ? (
                       <View style={styles.messagesSection}>
                         {messages.map((msg) => {
@@ -623,10 +618,9 @@ export default function ChatThreadScreen() {
                         </View>
                       )}
                     </View>
-                  </>
-                )}
-              </ScrollView>
-            )}
+                </>
+                </ScrollView>
+              </ContentTransition>
           </View>
         </SafeAreaView>
       </View>

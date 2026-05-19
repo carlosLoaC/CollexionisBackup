@@ -13,6 +13,8 @@ import { ItemController } from './item/item.controller';
 import { ItemService } from './item/item.service';
 import { ItemVersionController } from './item_version/item_version.controller';
 import { ItemVersionService } from './item_version/item_version.service';
+import { MarketPriceAdminController } from './algorithms/market-price-admin.controller';
+import { MarketPriceInternalController } from './algorithms/market-price-internal.controller';
 import { MetricsController } from './metrics.controller';
 import { AuditLoggingMiddleware } from './middleware/audit-logging.middleware';
 import { RateLimitMiddleware } from './middleware/rate-limit.middleware';
@@ -22,6 +24,7 @@ import { PublisherController } from './publisher/publisher.controller';
 import { PublisherService } from './publisher/publisher.service';
 import { WikiSuggestionsAdminController } from './wiki_suggestions/wiki_suggestions_admin.controller';
 import { WikiSuggestionsAdminService } from './wiki_suggestions/wiki_suggestions_admin.service';
+import { WikiPublicController } from './wiki_public/wiki_public.controller';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -45,7 +48,10 @@ const isProduction = process.env.NODE_ENV === 'production';
     CollectionTagController,
     ItemController,
     ItemVersionController,
+    MarketPriceAdminController,
+    MarketPriceInternalController,
     WikiSuggestionsAdminController,
+    WikiPublicController,
   ],
   providers: [
     PrismaService,

@@ -17,7 +17,7 @@ export class CreateGovernanceSuggestionDto {
     example: 'COLLECTION',
   })
   @IsEnum(GovernanceEntityType)
-  entityType: GovernanceEntityType;
+  EntityType: GovernanceEntityType;
 
   @ApiProperty({
     description: 'Table name in database',
@@ -26,7 +26,7 @@ export class CreateGovernanceSuggestionDto {
   })
   @IsString()
   @Length(1, 100)
-  tableName: string;
+  TableName: string;
 
   @ApiProperty({
     description: 'Field/column name being modified',
@@ -35,7 +35,7 @@ export class CreateGovernanceSuggestionDto {
   })
   @IsString()
   @Length(1, 100)
-  fieldName: string;
+  FieldName: string;
 
   @ApiProperty({
     description: 'Identifier of the entity being modified',
@@ -43,7 +43,7 @@ export class CreateGovernanceSuggestionDto {
   })
   @IsString()
   @Length(1, 120)
-  entityId: string;
+  EntityId: string;
 
   @ApiPropertyOptional({
     description: 'Current/old value before the suggestion',
@@ -52,7 +52,7 @@ export class CreateGovernanceSuggestionDto {
   @IsOptional()
   @IsString()
   @MaxLength(5000)
-  oldValue?: string;
+  OldValue?: string;
 
   @ApiPropertyOptional({
     description: 'New proposed value',
@@ -61,14 +61,14 @@ export class CreateGovernanceSuggestionDto {
   @IsOptional()
   @IsString()
   @MaxLength(5000)
-  newValue?: string;
+  NewValue?: string;
 
   @ApiPropertyOptional({
     description: 'Structured payload for complex operations like gallery updates',
   })
   @IsOptional()
   @IsObject()
-  payload?: Record<string, unknown>;
+  Payload?: Record<string, unknown>;
 }
 
 // ============================================================================
@@ -85,7 +85,7 @@ export class CreateGovernanceVoteDto {
     example: 'APPROVE',
   })
   @IsEnum(GovernanceVoteType)
-  voteType: GovernanceVoteType;
+  VoteType: GovernanceVoteType;
 
   @ApiPropertyOptional({
     description: 'Optional reasoning or comment for the vote',
@@ -94,7 +94,7 @@ export class CreateGovernanceVoteDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  reasoning?: string;
+  Reasoning?: string;
 }
 
 // ============================================================================
@@ -105,44 +105,44 @@ export class CreateGovernanceVoteDto {
  * Vote summary included in suggestion response
  */
 export class VoteSummaryDto {
-  approve: number;
-  reject: number;
-  total: number;
-  userVoted?: boolean;
-  userVoteType?: GovernanceVoteType;
+  Approve: number;
+  Reject: number;
+  Total: number;
+  UserVoted?: boolean;
+  UserVoteType?: GovernanceVoteType;
 }
 
 /**
  * Response DTO for a governance suggestion
  */
 export class GovernanceSuggestionResponseDto {
-  id: string;
-  entityType: GovernanceEntityType;
-  tableName: string;
-  fieldName: string;
-  entityId: string;
-  oldValue?: string;
-  newValue?: string;
-  payload?: Record<string, unknown>;
-  proposedBy: string;
-  createdAt: Date;
-  closedAt?: Date;
-  status: GovernanceSuggestionStatus;
-  votes: VoteSummaryDto;
-  reasonRejection?: string;
-  appliedAt?: Date;
+  Id: string;
+  EntityType: GovernanceEntityType;
+  TableName: string;
+  FieldName: string;
+  EntityId: string;
+  OldValue?: string;
+  NewValue?: string;
+  Payload?: Record<string, unknown>;
+  ProposedBy: string;
+  CreatedAt: Date;
+  ClosedAt?: Date;
+  Status: GovernanceSuggestionStatus;
+  Votes: VoteSummaryDto;
+  ReasonRejection?: string;
+  AppliedAt?: Date;
 }
 
 /**
  * Response DTO for a governance vote
  */
 export class GovernanceVoteResponseDto {
-  id: string;
-  suggestionId: string;
-  voterId: string;
-  voteType: GovernanceVoteType;
-  reasoning?: string;
-  votedAt: Date;
+  Id: string;
+  SuggestionId: string;
+  VoterId: string;
+  VoteType: GovernanceVoteType;
+  Reasoning?: string;
+  VotedAt: Date;
 }
 
 // ============================================================================
@@ -159,7 +159,7 @@ export class ListGovernanceSuggestionsQueryDto {
   })
   @IsOptional()
   @IsEnum(GovernanceEntityType)
-  entityType?: GovernanceEntityType;
+  EntityType?: GovernanceEntityType;
 
   @ApiPropertyOptional({
     description: 'Filter by suggestion status',
@@ -167,44 +167,44 @@ export class ListGovernanceSuggestionsQueryDto {
   })
   @IsOptional()
   @IsEnum(GovernanceSuggestionStatus)
-  status?: GovernanceSuggestionStatus;
+  Status?: GovernanceSuggestionStatus;
 
   @ApiPropertyOptional({
     description: 'Filter by proposer actor ID',
   })
   @IsOptional()
   @IsUUID()
-  proposedBy?: string;
+  ProposedBy?: string;
 
   @ApiPropertyOptional({
     description: 'Page number (default: 1)',
   })
   @IsOptional()
   @IsString()
-  page?: string;
+  Page?: string;
 
   @ApiPropertyOptional({
     description: 'Items per page (default: 20, max: 100)',
   })
   @IsOptional()
   @IsString()
-  limit?: string;
+  Limit?: string;
 
   @ApiPropertyOptional({
     description: 'Sort field',
-    enum: ['createdAt', 'votesApprove', 'status'],
+    enum: ['CreatedAt', 'VotesApprove', 'Status'],
   })
   @IsOptional()
   @IsString()
-  sortBy?: string;
+  SortBy?: string;
 
   @ApiPropertyOptional({
     description: 'Sort direction',
-    enum: ['asc', 'desc'],
+    enum: ['ASC', 'DESC'],
   })
   @IsOptional()
   @IsString()
-  sortOrder?: 'asc' | 'desc';
+  SortOrder?: 'ASC' | 'DESC';
 }
 
 // ============================================================================
@@ -215,17 +215,17 @@ export class ListGovernanceSuggestionsQueryDto {
  * Response DTO for a governance notification
  */
 export class GovernanceNotificationResponseDto {
-  id: string;
-  suggestionId: string;
-  recipientId: string;
-  type: string;
-  status: string;
-  title: string;
-  body?: string;
-  actionUrl?: string;
-  createdAt: Date;
-  readAt?: Date;
-  archivedAt?: Date;
+  Id: string;
+  SuggestionId: string;
+  RecipientId: string;
+  Type: string;
+  Status: string;
+  Title: string;
+  Body?: string;
+  ActionUrl?: string;
+  CreatedAt: Date;
+  ReadAt?: Date;
+  ArchivedAt?: Date;
 }
 
 export class ListGovernanceNotificationsQueryDto {
@@ -235,17 +235,17 @@ export class ListGovernanceNotificationsQueryDto {
   })
   @IsOptional()
   @IsString()
-  status?: string;
+  Status?: string;
 
   @ApiPropertyOptional({ description: 'Page number (default: 1)' })
   @IsOptional()
   @IsString()
-  page?: string;
+  Page?: string;
 
   @ApiPropertyOptional({ description: 'Items per page (default: 20, max: 100)' })
   @IsOptional()
   @IsString()
-  limit?: string;
+  Limit?: string;
 }
 
 export class UpdateGovernanceNotificationStatusDto {
@@ -254,5 +254,5 @@ export class UpdateGovernanceNotificationStatusDto {
     enum: ['READ', 'ARCHIVED'],
   })
   @IsString()
-  status: string;
+  Status: string;
 }

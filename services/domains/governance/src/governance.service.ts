@@ -107,8 +107,6 @@ type GovernanceAuditFeedEntry = {
 @Injectable()
 export class GovernanceSuggestionService {
   private readonly logger = new Logger(GovernanceSuggestionService.name);
-  private catalogImageRelationsAvailable: boolean | null = null;
-  private catalogImageFallbackLogged = false;
   private governanceConfigCache: {
     voteThresholdPercentage: number;
     voteRejectionThresholdPercentage: number;
@@ -153,22 +151,28 @@ export class GovernanceSuggestionService {
       },
     });
 
-    await this.prisma.auditLog.create({
-      data: {
-        actorId: this.resolveCentralAuditActorId(input.actor, input.actorType),
-        action: `GOVERNANCE_${input.eventType}`,
-        entity: 'Suggestion',
-        entityId: input.suggestionId,
-        metadata: {
-          domain: 'governance',
-          eventType: input.eventType,
-          actorType: input.actorType,
-          decisionSource: input.decisionSource,
-          actorRaw: input.actor,
-          details: input.details || {},
-        } as any,
-      },
-    });
+    // Central AuditLog is secondary/cross-domain. A schema drift (e.g. a
+    // column not yet migrated) must never abort the primary governance write.
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: this.resolveCentralAuditActorId(input.actor, input.actorType),
+          action: `GOVERNANCE_${input.eventType}`,
+          entity: 'Suggestion',
+          entityId: input.suggestionId,
+          metadata: {
+            domain: 'governance',
+            eventType: input.eventType,
+            actorType: input.actorType,
+            decisionSource: input.decisionSource,
+            actorRaw: input.actor,
+            details: input.details || {},
+          } as any,
+        },
+      });
+    } catch (auditErr) {
+      this.logger.warn('[auditEvent] Central AuditLog write failed (non-fatal):', auditErr);
+    }
   }
 
   private isNoneLike(value?: unknown): boolean {
@@ -214,16 +218,16 @@ export class GovernanceSuggestionService {
   ): Promise<GovernanceSuggestionResponseDto> {
     try {
       this.logger.debug(
-        `Creating suggestion for ${data.entityType}.${data.fieldName} by ${proposedBy}`,
+        `Creating suggestion for ${data.EntityType}.${data.FieldName} by ${proposedBy}`,
       );
 
       const baseSuggestionData = {
-        entityType: data.entityType,
-        tableName: data.tableName,
-        fieldName: data.fieldName,
-        entityId: data.entityId,
-        oldValue: data.oldValue,
-        newValue: data.newValue,
+        entityType: data.EntityType,
+        tableName: data.TableName,
+        fieldName: data.FieldName,
+        entityId: data.EntityId,
+        oldValue: data.OldValue,
+        newValue: data.NewValue,
         proposedBy,
         status: GovernanceSuggestionStatus.OPEN,
         votesApprove: 0,
@@ -235,7 +239,7 @@ export class GovernanceSuggestionService {
         suggestion = await this.prisma.suggestion.create({
           data: {
             ...baseSuggestionData,
-            payload: data.payload as any,
+            payload: data.Payload as any,
           },
         });
       } catch (innerErr) {
@@ -257,13 +261,13 @@ export class GovernanceSuggestionService {
         actorType: 'USER',
         decisionSource: 'USER_ACTION',
         details: {
-          entityType: data.entityType,
-          entityId: data.entityId,
-          tableName: data.tableName,
-          fieldName: data.fieldName,
-          oldValue: data.oldValue ?? null,
-          newValue: data.newValue ?? null,
-          payload: data.payload ?? null,
+          entityType: data.EntityType,
+          entityId: data.EntityId,
+          tableName: data.TableName,
+          fieldName: data.FieldName,
+          oldValue: data.OldValue ?? null,
+          newValue: data.NewValue ?? null,
+          payload: data.Payload ?? null,
           status: suggestion.status,
         },
       });
@@ -293,9 +297,9 @@ export class GovernanceSuggestionService {
           actorType: 'SYSTEM',
           decisionSource: 'AUTOMATED_RULE',
           details: {
-            field: data.fieldName,
-            oldValue: data.oldValue ?? null,
-            newValue: data.newValue ?? null,
+            field: data.FieldName,
+            oldValue: data.OldValue ?? null,
+            newValue: data.NewValue ?? null,
             reason: 'OLD_VALUE_NONE',
           },
         });
@@ -536,10 +540,10 @@ export class GovernanceSuggestionService {
         const userVote = suggestion.votes.find((v) => v.voterId === actorId);
         const userIsCreator = suggestion.proposedBy === actorId;
         const isClosed =
-          base.status === GovernanceSuggestionStatus.APPROVED ||
-          base.status === GovernanceSuggestionStatus.REJECTED ||
-          base.status === GovernanceSuggestionStatus.EXPIRED ||
-          base.status === GovernanceSuggestionStatus.CANCELLED;
+          base.Status === GovernanceSuggestionStatus.APPROVED ||
+          base.Status === GovernanceSuggestionStatus.REJECTED ||
+          base.Status === GovernanceSuggestionStatus.EXPIRED ||
+          base.Status === GovernanceSuggestionStatus.CANCELLED;
 
         let audience: AudienceResolution = {
           eligibleVoterIds: new Set<string>(),
@@ -562,8 +566,8 @@ export class GovernanceSuggestionService {
 
         const audienceSize = isClosed
           ? totalVotes
-          : base.status === GovernanceSuggestionStatus.PENDING_PUBLISHER ||
-            (base.status === GovernanceSuggestionStatus.OPEN && !!audience.publisherReviewerId)
+          : base.Status === GovernanceSuggestionStatus.PENDING_PUBLISHER ||
+            (base.Status === GovernanceSuggestionStatus.OPEN && !!audience.publisherReviewerId)
             ? 1
             : pendingAudience.size + 1;
 
@@ -577,27 +581,27 @@ export class GovernanceSuggestionService {
 
         // Determine review stage from persisted status (not re-computed)
         const reviewStage: string =
-          base.status === GovernanceSuggestionStatus.PENDING_PUBLISHER
+          base.Status === GovernanceSuggestionStatus.PENDING_PUBLISHER
             ? 'PUBLISHER_REVIEW'
-            : base.status === GovernanceSuggestionStatus.PENDING_SYSTEM
+            : base.Status === GovernanceSuggestionStatus.PENDING_SYSTEM
               ? 'SYSTEM_REVIEW'
-              : base.status === GovernanceSuggestionStatus.PENDING_EXPERT
+              : base.Status === GovernanceSuggestionStatus.PENDING_EXPERT
                 ? 'EXPERT_REVIEW'
-              : isClosed
-                ? 'SYSTEM_REVIEW'
-                : base.status === GovernanceSuggestionStatus.OPEN && !!audience.publisherReviewerId
-                  ? 'PUBLISHER_REVIEW'
-                  : 'COMMUNITY_VOTING';
+                : isClosed
+                  ? 'SYSTEM_REVIEW'
+                  : base.Status === GovernanceSuggestionStatus.OPEN && !!audience.publisherReviewerId
+                    ? 'PUBLISHER_REVIEW'
+                    : 'COMMUNITY_VOTING';
 
-        const isOpen = openStatuses.includes(base.status as GovernanceSuggestionStatus);
+        const isOpen = openStatuses.includes(base.Status as GovernanceSuggestionStatus);
 
         const canVote =
           isOpen &&
           !userVote &&
           !userIsCreator &&
-          (base.status === GovernanceSuggestionStatus.PENDING_PUBLISHER
+          (base.Status === GovernanceSuggestionStatus.PENDING_PUBLISHER
             ? userIsPublisherReviewer
-            : base.status === GovernanceSuggestionStatus.OPEN && !!audience.publisherReviewerId
+            : base.Status === GovernanceSuggestionStatus.OPEN && !!audience.publisherReviewerId
               ? userIsPublisherReviewer
               : userIsEligibleOwner);
 
@@ -609,7 +613,7 @@ export class GovernanceSuggestionService {
           ...base,
           ...display,
           votes: {
-            ...base.votes,
+            ...base.Votes,
             audienceSize,
             missing: missingVotes,
             yesPercent,
@@ -633,7 +637,7 @@ export class GovernanceSuggestionService {
       .filter((entry) => (actionableOnly ? entry.canVote : true))
       .sort((a, b) => {
         if (a.sortBucket !== b.sortBucket) return a.sortBucket - b.sortBucket;
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return new Date(b.CreatedAt).getTime() - new Date(a.CreatedAt).getTime();
       });
   }
 
@@ -1089,14 +1093,14 @@ export class GovernanceSuggestionService {
         throw new ForbiddenException('Only the publisher can decide at this stage');
       }
 
-      const approved = voteData.voteType === GovernanceVoteType.APPROVE;
+      const approved = voteData.VoteType === GovernanceVoteType.APPROVE;
       const newStatus = approved
         ? GovernanceSuggestionStatus.APPROVED
         : GovernanceSuggestionStatus.REJECTED;
 
       // Record the vote
       const vote = await this.prisma.suggestionVote.create({
-        data: { suggestionId, voterId, voteType: voteData.voteType, reasoning: voteData.reasoning },
+        data: { suggestionId, voterId, voteType: voteData.VoteType, reasoning: voteData.Reasoning },
       });
 
       // Close immediately (publisher decision is final)
@@ -1123,7 +1127,7 @@ export class GovernanceSuggestionService {
         actorType: 'PUBLISHER',
         decisionSource: 'PUBLISHER_REVIEW',
         details: {
-          decision: voteData.voteType,
+          decision: voteData.VoteType,
           status: newStatus,
         },
       });
@@ -1141,13 +1145,13 @@ export class GovernanceSuggestionService {
       audience.publisherReviewerId === voterId
     ) {
       // Same logic as PENDING_PUBLISHER
-      const approved = voteData.voteType === GovernanceVoteType.APPROVE;
+      const approved = voteData.VoteType === GovernanceVoteType.APPROVE;
       const newStatus = approved
         ? GovernanceSuggestionStatus.APPROVED
         : GovernanceSuggestionStatus.REJECTED;
 
       const vote = await this.prisma.suggestionVote.create({
-        data: { suggestionId, voterId, voteType: voteData.voteType, reasoning: voteData.reasoning },
+        data: { suggestionId, voterId, voteType: voteData.VoteType, reasoning: voteData.Reasoning },
       });
 
       await this.closeSuggestion(
@@ -1173,7 +1177,7 @@ export class GovernanceSuggestionService {
         actorType: 'PUBLISHER',
         decisionSource: 'PUBLISHER_REVIEW',
         details: {
-          decision: voteData.voteType,
+          decision: voteData.VoteType,
           status: newStatus,
         },
       });
@@ -1187,14 +1191,14 @@ export class GovernanceSuggestionService {
 
     try {
       const vote = await this.prisma.suggestionVote.create({
-        data: { suggestionId, voterId, voteType: voteData.voteType, reasoning: voteData.reasoning },
+        data: { suggestionId, voterId, voteType: voteData.VoteType, reasoning: voteData.Reasoning },
       });
 
       const voteCount = {
         approve:
-          suggestion.votesApprove + (voteData.voteType === GovernanceVoteType.APPROVE ? 1 : 0),
+          suggestion.votesApprove + (voteData.VoteType === GovernanceVoteType.APPROVE ? 1 : 0),
         reject:
-          suggestion.votesReject + (voteData.voteType === GovernanceVoteType.REJECT ? 1 : 0),
+          suggestion.votesReject + (voteData.VoteType === GovernanceVoteType.REJECT ? 1 : 0),
       };
 
       await this.prisma.suggestion.update({
@@ -1209,8 +1213,8 @@ export class GovernanceSuggestionService {
         actorType: 'COMMUNITY',
         decisionSource: 'COMMUNITY_VOTE',
         details: {
-          voteType: voteData.voteType,
-          voteReasoning: voteData.reasoning ?? null,
+          voteType: voteData.VoteType,
+          voteReasoning: voteData.Reasoning ?? null,
           votesApprove: voteCount.approve,
           votesReject: voteCount.reject,
         },
@@ -1443,7 +1447,9 @@ export class GovernanceSuggestionService {
           details: JSON.stringify({ ...detailsBase, reason: 'COMMUNITY_VOTE_EXPIRED', expiryMinutes, fromStatus: s.status, toStatus: GovernanceSuggestionStatus.PENDING_SYSTEM }),
         })),
       }),
-      this.prisma.auditLog.createMany({
+    ]);
+    try {
+      await this.prisma.auditLog.createMany({
         data: expired.map((s) => ({
           actorId: null,
           action: 'GOVERNANCE_ESCALATED_TO_SYSTEM',
@@ -1451,8 +1457,10 @@ export class GovernanceSuggestionService {
           entityId: s.id,
           metadata: { domain: 'governance', ...detailsBase, actorRaw: 'AUTOMATICS', details: { reason: 'COMMUNITY_VOTE_EXPIRED', expiryMinutes, fromStatus: s.status, toStatus: GovernanceSuggestionStatus.PENDING_SYSTEM } },
         })),
-      }),
-    ]);
+      });
+    } catch (auditErr) {
+      this.logger.warn('[escalateCommunityExpired] Central AuditLog write failed (non-fatal):', auditErr);
+    }
 
     this.dispatchLifecycleDigestNotificationInBackground(
       expired,
@@ -1527,7 +1535,9 @@ export class GovernanceSuggestionService {
           details: JSON.stringify({ ...detailsBase, ...phaseDetails }),
         })),
       }),
-      this.prisma.auditLog.createMany({
+    ]);
+    try {
+      await this.prisma.auditLog.createMany({
         data: expired.map((s) => ({
           actorId: null,
           action: 'GOVERNANCE_ESCALATED_TO_EXPERT',
@@ -1535,8 +1545,10 @@ export class GovernanceSuggestionService {
           entityId: s.id,
           metadata: { domain: 'governance', ...detailsBase, actorRaw: 'AUTOMATICS', details: phaseDetails },
         })),
-      }),
-    ]);
+      });
+    } catch (auditErr) {
+      this.logger.warn('[escalateSystemExpired] Central AuditLog write failed (non-fatal):', auditErr);
+    }
 
     this.dispatchLifecycleDigestNotificationInBackground(
       expired,
@@ -1625,7 +1637,9 @@ export class GovernanceSuggestionService {
           })),
         ],
       }),
-      this.prisma.auditLog.createMany({
+    ]);
+    try {
+      await this.prisma.auditLog.createMany({
         data: [
           ...expired.map((s) => ({
             actorId: null,
@@ -1642,8 +1656,10 @@ export class GovernanceSuggestionService {
             metadata: { domain: 'governance', ...expertDetailsBase, actorRaw: 'AUTOMATICS', details: { decision: GovernanceSuggestionStatus.REJECTED, reasoning: 'EXPERT_REVIEW_EXPIRED', expiryMinutes } },
           })),
         ],
-      }),
-    ]);
+      });
+    } catch (auditErr) {
+      this.logger.warn('[escalateExpertExpired] Central AuditLog write failed (non-fatal):', auditErr);
+    }
 
     this.dispatchLifecycleDigestNotificationInBackground(
       expired,
@@ -2587,81 +2603,26 @@ export class GovernanceSuggestionService {
    */
   private toResponseDto(suggestion: any): GovernanceSuggestionResponseDto {
     return {
-      id: suggestion.id,
-      entityType: suggestion.entityType,
-      tableName: suggestion.tableName,
-      fieldName: suggestion.fieldName,
-      entityId: suggestion.entityId,
-      oldValue: suggestion.oldValue,
-      newValue: suggestion.newValue,
-      payload: suggestion.payload ?? undefined,
-      proposedBy: suggestion.proposedBy,
-      createdAt: suggestion.createdAt,
-      closedAt: suggestion.closedAt,
-      status: suggestion.status,
-      votes: {
-        approve: suggestion.votesApprove ?? 0,
-        reject: suggestion.votesReject ?? 0,
-        total: (suggestion.votesApprove ?? 0) + (suggestion.votesReject ?? 0),
+      Id: suggestion.id,
+      EntityType: suggestion.entityType,
+      TableName: suggestion.tableName,
+      FieldName: suggestion.fieldName,
+      EntityId: suggestion.entityId,
+      OldValue: suggestion.oldValue,
+      NewValue: suggestion.newValue,
+      Payload: suggestion.payload ?? undefined,
+      ProposedBy: suggestion.proposedBy,
+      CreatedAt: suggestion.createdAt,
+      ClosedAt: suggestion.closedAt,
+      Status: suggestion.status,
+      Votes: {
+        Approve: suggestion.votesApprove ?? 0,
+        Reject: suggestion.votesReject ?? 0,
+        Total: (suggestion.votesApprove ?? 0) + (suggestion.votesReject ?? 0),
       },
-      reasonRejection: suggestion.reasonRejection,
-      appliedAt: suggestion.appliedAt,
+      ReasonRejection: suggestion.reasonRejection,
+      AppliedAt: suggestion.appliedAt,
     };
-  }
-
-  private isMissingCatalogImageTablesError(err: unknown): boolean {
-    const message =
-      typeof err === 'object' && err && 'message' in err
-        ? String((err as { message?: unknown }).message || '')
-        : String(err || '');
-
-    return (
-      (message.includes('does not exist') || message.includes('not exist'))
-      && (
-        message.includes('CollectionImage')
-        || message.includes('ItemImage')
-        || message.includes('ItemVersionImage')
-      )
-    );
-  }
-
-  private logCatalogImageFallbackOnce(err: unknown): void {
-    if (this.catalogImageFallbackLogged) return;
-    this.catalogImageFallbackLogged = true;
-    this.logger.warn(
-      'Catalog image relation tables are missing in current DB; governance display will use legacy imageUrl fields.',
-    );
-
-    const message =
-      typeof err === 'object' && err && 'message' in err
-        ? String((err as { message?: unknown }).message || '')
-        : '';
-    if (message) {
-      this.logger.debug(`Catalog image fallback trigger: ${message}`);
-    }
-  }
-
-  private async withCatalogImageRelationFallback<T>(
-    withRelations: () => Promise<T>,
-    withoutRelations: () => Promise<T>,
-  ): Promise<T> {
-    if (this.catalogImageRelationsAvailable === false) {
-      return withoutRelations();
-    }
-
-    try {
-      const result = await withRelations();
-      this.catalogImageRelationsAvailable = true;
-      return result;
-    } catch (err) {
-      if (!this.isMissingCatalogImageTablesError(err)) {
-        throw err;
-      }
-
-      this.catalogImageRelationsAvailable = false;
-      this.logCatalogImageFallbackOnce(err);
-      return withoutRelations();
-    }
   }
 
   private async resolveSuggestionDisplay(suggestion: any): Promise<{
@@ -2713,97 +2674,47 @@ export class GovernanceSuggestionService {
         }
 
         case GovernanceEntityType.COLLECTION: {
-          const collection = await this.withCatalogImageRelationFallback(
-            () =>
-              this.prisma.collection.findUnique({
-                where: { id: suggestion.entityId },
+          const collection = await this.prisma.collection.findUnique({
+            where: { id: suggestion.entityId },
+            select: {
+              name: true,
+              imageUrl: true,
+              thumbnailUrl: true,
+              collectionTag: {
                 select: {
                   name: true,
-                  imageUrl: true,
-                  thumbnailUrl: true,
-                  catalogImages: {
-                    orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
-                    select: { url: true, thumbnailUrl: true },
-                  },
-                  collectionTag: {
-                    select: {
-                      name: true,
-                    },
-                  },
                 },
-              }),
-            () =>
-              this.prisma.collection.findUnique({
-                where: { id: suggestion.entityId },
-                select: {
-                  name: true,
-                  imageUrl: true,
-                  thumbnailUrl: true,
-                  collectionTag: {
-                    select: {
-                      name: true,
-                    },
-                  },
-                },
-              }) as any,
-          );
+              },
+            },
+          });
 
           const collectionBaseName = collection?.name || suggestion.entityId;
           const tagName = String(collection?.collectionTag?.name || '').trim();
           const collectionDisplayName = tagName
             ? `${collectionBaseName} de ${tagName}`
             : collectionBaseName;
-          const catalogImageRows = Array.isArray((collection as any)?.catalogImages)
-            ? (collection as any).catalogImages
-            : [];
 
           return {
             entityLabel: 'Colección',
             entityName: collectionDisplayName,
-            entityImageUrl:
-              catalogImageRows?.[0]?.url
-              || catalogImageRows?.[0]?.thumbnailUrl
-              || collection?.imageUrl
-              || collection?.thumbnailUrl
-              || null,
+            entityImageUrl: collection?.imageUrl || collection?.thumbnailUrl || null,
           };
         }
 
         case GovernanceEntityType.ITEM: {
-          const item = await this.withCatalogImageRelationFallback(
-            () =>
-              this.prisma.item.findUnique({
-                where: { id: suggestion.entityId },
+          const item = await this.prisma.item.findUnique({
+            where: { id: suggestion.entityId },
+            select: {
+              name: true,
+              number: true,
+              imageUrl: true,
+              collection: {
                 select: {
                   name: true,
-                  number: true,
-                  imageUrl: true,
-                  catalogImages: {
-                    orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
-                    select: { url: true },
-                  },
-                  collection: {
-                    select: {
-                      name: true,
-                    },
-                  },
                 },
-              }),
-            () =>
-              this.prisma.item.findUnique({
-                where: { id: suggestion.entityId },
-                select: {
-                  name: true,
-                  number: true,
-                  imageUrl: true,
-                  collection: {
-                    select: {
-                      name: true,
-                    },
-                  },
-                },
-              }) as any,
-          );
+              },
+            },
+          });
 
           const itemBaseName = String(item?.name || suggestion.entityId).trim();
           const itemNumber = String(item?.number || '').trim();
@@ -2812,74 +2723,35 @@ export class GovernanceSuggestionService {
           const itemName = collectionName
             ? `${numberAndName} de ${collectionName}`
             : numberAndName;
-          const catalogImageRows = Array.isArray((item as any)?.catalogImages)
-            ? (item as any).catalogImages
-            : [];
 
           return {
             entityLabel: 'Item',
             entityName: itemName,
-            entityImageUrl: catalogImageRows?.[0]?.url || item?.imageUrl || null,
+            entityImageUrl: item?.imageUrl || null,
           };
         }
 
         case GovernanceEntityType.ITEM_VERSION: {
-          const itemVersion = await this.withCatalogImageRelationFallback(
-            () =>
-              this.prisma.itemVersion.findUnique({
-                where: { id: suggestion.entityId },
+          const itemVersion = await this.prisma.itemVersion.findUnique({
+            where: { id: suggestion.entityId },
+            select: {
+              versionName: true,
+              versionCode: true,
+              imageUrl: true,
+              item: {
                 select: {
-                  versionName: true,
-                  versionCode: true,
                   imageUrl: true,
-                  catalogImages: {
-                    orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
-                    select: { url: true },
-                  },
-                  item: {
-                    select: {
-                      imageUrl: true,
-                      catalogImages: {
-                        orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
-                        select: { url: true },
-                      },
-                    },
-                  },
                 },
-              }),
-            () =>
-              this.prisma.itemVersion.findUnique({
-                where: { id: suggestion.entityId },
-                select: {
-                  versionName: true,
-                  versionCode: true,
-                  imageUrl: true,
-                  item: {
-                    select: {
-                      imageUrl: true,
-                    },
-                  },
-                },
-              }) as any,
-          );
+              },
+            },
+          });
 
           const versionName = itemVersion?.versionName || itemVersion?.versionCode || suggestion.entityId;
-          const versionImageRows = Array.isArray((itemVersion as any)?.catalogImages)
-            ? (itemVersion as any).catalogImages
-            : [];
-          const itemImageRows = Array.isArray((itemVersion as any)?.item?.catalogImages)
-            ? (itemVersion as any).item.catalogImages
-            : [];
 
           return {
             entityLabel: 'Versión',
             entityName: versionName,
-            entityImageUrl:
-              versionImageRows?.[0]?.url
-              || itemVersion?.imageUrl
-              || itemImageRows?.[0]?.url
-              || itemVersion?.item?.imageUrl
-              || null,
+            entityImageUrl: itemVersion?.imageUrl || itemVersion?.item?.imageUrl || null,
           };
         }
 
@@ -2958,85 +2830,42 @@ export class GovernanceSuggestionService {
     if (!fieldName) return;
 
     if (fieldName === 'catalogImages') {
+      // Catalog image galleries (CollectionImage / ItemImage / ItemVersionImage)
+      // have been removed in favor of the inventory-driven cover model: the
+      // primary inventory image of any user mirrors automatically into the
+      // parent template's `imageUrl`. Catalog-image suggestions therefore now
+      // only update the single `imageUrl` field on the parent.
       const payload = suggestion.payload && typeof suggestion.payload === 'object'
         ? suggestion.payload as any
         : null;
       const catalogImages = Array.isArray(payload?.catalogImages) ? payload.catalogImages : [];
+      const primaryImage = catalogImages.find((image: any) => image?.isPrimary) || catalogImages[0] || null;
+      const coverUrl = primaryImage?.url ? String(primaryImage.url).trim() : null;
+      const thumbnailUrl = primaryImage?.thumbnailUrl ? String(primaryImage.thumbnailUrl).trim() : null;
 
       if (suggestion.entityType === GovernanceEntityType.COLLECTION) {
-        await this.prisma.collectionImage.deleteMany({ where: { collectionId: suggestion.entityId } });
-
-        if (catalogImages.length > 0) {
-          await this.prisma.collectionImage.createMany({
-            data: catalogImages.map((image: any, index: number) => ({
-              collectionId: suggestion.entityId,
-              url: String(image?.url || '').trim(),
-              thumbnailUrl: image?.thumbnailUrl ? String(image.thumbnailUrl).trim() : null,
-              altText: image?.altText ? String(image.altText).trim() : null,
-              caption: image?.caption ? String(image.caption).trim() : null,
-              sortOrder: Number.isFinite(Number(image?.sortOrder)) ? Math.trunc(Number(image.sortOrder)) : index,
-              isPrimary: Boolean(image?.isPrimary),
-            })),
-          });
-        }
-
-        const primaryImage = catalogImages.find((image: any) => image?.isPrimary) || catalogImages[0] || null;
         await this.prisma.collection.update({
           where: { id: suggestion.entityId },
           data: {
-            imageUrl: primaryImage?.url ? String(primaryImage.url).trim() : null,
-            thumbnailUrl: primaryImage?.thumbnailUrl ? String(primaryImage.thumbnailUrl).trim() : null,
+            imageUrl: coverUrl,
+            thumbnailUrl,
           },
         });
         return;
       }
 
       if (suggestion.entityType === GovernanceEntityType.ITEM) {
-        await this.prisma.itemImage.deleteMany({ where: { itemId: suggestion.entityId } });
-
-        if (catalogImages.length > 0) {
-          await this.prisma.itemImage.createMany({
-            data: catalogImages.map((image: any, index: number) => ({
-              itemId: suggestion.entityId,
-              url: String(image?.url || '').trim(),
-              thumbnailUrl: image?.thumbnailUrl ? String(image.thumbnailUrl).trim() : null,
-              altText: image?.altText ? String(image.altText).trim() : null,
-              caption: image?.caption ? String(image.caption).trim() : null,
-              sortOrder: Number.isFinite(Number(image?.sortOrder)) ? Math.trunc(Number(image.sortOrder)) : index,
-              isPrimary: Boolean(image?.isPrimary),
-            })),
-          });
-        }
-
-        const primaryImage = catalogImages.find((image: any) => image?.isPrimary) || catalogImages[0] || null;
         await this.prisma.item.update({
           where: { id: suggestion.entityId },
-          data: { imageUrl: primaryImage?.url ? String(primaryImage.url).trim() : null },
+          data: { imageUrl: coverUrl },
         });
         return;
       }
 
       if (suggestion.entityType === GovernanceEntityType.ITEM_VERSION) {
-        await this.prisma.itemVersionImage.deleteMany({ where: { itemVersionId: suggestion.entityId } });
-
-        if (catalogImages.length > 0) {
-          await this.prisma.itemVersionImage.createMany({
-            data: catalogImages.map((image: any, index: number) => ({
-              itemVersionId: suggestion.entityId,
-              url: String(image?.url || '').trim(),
-              thumbnailUrl: image?.thumbnailUrl ? String(image.thumbnailUrl).trim() : null,
-              altText: image?.altText ? String(image.altText).trim() : null,
-              caption: image?.caption ? String(image.caption).trim() : null,
-              sortOrder: Number.isFinite(Number(image?.sortOrder)) ? Math.trunc(Number(image.sortOrder)) : index,
-              isPrimary: Boolean(image?.isPrimary),
-            })),
-          });
-        }
-
-        const primaryImage = catalogImages.find((image: any) => image?.isPrimary) || catalogImages[0] || null;
         await this.prisma.itemVersion.update({
           where: { id: suggestion.entityId },
-          data: { imageUrl: primaryImage?.url ? String(primaryImage.url).trim() : null },
+          data: { imageUrl: coverUrl },
         });
         return;
       }

@@ -42,7 +42,7 @@ export function WikiItemExplorer({
         year={entry.year}
         owned
         onLongPress={onLongPress}
-        delayLongPress={500}
+        delayLongPress={180}
         size={isSingleColumn ? 'md' : 'compact'}
         cardWidthOverride={!isSingleColumn ? cardWidth : undefined}
         imageHeightOverride={!isSingleColumn ? imageHeight : undefined}
@@ -63,7 +63,7 @@ export function WikiItemExplorer({
       userStatus="OWNED"
       density={density}
       onLongPress={onLongPress}
-      delayLongPress={500}
+      delayLongPress={180}
     />
   );
 }

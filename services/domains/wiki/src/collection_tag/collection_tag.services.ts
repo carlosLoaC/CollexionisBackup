@@ -25,7 +25,7 @@ export class CollectionTagService {
 
   async create(data: any, suggestedBy?: string) {
     const existing = await this.prisma.collectionTag.findMany({
-      where: data.collectionTypeId ? { collectionTypeId: data.collectionTypeId } : undefined,
+      where: data.CollectionTypeId ? { collectionTypeId: data.CollectionTypeId } : undefined,
       select: {
         id: true,
         name: true,
@@ -38,11 +38,11 @@ export class CollectionTagService {
 
     const similarity = await evaluateSuggestionSimilarity(
       {
-        name: data.name,
-        description: data.description,
-        imageUrl: data.imageUrl,
-        collectionTypeId: data.collectionTypeId,
-        parentTagId: data.parentTagId,
+        name: data.Name,
+        description: data.Description,
+        imageUrl: data.ImageUrl,
+        collectionTypeId: data.CollectionTypeId,
+        parentTagId: data.ParentTagId,
       },
       existing.map((entry) => ({
         id: entry.id,
@@ -55,12 +55,12 @@ export class CollectionTagService {
 
     return this.prisma.collectionTag.create({
       data: {
-        name: data.name,
-        slug: data.slug || this.generateSlug(data.name),
-        description: data.description,
-        imageUrl: data.imageUrl,
-        collectionTypeId: data.collectionTypeId,
-        parentTagId: data.parentTagId,
+        name: data.Name,
+        slug: data.Slug || this.generateSlug(data.Name),
+        description: data.Description,
+        imageUrl: data.ImageUrl,
+        collectionTypeId: data.CollectionTypeId,
+        parentTagId: data.ParentTagId,
         suggestedBy,
         suggestionStatus: creationState.status,
         similarityMatches: similarity.matches as any,
@@ -73,12 +73,12 @@ export class CollectionTagService {
     return this.prisma.collectionTag.update({
       where: { id },
       data: {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        imageUrl: data.imageUrl,
-        collectionTypeId: data.collectionTypeId,
-        parentTagId: data.parentTagId,
+        name: data.Name,
+        slug: data.Slug,
+        description: data.Description,
+        imageUrl: data.ImageUrl,
+        collectionTypeId: data.CollectionTypeId,
+        parentTagId: data.ParentTagId,
         updatedAt: new Date(),
       },
     });

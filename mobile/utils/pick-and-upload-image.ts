@@ -1,7 +1,6 @@
 import { storageApi } from '@/utils/api-wrapper';
 
 type Options = {
-  bucket: string;
   scope: string;
   fileNamePrefix?: string;
 };
@@ -10,7 +9,7 @@ type Options = {
  * Picks an image from the library and uploads it via storageApi.upload.
  * Returns the public/signed URL, or null if the user cancels.
  */
-export async function pickAndUploadImage({ bucket, scope, fileNamePrefix = 'suggestion' }: Options): Promise<string | null> {
+export async function pickAndUploadImage({ scope, fileNamePrefix = 'suggestion' }: Options): Promise<string | null> {
   const imagePicker = await import('expo-image-picker').catch(() => null);
   if (!imagePicker) throw new Error('expo-image-picker no disponible');
 
@@ -31,15 +30,14 @@ export async function pickAndUploadImage({ bucket, scope, fileNamePrefix = 'sugg
 
   const mimeType = asset.mimeType || 'image/jpeg';
   const upload = await storageApi.upload({
-    scope,
-    base64: `data:${mimeType};base64,${asset.base64}`,
-    bucket,
-    mimeType,
-    fileName: asset.fileName || `${fileNamePrefix}-${Date.now()}.jpg`,
-    persist: false,
-    makePublic: true,
+    Scope: scope,
+    Base64: `data:${mimeType};base64,${asset.base64}`,
+    MimeType: mimeType,
+    FileName: asset.fileName || `${fileNamePrefix}-${Date.now()}.jpg`,
+    Persist: false,
+    MakePublic: true,
   });
-  const url = (upload as any).publicUrl || (upload as any).signedUrl;
+  const url = upload.PublicUrl || upload.SignedUrl;
   if (!url) throw new Error('Storage no devolvió URL');
   return url;
 }

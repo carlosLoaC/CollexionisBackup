@@ -4,17 +4,18 @@ import { useI18n } from '@/contexts/I18nContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { ThemedText } from '@/components/ui/themed-text';
 
 type Props = {
   title: string;
+  subtitle?: string;
   header?: ContextualHeaderProps;
 };
 
-export function CollectorLayerHeader({ title, header }: Props) {
+export function CollectorLayerHeader({ title, subtitle, header }: Props) {
   const palette = useThemePalette();
   const { t } = useI18n();
   const { width } = useWindowDimensions();
@@ -24,6 +25,45 @@ export function CollectorLayerHeader({ title, header }: Props) {
   const scale = useMemo(() => Math.max(0.88, Math.min(1.16, width / 390)), [width]);
   const tightWidth = width <= 360;
   const iconSize = tightWidth ? 18 : 19;
+
+  // Cross-fade del título: cuando cambia, el viejo se desvanece y el nuevo
+  // entra. Usamos two-layer crossfade con Animated nativo para que sea
+  // suave y no abrupto. Iniciamos en 0 y fade-in tras un tick para
+  // ocultar el snap de `adjustsFontSizeToFit` en el primer paint.
+  const titleOpacity = useRef(new Animated.Value(0)).current;
+  const [displayTitle, setDisplayTitle] = useState(resolvedTitle);
+  const lastTitleRef = useRef(resolvedTitle);
+  const didMountRef = useRef(false);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      Animated.timing(titleOpacity, {
+        toValue: 1,
+        duration: 220,
+        delay: 80,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+      return;
+    }
+    if (resolvedTitle === lastTitleRef.current) return;
+    lastTitleRef.current = resolvedTitle;
+    Animated.timing(titleOpacity, {
+      toValue: 0,
+      duration: 140,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start(() => {
+      setDisplayTitle(resolvedTitle);
+      Animated.timing(titleOpacity, {
+        toValue: 1,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    });
+  }, [resolvedTitle, titleOpacity]);
 
   const activeColor = palette.accentGold;
   const valueColor = palette.ivoryWhite;
@@ -61,14 +101,38 @@ export function CollectorLayerHeader({ title, header }: Props) {
   return (
     <View style={styles.root}>
       <View style={[styles.leftCluster, { paddingRight: rightWidth > 0 ? rightWidth + 12 : 12 }]}>
-        <ThemedText
-          style={[styles.title, { color: palette.ivoryWhite, fontSize: Math.round((tightWidth ? 27 : 29) * scale), lineHeight: Math.round((tightWidth ? 32 : 34) * scale) }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.78}
-        >
-          {resolvedTitle}
-        </ThemedText>
+        {subtitle ? (
+          <ThemedText
+            style={[
+              styles.subtitle,
+              {
+                color: withAlpha(palette.ivoryWhite, 0.52),
+                fontSize: Math.round((tightWidth ? 11 : 12) * scale),
+                lineHeight: Math.round((tightWidth ? 13 : 14) * scale),
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {subtitle.includes('.') ? t(subtitle) : subtitle}
+          </ThemedText>
+        ) : null}
+        <Animated.View style={{ opacity: titleOpacity, marginTop: subtitle ? -2 : 0 }}>
+          <ThemedText
+            style={[
+              styles.title,
+              {
+                color: palette.ivoryWhite,
+                fontSize: Math.round((tightWidth ? 27 : 29) * scale),
+                lineHeight: Math.round((tightWidth ? 30 : 32) * scale),
+              },
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.78}
+          >
+            {displayTitle}
+          </ThemedText>
+        </Animated.View>
       </View>
 
       {chips.length > 0 || header?.rightSlot ? (
@@ -152,6 +216,11 @@ const styles = StyleSheet.create({
     fontSize: 29,
     lineHeight: 34,
     letterSpacing: 0.24,
+  },
+  subtitle: {
+    fontFamily: Fonts.serif,
+    letterSpacing: 0.18,
+    marginBottom: 0,
   },
   rightCluster: {
     position: 'absolute',

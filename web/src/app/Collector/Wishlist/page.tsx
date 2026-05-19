@@ -142,7 +142,7 @@ export default function WishlistPage() {
       if (!id || updatingIds.has(id)) return;
       try {
         setUpdatingIds((prev) => new Set(prev).add(id));
-        await inventoryApi.updateUserCollection(id, { status: 'Active' });
+        await inventoryApi.updateUserCollection(id, { Status: 'Active' });
         if (typeof window !== 'undefined') {
           const collectionId = entry.collection?.id || entry.collectionId;
           window.dispatchEvent(
@@ -168,7 +168,7 @@ export default function WishlistPage() {
       if (!id || updatingIds.has(id)) return;
       try {
         setUpdatingIds((prev) => new Set(prev).add(id));
-        await inventoryApi.updateInventoryItem(id, { status: 'Active' });
+        await inventoryApi.updateInventoryItem(id, { Status: 'Active' });
         if (typeof window !== 'undefined') {
           const itemId = entry.item?.id || entry.itemId;
           window.dispatchEvent(new CustomEvent('inventory:items-changed', { detail: { itemId } }));

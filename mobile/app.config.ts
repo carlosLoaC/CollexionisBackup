@@ -123,6 +123,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 			},
 		],
 		[
+			'expo-camera',
+			{
+				cameraPermission: 'Collexionis uses the camera to scan QR codes when receiving in-person collection or item transfers.',
+				recordAudioAndroid: false,
+			},
+		],
+		[
 			'expo-notifications',
 			{
 				icon: '../Cx-removebg.png',

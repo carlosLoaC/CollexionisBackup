@@ -7,6 +7,7 @@ export * from './auth.api';
 export * from './billing.api';
 export * from './client';
 export * from './content.api';
+export * from './friends.api';
 export * from './governance.api';
 export * from './inventory.api';
 export * from './notifications.api';

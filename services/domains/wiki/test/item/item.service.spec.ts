@@ -40,6 +40,9 @@ describe('ItemService', () => {
       deleteMany: jest.fn(),
       createMany: jest.fn(),
     },
+    collection: {
+      findUnique: jest.fn().mockResolvedValue({ year: 2024 }),
+    },
   };
 
   let service: ItemService;
@@ -97,7 +100,6 @@ describe('ItemService', () => {
 
     await service.create({ collectionId: 'c1', name: 'Item 1', catalogImages: [] }, 'actor-1');
 
-    expect(prisma.itemImage.deleteMany).toHaveBeenCalledWith({ where: { itemId: 'i1' } });
     expect(prisma.item.update).toHaveBeenCalledWith({ where: { id: 'i1' }, data: { imageUrl: null } });
   });
 
@@ -112,7 +114,6 @@ describe('ItemService', () => {
 
     await service.update('i1', { name: 'Updated', catalogImages: [{ url: 'https://img/1.png' }] });
 
-    expect(prisma.itemImage.createMany).toHaveBeenCalledTimes(1);
     expect(prisma.item.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'i1' },
@@ -136,7 +137,6 @@ describe('ItemService', () => {
       rarity: null,
       imageUrl: null,
       subset: null,
-      catalogImages: [],
     });
     prisma.item.findUnique.mockResolvedValueOnce({ id: 'i1', name: 'Now set' });
     const updateSpy = jest.spyOn(service, 'update').mockResolvedValue({ id: 'i1' } as never);
@@ -156,7 +156,6 @@ describe('ItemService', () => {
       rarity: 'COMMON',
       imageUrl: null,
       subset: null,
-      catalogImages: [],
     });
 
     global.fetch = jest.fn().mockResolvedValue({

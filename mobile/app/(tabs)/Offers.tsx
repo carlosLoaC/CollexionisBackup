@@ -1,24 +1,27 @@
 import { OfferList } from '@/components/features/Offer.list';
+import { QRScanner } from '@/components/inspectors/qr/QRScanner';
 import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { useCurrencyRates } from '@/hooks/use-currency-rates';
 import { tradingApi, TradingOfferModel } from '@collexionis/lib';
-import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
-import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
+import { useThemePalette } from '@/hooks/use-theme-palette';
+import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TouchableOpacity, View } from 'react-native';
 
 export default function OffersScreen() {
 	const { user, actorId, authUserId } = useAuth();
 	const responsive = useCollectorResponsive();
 	const profileAuthUserId = authUserId || user?.id || null;
 	const { locale } = useI18n();
+	const palette = useThemePalette();
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [sent, setSent] = useState<TradingOfferModel[]>([]);
-	const offersWelcome = useTabWelcomeContent('Offers');
+	const [scannerOpen, setScannerOpen] = useState(false);
 	const { preferredCurrency, convertAmount, refreshCurrencyContext } = useCurrencyRates(profileAuthUserId);
 	const tradingUserId = actorId || profileAuthUserId;
 
@@ -63,13 +66,33 @@ export default function OffersScreen() {
 	}, [sent]);
 
 	return (
+		<>
 		<ApiDataTab
 			title="menu.items.Offers"
 			loading={loading}
 			refreshing={refreshing}
 			error={error}
 			onRefresh={() => void load('refresh')}
-			header={{ chips: offersChips }}
+			header={{
+				chips: offersChips,
+				rightSlot: (
+					<TouchableOpacity
+						onPress={() => setScannerOpen(true)}
+						style={{
+							width: 36,
+							height: 36,
+							borderRadius: 18,
+							alignItems: 'center',
+							justifyContent: 'center',
+							backgroundColor: palette.pastelGold,
+						}}
+						accessibilityRole="button"
+						accessibilityLabel="Scan QR"
+					>
+						<Ionicons name="qr-code-outline" size={20} color={palette.background} />
+					</TouchableOpacity>
+				),
+			}}
 			contentContainerStyle={{
 				paddingHorizontal: 0,
 				gap: 0,
@@ -101,5 +124,11 @@ export default function OffersScreen() {
 				);
 			})}
 		</ApiDataTab>
+		<QRScanner
+			visible={scannerOpen}
+			onClose={() => setScannerOpen(false)}
+			onRedeemed={() => void load('refresh')}
+		/>
+		</>
 	);
 }

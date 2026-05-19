@@ -24,12 +24,12 @@ function humanizeFieldName(value: unknown): string {
 }
 
 function resolveEntityLabel(entry: GovernanceAuditFeedEntry): string {
-  const entityType = String(entry.suggestion?.entityType || '').toUpperCase();
+  const entityType = String(entry.Suggestion?.EntityType || '').toUpperCase();
   if (entityType === 'COLLECTION') return 'la coleccion';
   if (entityType === 'ITEM') return 'el item';
   if (entityType === 'ITEM_VERSION') return 'la version del item';
 
-  const source = `${safeText(entry.suggestion?.entityLabel)} ${safeText(entry.suggestion?.entityName)} ${safeText(entry.suggestion?.entityId)}`.toLowerCase();
+  const source = `${safeText(entry.Suggestion?.EntityLabel)} ${safeText(entry.Suggestion?.EntityName)} ${safeText(entry.Suggestion?.EntityId)}`.toLowerCase();
   if (source.includes('collection') || source.includes('coleccion')) return 'la coleccion';
   if (source.includes('version')) return 'la version del item';
   if (source.includes('item')) return 'el item';
@@ -61,14 +61,14 @@ function normalizeTitleWithThreeDigits(rawTitle: string): string {
 }
 
 function describeWikiActivity(entry: GovernanceAuditFeedEntry): string {
-  const oldValue = String(entry.suggestion?.oldValue ?? '').trim();
-  const newValue = String(entry.suggestion?.newValue ?? '').trim();
+  const oldValue = String(entry.Suggestion?.OldValue ?? '').trim();
+  const newValue = String(entry.Suggestion?.NewValue ?? '').trim();
   const oldValueLc = oldValue.toLowerCase();
   const newValueLc = newValue.toLowerCase();
   const entity = resolveEntityLabel(entry);
-  const fieldName = humanizeFieldName(entry.suggestion?.fieldName);
+  const fieldName = humanizeFieldName(entry.Suggestion?.FieldName);
   const owner = resolveEntityOwnerPhrase(entity);
-  const eventType = String(entry.eventType || entry.action || '').toUpperCase();
+  const eventType = String(entry.EventType || entry.Action || '').toUpperCase();
 
   // "none -> valor" is considered an update; creation is only when previous value truly did not exist.
   const hadNoPreviousValue = oldValueLc === '' || oldValueLc === 'null' || oldValueLc === 'undefined';
@@ -108,7 +108,7 @@ function describeWikiActivity(entry: GovernanceAuditFeedEntry): string {
 }
 
 function formatAuditDate(entry: GovernanceAuditFeedEntry): string {
-  const rawDate = entry.timestamp || (entry as any).closedAt || (entry as any).createdAt || (entry as any).updatedAt;
+  const rawDate = entry.Timestamp || (entry as any).ClosedAt || (entry as any).CreatedAt || (entry as any).UpdatedAt;
   if (!rawDate) return 'sin fecha';
   const date = new Date(String(rawDate));
   if (Number.isNaN(date.getTime())) return 'sin fecha';
@@ -139,8 +139,8 @@ export function WikiActivityList({
   const titleBlockMinHeight = metrics.titleBlockMinHeight;
   const metaSize = metrics.metaSize;
 
-  const mediaUrl = String(entry.suggestion?.entityImageUrl || '').trim();
-  const title = normalizeTitleWithThreeDigits(safeText(entry.suggestion?.entityName || entry.suggestion?.entityId));
+  const mediaUrl = String(entry.Suggestion?.EntityImageUrl || '').trim();
+  const title = normalizeTitleWithThreeDigits(safeText(entry.Suggestion?.EntityName || entry.Suggestion?.EntityId));
   const activitySummary = describeWikiActivity(entry);
   const activityDate = formatAuditDate(entry);
 

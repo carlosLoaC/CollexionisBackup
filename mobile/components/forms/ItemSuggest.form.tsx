@@ -107,16 +107,15 @@ export function ItemSuggestForm({ query, onCreateNew, onAddToInventory, onCancel
 
       const mimeType = asset.mimeType || 'image/jpeg';
       const upload = await storageApi.upload({
-        scope: 'itemImage',
-        base64: `data:${mimeType};base64,${asset.base64}`,
-        bucket: 'item-images',
-        mimeType,
-        fileName: asset.fileName || `item-suggestion-${Date.now()}.jpg`,
-        persist: false,
-        makePublic: true,
+        Scope: 'itemImage',
+        Base64: `data:${mimeType};base64,${asset.base64}`,
+        MimeType: mimeType,
+        FileName: asset.fileName || `item-suggestion-${Date.now()}.jpg`,
+        Persist: false,
+        MakePublic: true,
       });
 
-      const url = upload.publicUrl || upload.signedUrl;
+      const url = upload.PublicUrl || upload.SignedUrl;
       if (!url) throw new Error('Storage no devolvio URL publica.');
       handleChange('imageUrl', url);
     } catch (err) {
@@ -143,16 +142,16 @@ export function ItemSuggestForm({ query, onCreateNew, onAddToInventory, onCancel
     try {
       setLoading(true);
       const createdItem = await wikiApi.suggestItem({
-        collectionId: formData.collectionId.trim(),
-        itemNumber,
-        number: String(itemNumber),
-        name: formData.name.trim() || undefined,
-        description: formData.description.trim() || undefined,
-        imageUrl: formData.imageUrl.trim() || undefined,
-        subset: formData.subset.trim() || undefined,
-        isChase: formData.isChase,
-        isPromo: formData.isPromo,
-        isError: formData.isError,
+        CollectionId: formData.collectionId.trim(),
+        ItemNumber: itemNumber,
+        Number: String(itemNumber),
+        Name: formData.name.trim() || undefined,
+        Description: formData.description.trim() || undefined,
+        ImageUrl: formData.imageUrl.trim() || undefined,
+        Subset: formData.subset.trim() || undefined,
+        IsChase: formData.isChase,
+        IsPromo: formData.isPromo,
+        IsError: formData.isError,
       });
 
       if (mode === 'suggest-use' && onAddToInventory) {

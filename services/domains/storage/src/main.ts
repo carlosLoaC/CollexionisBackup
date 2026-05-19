@@ -153,7 +153,7 @@ async function bootstrap() {
     },
   });
 
-  const maxBodySizeBytes = Number(process.env.MAX_BODY_SIZE_BYTES || 10 * 1024 * 1024);
+  const maxBodySizeBytes = Number(process.env.MAX_BODY_SIZE_BYTES || 30 * 1024 * 1024);
   app.use(express.json({ limit: `${maxBodySizeBytes}b` }));
   app.use(express.urlencoded({ extended: true, limit: `${maxBodySizeBytes}b` }));
 
@@ -216,6 +216,7 @@ async function bootstrap() {
   logger.log(`🌐 API Base: ${publicUrl}/${apiPrefix}`);
   logger.log(`📦 Storage API: ${publicUrl}/${apiPrefix}/storage`);
   logger.log(`🗂️ Bucket: ${storageService.getDefaultBucket()}`);
+  logger.log(`📐 Max body size: ${maxBodySizeBytes} bytes`);
   logger.log(`🔐 Internal auth: ${storageService.getInternalAuthSummary()}`);
 }
 

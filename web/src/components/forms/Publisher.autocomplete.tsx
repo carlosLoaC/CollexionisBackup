@@ -146,12 +146,12 @@ export function PublisherAutocomplete({
     setSuggestError('');
     try {
       const data = await wikiApi.suggestPublisher({
-        name: query,
-        description: suggestFormData.description,
-        logoUrl: suggestFormData.logoUrl,
-        websiteUrl: suggestFormData.websiteUrl,
-        countryCode: suggestFormData.countryCode,
-        foundedYear: suggestFormData.foundedYear ? parseInt(suggestFormData.foundedYear) : undefined,
+        Name: query,
+        Description: suggestFormData.description,
+        LogoUrl: suggestFormData.logoUrl,
+        WebsiteUrl: suggestFormData.websiteUrl,
+        CountryCode: suggestFormData.countryCode,
+        FoundedYear: suggestFormData.foundedYear ? parseInt(suggestFormData.foundedYear, 10) : undefined,
       });
 
       onChange(String(data.id), query);

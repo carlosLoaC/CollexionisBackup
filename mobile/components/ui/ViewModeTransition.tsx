@@ -72,20 +72,13 @@ export function ViewModeTransition({ mode, style, children, fadeFrom = 0.84 }: V
     };
   }, [progress]);
 
-  const startScale = direction > 0 ? 0.97 : direction < 0 ? 1.03 : 0.985;
+  // Visual contract: no scaling on view-mode transitions. Cards must NEVER
+  // visually resize between mounts/transitions — opacity-only crossfade.
   const animatedStyle = {
     opacity: progress.interpolate({
       inputRange: [0, 1],
       outputRange: [Math.max(0, Math.min(1, fadeFrom)), 1],
     }),
-    transform: [
-      {
-        scale: progress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [startScale, 1],
-        }),
-      },
-    ],
   };
 
   return <Animated.View style={[{ flex: 1 }, style, animatedStyle]}>{children}</Animated.View>;

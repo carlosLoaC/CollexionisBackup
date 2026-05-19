@@ -134,18 +134,18 @@ describe('GovernanceSuggestionService', () => {
 
       const result = await service.createSuggestion(
         {
-          entityType: GovernanceEntityType.COLLECTION,
-          tableName: 'Collection',
-          fieldName: 'name',
-          entityId: 'entity-1',
-          oldValue: 'Old Name',
-          newValue: 'New Name',
+          EntityType: GovernanceEntityType.COLLECTION,
+          TableName: 'Collection',
+          FieldName: 'name',
+          EntityId: 'entity-1',
+          OldValue: 'Old Name',
+          NewValue: 'New Name',
         },
         'user-1',
       );
 
       expect(result).toBeDefined();
-      expect(result.status).toBe(GovernanceSuggestionStatus.PENDING_COMMUNITY);
+      expect(result.Status).toBe(GovernanceSuggestionStatus.PENDING_COMMUNITY);
       expect(mockPrismaService.suggestion.create).toHaveBeenCalledWith({
         data: {
           entityType: GovernanceEntityType.COLLECTION,
@@ -192,13 +192,13 @@ describe('GovernanceSuggestionService', () => {
 
       const result = await service.createSuggestion(
         {
-          entityType: GovernanceEntityType.COLLECTION,
-          tableName: 'Collection',
-          fieldName: 'name',
-          entityId: 'entity-1',
-          oldValue: 'none',
-          newValue: 'Panini',
-          payload: { anything: true } as any,
+          EntityType: GovernanceEntityType.COLLECTION,
+          TableName: 'Collection',
+          FieldName: 'name',
+          EntityId: 'entity-1',
+          OldValue: 'none',
+          NewValue: 'Panini',
+          Payload: { anything: true } as any,
         },
         'user-1',
       );
@@ -210,7 +210,7 @@ describe('GovernanceSuggestionService', () => {
         null,
         expect.objectContaining({ closureReason: 'AUTO_APPROVED_FROM_NONE' }),
       );
-      expect(result.status).toBe(GovernanceSuggestionStatus.APPROVED);
+      expect(result.Status).toBe(GovernanceSuggestionStatus.APPROVED);
     });
 
     it('routes to publisher review when a publisher reviewer is available', async () => {
@@ -245,12 +245,12 @@ describe('GovernanceSuggestionService', () => {
 
       const result = await service.createSuggestion(
         {
-          entityType: GovernanceEntityType.COLLECTION,
-          tableName: 'Collection',
-          fieldName: 'name',
-          entityId: 'entity-1',
-          oldValue: 'Old Name',
-          newValue: 'New Name',
+          EntityType: GovernanceEntityType.COLLECTION,
+          TableName: 'Collection',
+          FieldName: 'name',
+          EntityId: 'entity-1',
+          OldValue: 'Old Name',
+          NewValue: 'New Name',
         },
         'user-1',
       );
@@ -258,7 +258,7 @@ describe('GovernanceSuggestionService', () => {
       expect(dispatchSpy).toHaveBeenCalledWith(
         expect.objectContaining({ recipientIds: ['publisher-actor'] }),
       );
-      expect(result.status).toBe(GovernanceSuggestionStatus.PENDING_PUBLISHER);
+      expect(result.Status).toBe(GovernanceSuggestionStatus.PENDING_PUBLISHER);
     });
   });
 
@@ -319,8 +319,8 @@ describe('GovernanceSuggestionService', () => {
         suggestionId,
         voterId,
         {
-          voteType: GovernanceVoteType.APPROVE,
-          reasoning: 'Good idea',
+          VoteType: GovernanceVoteType.APPROVE,
+          Reasoning: 'Good idea',
         },
       );
 
@@ -337,7 +337,7 @@ describe('GovernanceSuggestionService', () => {
 
       await expect(
         service.voteOnSuggestion('non-existent', 'user-1', {
-          voteType: GovernanceVoteType.APPROVE,
+          VoteType: GovernanceVoteType.APPROVE,
         }),
       ).rejects.toThrow(NotFoundException);
     });
@@ -354,7 +354,7 @@ describe('GovernanceSuggestionService', () => {
 
       await expect(
         service.voteOnSuggestion('suggestion-1', 'user-1', {
-          voteType: GovernanceVoteType.APPROVE,
+          VoteType: GovernanceVoteType.APPROVE,
         }),
       ).rejects.toThrow(BadRequestException);
     });
@@ -376,13 +376,13 @@ describe('GovernanceSuggestionService', () => {
 
       mockPrismaService.suggestion.findUnique.mockResolvedValueOnce(suggestion);
       await expect(
-        service.voteOnSuggestion('suggestion-1', 'user-1', { voteType: GovernanceVoteType.APPROVE }),
+        service.voteOnSuggestion('suggestion-1', 'user-1', { VoteType: GovernanceVoteType.APPROVE }),
       ).rejects.toThrow(ForbiddenException);
 
       mockPrismaService.suggestion.findUnique.mockResolvedValueOnce(suggestion);
       mockPrismaService.suggestionVote.findUnique.mockResolvedValueOnce({ id: 'vote-1' });
       await expect(
-        service.voteOnSuggestion('suggestion-1', 'user-2', { voteType: GovernanceVoteType.APPROVE }),
+        service.voteOnSuggestion('suggestion-1', 'user-2', { VoteType: GovernanceVoteType.APPROVE }),
       ).rejects.toThrow(ForbiddenException);
 
       mockPrismaService.suggestion.findUnique.mockResolvedValueOnce(suggestion);
@@ -392,7 +392,7 @@ describe('GovernanceSuggestionService', () => {
         publisherReviewerId: null,
       });
       await expect(
-        service.voteOnSuggestion('suggestion-1', 'user-2', { voteType: GovernanceVoteType.APPROVE }),
+        service.voteOnSuggestion('suggestion-1', 'user-2', { VoteType: GovernanceVoteType.APPROVE }),
       ).rejects.toThrow(ForbiddenException);
     });
   });
@@ -599,8 +599,8 @@ describe('GovernanceSuggestionService', () => {
       const result = await service.getSuggestions();
 
       expect(result).toHaveLength(2);
-      expect(result[0].votes.approve).toBe(3);
-      expect(result[0].votes.total).toBe(4);
+      expect(result[0].Votes.Approve).toBe(3);
+      expect(result[0].Votes.Total).toBe(4);
       expect(mockPrismaService.suggestion.findMany).toHaveBeenCalled();
     });
 
@@ -877,7 +877,7 @@ describe('GovernanceSuggestionService helpers', () => {
     const asAny = service as any;
 
     expect(asAny.toResponseDto({ id: 's1', votesApprove: 2, votesReject: 1 })).toEqual(
-      expect.objectContaining({ id: 's1', votes: { approve: 2, reject: 1, total: 3 } }),
+      expect.objectContaining({ Id: 's1', Votes: { Approve: 2, Reject: 1, Total: 3 } }),
     );
     expect(asAny.isMissingCatalogImageTablesError(new Error('CollectionImage does not exist'))).toBe(true);
 

@@ -9,12 +9,9 @@
 import { useInspectorActions } from '@/common/hooks/useInspectorActions';
 import { WishlistTrackerButton } from '@/components/features/WishlistTracker.button';
 import { InspectorActionsRow } from '@/components/inspectors/InspectorActionsRow';
-import { RecipientPicker } from '@/components/inspectors/pickers/RecipientPicker';
-import { UserCollectionPicker } from '@/components/inspectors/pickers/UserCollectionPicker';
-import { TransferActionSheet } from '@/components/inspectors/TransferActionSheet';
-import { QRGenerator } from '@/components/inspectors/qr/QRGenerator';
+import { TransferFlowSheet } from '@/components/inspectors/TransferFlowSheet';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
-import { InspectorImagePanel } from '@/components/ui/InspectorImagePanel';
+import { InspectorImageMorphContent, type MorphSlide } from '@/components/ui/InspectorImageMorphContent';
 import { LocalLoadingOverlay } from '@/components/ui/LocalLoadingOverlay';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useI18n } from '@/contexts/I18nContext';
@@ -27,15 +24,18 @@ import {
   type TemplateItem,
 } from '@/common/hooks/useItemInspector';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { tEnum, tField } from '@/utils/inspector-i18n';
+import { ImageSourceModal, type ImageSource } from '@/components/ui/ImageSourceModal';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
   Dimensions,
+  Easing,
   Image,
   Modal,
   ScrollView,
@@ -46,6 +46,7 @@ import {
   View,
 } from 'react-native';
 import type { DisplayItem } from '@collexionis/lib/models';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -120,15 +121,12 @@ export function ItemInspector({
   onClose,
 }: ItemInspectorProps) {
   const palette = useThemePalette();
+  const insets = useSafeAreaInsets();
   const { t, locale } = useI18n();
   const geo = useGeographyOptions(locale);
   const wiki = useWiki();
   const inspectorActions = useInspectorActions();
-  const [movePickerOpen, setMovePickerOpen] = useState(false);
-  const [giftPickerOpen, setGiftPickerOpen] = useState(false);
   const [transferSheetOpen, setTransferSheetOpen] = useState(false);
-  const [giftPickerTab, setGiftPickerTab] = useState<'friend' | 'clan'>('friend');
-  const [qrOpen, setQrOpen] = useState(false);
   type EnumPopoverState = {
     key: 'acquisitionType' | 'condition' | 'currency' | 'isChase' | 'isPromo' | 'isError';
     options: readonly string[];
@@ -139,6 +137,15 @@ export function ItemInspector({
   };
   const [enumPopover, setEnumPopover] = useState<EnumPopoverState | null>(null);
 
+  // ── in-place image morph (expanded explorer) ──────────────────────────────
+  const [imageExpanded, setImageExpanded] = useState(false);
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const morphProgress = useRef(new Animated.Value(0)).current;
+  // Pretty modal used to pick the source (gallery or camera) when the user
+  // taps the "+" placeholder. Replaces the OS-native Alert which doesn't
+  // match the rest of the app's modal language.
+  const [imageSourceModalOpen, setImageSourceModalOpen] = useState(false);
+
   // ── logic hook ────────────────────────────────────────────────────────────
   const insp = useItemInspector({
     visible, item, copies, selectedCopyId, hydratingCopy, collectionName,
@@ -147,24 +154,135 @@ export function ItemInspector({
   });
 
   // ── animation ─────────────────────────────────────────────────────────────
-  const scale = useRef(new Animated.Value(0.92)).current;
+  const [isRendered, setIsRendered] = useState(visible);
+  const [isClosing, setIsClosing] = useState(false);
+  const scale = useRef(new Animated.Value(0.985)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(0)).current;
+  const closeInspectorRef = useRef<() => Promise<void> | void>(() => {});
 
-  useEffect(() => {
-    if (!visible) return;
-    translateX.setValue(0);
-    translateY.setValue(origin ? 18 : 24);
-    scale.setValue(1);
+  const getOriginTransform = useCallback(() => {
+    const screenWin = Dimensions.get('window');
+    if (!origin) {
+      return { x: 0, y: 42, scaleValue: 0 };
+    }
+    return {
+      x: origin.x - screenWin.width / 2,
+      y: origin.y - screenWin.height / 2,
+      scaleValue: 0,
+    };
+  }, [origin]);
+
+  const runOpenAnimation = useCallback(() => {
+    const transform = getOriginTransform();
+    translateX.setValue(transform.x);
+    translateY.setValue(transform.y);
+    scale.setValue(transform.scaleValue);
     opacity.setValue(0);
     Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }),
-      Animated.timing(scale, { toValue: 1, duration: 140, useNativeDriver: true }),
-      Animated.timing(translateX, { toValue: 0, duration: 220, useNativeDriver: true }),
-      Animated.timing(translateY, { toValue: 0, duration: 180, useNativeDriver: true }),
-    ]).start();
-  }, [visible, origin, opacity, scale, translateX, translateY]);
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(scale, {
+        toValue: 1,
+        duration: 340,
+        easing: Easing.bezier(0.2, 0.9, 0.2, 1),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateX, {
+        toValue: 0,
+        duration: 340,
+        easing: Easing.bezier(0.2, 0.9, 0.2, 1),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 340,
+        easing: Easing.bezier(0.2, 0.9, 0.2, 1),
+        useNativeDriver: true,
+      }),
+    ]).start(() => setIsClosing(false));
+  }, [getOriginTransform, opacity, scale, translateX, translateY]);
+
+  const requestClose = useCallback(() => {
+    if (isClosing) return;
+    // If user is in expanded image-explorer mode, collapse first instead of closing.
+    if (imageExpanded) {
+      setImageExpanded(false);
+      return;
+    }
+    setIsClosing(true);
+    // Kick off flush + onClose immediately so edits persist even if the user
+    // navigates away during the close animation. The animation runs in parallel.
+    void closeInspectorRef.current();
+    const transform = getOriginTransform();
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: 260,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(scale, {
+        toValue: transform.scaleValue,
+        duration: 260,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateX, {
+        toValue: transform.x,
+        duration: 260,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: transform.y,
+        duration: 260,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      // Snap the animated values to their final state and give the GPU
+      // one frame to commit the empty (opacity=0, scale=0) layout BEFORE
+      // unmounting the Modal. On Android, unmounting a Modal while its
+      // last frame still shows a non-trivial backdrop opacity causes a
+      // single-frame full-screen flash of the brand background color.
+      // Deferring the unmount by one rAF tick eliminates that artifact.
+      opacity.setValue(0);
+      requestAnimationFrame(() => {
+        setIsRendered(false);
+        setIsClosing(false);
+        // Defer parent unmount until after the close animation completes,
+        // so the modal content stays visually stable for the full 260ms
+        // (no ghost flicker from `item`/`copies`/`origin` being nulled
+        // mid-animation).
+        onClose();
+      });
+    });
+  }, [getOriginTransform, isClosing, opacity, scale, translateX, translateY, imageExpanded, onClose]);
+
+  const prevVisibleRef = useRef(visible);
+  const runOpenAnimationRef = useRef(runOpenAnimation);
+  useEffect(() => { runOpenAnimationRef.current = runOpenAnimation; }, [runOpenAnimation]);
+
+  useEffect(() => {
+    const prev = prevVisibleRef.current;
+    prevVisibleRef.current = visible;
+    if (visible && !prev) {
+      // false -> true: open
+      setIsRendered(true);
+      requestAnimationFrame(() => runOpenAnimationRef.current());
+      return;
+    }
+    if (!visible && prev && !isClosing) {
+      // true -> false without an in-flight close animation: just unmount
+      setIsRendered(false);
+    }
+  }, [visible, isClosing]);
 
   const {
     activeCopy, copyIndex, hasMultipleCopies, cycleCopy,
@@ -183,7 +301,6 @@ export function ItemInspector({
     addToWishlist, removeFromWishlist, toggleWishlistTracker,
     siblingVersions, siblingVersionsLoading, siblingVersionPending, toggleSiblingVersionWishlist,
     inventoryImages, localImageUrl,
-    imageViewerVisible, setImageViewerVisible,
     uploadingInventoryImage, uploadingSuggestedImage,
     pickAndUploadInventoryImage, pickAndUploadSuggestedImage, suggestUrlAsCover,
     setInventoryPrimary, removeInventoryImage,
@@ -191,6 +308,7 @@ export function ItemInspector({
     isSyncing,
     handleClose,
   } = insp;
+  closeInspectorRef.current = handleClose;
 
   const rawTemplateImageUrl =
     templateDrafts.imageUrl
@@ -215,13 +333,117 @@ export function ItemInspector({
     if (currencyValue && !base.includes(currencyValue)) base.unshift(currencyValue);
     return base;
   }, [geo.currencies, currencyValue]);
-  const imageViewerInitialIndex = useMemo(() => {
+
+  // ── morph slides + dimensions ──────────────────────────────────────────────
+  const morphSlides = useMemo<MorphSlide[]>(() => {
+    const list: MorphSlide[] = [];
+    const tpl = String(templateImageUrl || '').trim();
+    if (tpl) list.push({ url: tpl, kind: 'template' });
+    const seen = new Set<string>();
+    for (const url of inventoryImages) {
+      const clean = String(url || '').trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      list.push({ url: clean, kind: 'inventory' });
+    }
+    return list;
+  }, [templateImageUrl, inventoryImages]);
+
+  // Pick the slide matching the current displayed image when the inspector opens.
+  const initialMorphIndex = useMemo(() => {
     if (!displayImageUrl) return 0;
-    if (templateImageUrl && displayImageUrl === templateImageUrl) return 0;
-    const idx = inventoryImages.findIndex((u) => u === displayImageUrl);
-    if (idx < 0) return 0;
-    return idx + (templateImageUrl ? 1 : 0);
-  }, [displayImageUrl, templateImageUrl, inventoryImages]);
+    const idx = morphSlides.findIndex((s) => s.url === displayImageUrl);
+    return idx >= 0 ? idx : 0;
+  }, [displayImageUrl, morphSlides]);
+
+  // Keep activeSlideIndex in range when slides change.
+  useEffect(() => {
+    setActiveSlideIndex((prev) => {
+      if (morphSlides.length === 0) return 0;
+      return Math.max(0, Math.min(prev, morphSlides.length - 1));
+    });
+  }, [morphSlides.length]);
+
+  // When the user adds a new inventory image while the inspector is open,
+  // jump to the newly appended slide so the carousel reflects the upload
+  // instead of staying on the previous index.
+  const lastSlidesCountRef = useRef(morphSlides.length);
+  useEffect(() => {
+    const prev = lastSlidesCountRef.current;
+    lastSlidesCountRef.current = morphSlides.length;
+    if (!visible) return;
+    if (morphSlides.length > prev) {
+      setActiveSlideIndex(morphSlides.length - 1);
+    }
+  }, [morphSlides.length, visible]);
+
+  // Initialize active slide to the displayed image when inspector opens.
+  // IMPORTANT: react only to the `visible` open transition, not to
+  // `initialMorphIndex` changes — otherwise uploading a new inventory image
+  // (which mutates morphSlides → initialMorphIndex) would collapse the
+  // expanded carousel back to its compact state mid-flow.
+  const prevVisibleForMorphRef = useRef(false);
+  useEffect(() => {
+    const prev = prevVisibleForMorphRef.current;
+    prevVisibleForMorphRef.current = visible;
+    if (!visible || prev) return;
+    setActiveSlideIndex(initialMorphIndex);
+    setImageExpanded(false);
+    morphProgress.setValue(0);
+    // initialMorphIndex/morphProgress are intentionally read but not
+    // declared as deps to avoid re-running on slide mutations.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  const activeSlideUrl = morphSlides[activeSlideIndex]?.url || displayImageUrl;
+
+  const screenForMorph = Dimensions.get('window');
+  const collapsedImageHeight = 272;
+  const expandedImageHeight = Math.min(
+    Math.round(screenForMorph.width * 0.96),
+    Math.round(screenForMorph.height * 0.5),
+  );
+  const titlesBlockHeight = 56;
+  const titleCollapsedTop = collapsedImageHeight - titlesBlockHeight - 16;
+  const titleExpandedTop = expandedImageHeight + 14;
+
+  useEffect(() => {
+    Animated.timing(morphProgress, {
+      toValue: imageExpanded ? 1 : 0,
+      duration: 760,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: false,
+    }).start();
+  }, [imageExpanded, morphProgress]);
+
+  const headerMediaHeightAnim = morphProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [collapsedImageHeight, expandedImageHeight],
+  });
+  const titlesTopAnim = morphProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [titleCollapsedTop, titleExpandedTop],
+  });
+  const headerOverlayOpacityAnim = morphProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0],
+  });
+  const bodyOpacityAnim = morphProgress.interpolate({
+    inputRange: [0, 0.35, 0.7, 1],
+    outputRange: [1, 0.35, 0, 0],
+  });
+  const bodyTranslateYAnim = morphProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 28],
+  });
+  const morphOpacityAnim = morphProgress.interpolate({
+    inputRange: [0, 0.3, 1],
+    outputRange: [0, 1, 1],
+  });
+  const morphTranslateYAnim = morphProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [6, 0],
+  });
   const formatBooleanLabel = (value: string) => {
     const normalized = String(value || '').trim().toLowerCase();
     if (normalized === 'true') return t('inspectorMisc.booleanTrue');
@@ -230,28 +452,69 @@ export function ItemInspector({
   };
 
   const renderEditCue = () => (
-    <View
-      style={[
-        styles.editCue,
-        {
-          borderColor: withAlpha(palette.pastelGold, 0.4),
-          backgroundColor: withAlpha(palette.pastelGold, 0.12),
-        },
-      ]}
-    >
-      <Ionicons name="create-outline" size={11} color={palette.pastelGold} />
-    </View>
+    <Ionicons name="create-outline" size={13} color={palette.pastelGold} />
   );
 
   const marketActions = [
-    { status: 'ForTrade' as const, label: t('inspectorEnums.marketAction.Trade'), canActivate: canForTrade },
-    { status: 'ForSale' as const, label: t('inspectorEnums.marketAction.Sale'), canActivate: canForSale },
-    { status: 'ForAuction' as const, label: t('inspectorEnums.marketAction.Auction'), canActivate: canForAuction },
+    { status: 'ForTrade' as const, label: t('inspectorEnums.marketAction.Trade'), icon: 'swap-horizontal-outline' as const, canActivate: canForTrade },
+    { status: 'ForSale' as const, label: t('inspectorEnums.marketAction.Sale'), icon: 'pricetag-outline' as const, canActivate: canForSale },
+    { status: 'ForAuction' as const, label: t('inspectorEnums.marketAction.Auction'), icon: 'gavel' as const, canActivate: canForAuction },
   ];
   const shouldBlockInspectorContent = Boolean(isHydratingCopy || isLoading);
 
   const renderActionsRow = () => {
     if (isOwned) {
+      // When the copy is in active negotiation, market toggles are unsafe
+      // (changing status mid-deal corrupts pending offers). Replace the row
+      // with: cancel negotiation (back to Active) + view current deals.
+      if (effectiveStatus === 'Trading') {
+        const canActOnTrade = Boolean(activeCopy?.id) && !isLoading;
+        return (
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                {
+                  flex: 1,
+                  borderColor: withAlpha(palette.destructive, 0.6),
+                  backgroundColor: withAlpha(palette.destructive, 0.12),
+                  opacity: canActOnTrade ? 1 : 0.5,
+                },
+              ]}
+              onPress={() => { void updateStatus('Active'); }}
+              disabled={!canActOnTrade}
+            >
+              <View style={styles.actionButtonInner}>
+                <Ionicons name="close-circle-outline" size={14} color={palette.destructive} />
+                <Text style={[styles.actionButtonText, { color: palette.destructive }]}>
+                  {t('inspectorActions.cancelNegotiation')}
+                </Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                {
+                  flex: 1,
+                  borderColor: withAlpha(palette.pastelGold, 0.72),
+                  backgroundColor: withAlpha(palette.pastelGold, 0.16),
+                  opacity: canActOnTrade ? 1 : 0.5,
+                },
+              ]}
+              onPress={() => setTransferSheetOpen(true)}
+              disabled={!canActOnTrade}
+            >
+              <View style={styles.actionButtonInner}>
+                <Ionicons name="briefcase-outline" size={14} color={palette.pastelGold} />
+                <Text style={[styles.actionButtonText, { color: palette.pastelGold }]}>
+                  {t('inspectorActions.viewDeals')}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+        );
+      }
+
       if (isMarketReady) {
         return (
           <View style={styles.actionRow}>
@@ -277,9 +540,24 @@ export function ItemInspector({
                   onPress={() => { void updateStatus(isActive ? 'Active' : btn.status); }}
                   disabled={isDisabled}
                 >
-                  <Text style={[styles.actionButtonText, { color: isActive ? palette.pastelGold : palette.collectorTextMeta }]}>
-                    {btn.label}
-                  </Text>
+                  <View style={styles.actionButtonInner}>
+                    {btn.icon === 'gavel' ? (
+                      <MaterialCommunityIcons
+                        name="gavel"
+                        size={14}
+                        color={isActive ? palette.pastelGold : palette.collectorTextMeta}
+                      />
+                    ) : (
+                      <Ionicons
+                        name={btn.icon}
+                        size={14}
+                        color={isActive ? palette.pastelGold : palette.collectorTextMeta}
+                      />
+                    )}
+                    <Text style={[styles.actionButtonText, { color: isActive ? palette.pastelGold : palette.collectorTextMeta }]}>
+                      {btn.label}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               );
             })}
@@ -457,14 +735,18 @@ export function ItemInspector({
     });
   };
 
+  if (!isRendered) return null;
+
   return (
-    <Modal visible={visible} transparent onRequestClose={() => { void handleClose(); }} animationType="fade">
+    <Modal visible={isRendered} transparent onRequestClose={requestClose} animationType="none" statusBarTranslucent hardwareAccelerated>
       <View style={styles.overlay} pointerEvents="box-none">
-        <TouchableOpacity
-          style={[styles.backdrop, { backgroundColor: withAlpha(palette.background, 0.72) }]}
-          activeOpacity={1}
-          onPress={() => { void handleClose(); }}
-        />
+        <Animated.View style={[styles.backdrop, { opacity }]} pointerEvents="box-none">
+          <TouchableOpacity
+            style={[StyleSheet.absoluteFillObject, { backgroundColor: withAlpha(palette.background, 0.72) }]}
+            activeOpacity={1}
+            onPress={requestClose}
+          />
+        </Animated.View>
 
         <Animated.View
           style={[
@@ -473,25 +755,28 @@ export function ItemInspector({
               backgroundColor: palette.collectorSurface,
               borderColor: withAlpha(palette.collectorBorderSoft, 0.65),
               opacity,
-              transform: [{ translateX }, { translateY }, { scale }],
+              transform: [{ scale }, { translateX }, { translateY }],
             },
           ]}
         >
           {/* ── HEADER ── */}
-          <View style={styles.headerMedia}>
+          <Animated.View style={[styles.headerMedia, { height: headerMediaHeightAnim }]}>
             <TouchableOpacity
               style={styles.headerImagePressable}
               activeOpacity={0.9}
-              onPress={() => { if (displayImageUrl) setImageViewerVisible(true); }}
+              onPress={() => {
+                if (!displayImageUrl && morphSlides.length === 0) return;
+                if (!imageExpanded) setImageExpanded(true);
+              }}
             >
-              {displayImageUrl ? (
-                <Image source={{ uri: displayImageUrl }} style={styles.headerImage} resizeMode="cover" />
+              {activeSlideUrl ? (
+                <Image source={{ uri: activeSlideUrl }} style={styles.headerImage} resizeMode="cover" />
               ) : (
                 <View style={[styles.headerPlaceholder, { backgroundColor: withAlpha(palette.obsidianBlack, 0.9) }]}>
                   <TouchableOpacity
                     style={[styles.emptyAddButton, { borderColor: withAlpha(palette.pastelGold, 0.72), backgroundColor: withAlpha(palette.collectorSurfaceSoft, 0.86) }]}
                     disabled={uploadingInventoryImage}
-                    onPress={() => void pickAndUploadInventoryImage('library')}
+                    onPress={() => setImageSourceModalOpen(true)}
                   >
                     <Ionicons name="add" size={20} color={palette.pastelGold} />
                   </TouchableOpacity>
@@ -499,28 +784,42 @@ export function ItemInspector({
               )}
             </TouchableOpacity>
 
-            <LinearGradient
-              colors={['transparent', withAlpha(palette.collectorSurface, 0.94)]}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={styles.headerGradientBottom}
-              pointerEvents="none"
-            >
-              <View style={styles.headerTitles}>
-                {nickname ? (
-                  <Text style={[styles.headerBannerPrimary, { color: withAlpha(palette.ivoryWhite, 0.8), fontFamily: Fonts.sans }]} numberOfLines={1}>
-                    {nickname}
-                  </Text>
-                ) : null}
-                <View style={[styles.headerRule, { backgroundColor: withAlpha(palette.pastelGold, 0.52) }]} />
-                <Text style={[styles.headerBannerSecondary, { color: withAlpha(palette.ivoryWhite, 0.62), fontFamily: Fonts.sans }]} numberOfLines={1}>
-                  {name}
-                </Text>
-              </View>
-            </LinearGradient>
+            <Animated.View style={[StyleSheet.absoluteFillObject, { opacity: headerOverlayOpacityAnim }]} pointerEvents="none">
+              <LinearGradient
+                colors={[withAlpha(palette.obsidianBlack, 0.96), withAlpha(palette.obsidianBlack, 0.58), 'transparent']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={[styles.headerGradientTop, { height: Math.max(88, insets.top + 62) }]}
+                pointerEvents="none"
+              />
+              <LinearGradient
+                colors={['transparent', withAlpha(palette.collectorSurface, 0.94)]}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.headerGradientBottom}
+                pointerEvents="none"
+              />
+            </Animated.View>
+
+            <View style={[styles.topSafeRail, { paddingTop: Math.max(insets.top, 10) + 6 }]}>
+              <TouchableOpacity
+                style={[
+                  styles.closeBtn,
+                  styles.closeBtnElevated,
+                  {
+                    backgroundColor: withAlpha(palette.obsidianBlack, 0.74),
+                    borderColor: withAlpha(palette.ivoryWhite, 0.14),
+                  },
+                ]}
+                onPress={requestClose}
+                hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+              >
+                <Ionicons name="close" size={16} color={palette.ivoryWhite} />
+              </TouchableOpacity>
+            </View>
 
             {hasMultipleCopies && (
-              <View style={[styles.copyNav, { backgroundColor: withAlpha(palette.collectorSurfaceSoft, 0.68) }]}>
+              <Animated.View style={[styles.copyNav, { backgroundColor: withAlpha(palette.collectorSurfaceSoft, 0.68), opacity: headerOverlayOpacityAnim }]} pointerEvents={imageExpanded ? 'none' : 'auto'}>
                 <TouchableOpacity onPress={() => cycleCopy('prev')} style={styles.copyButton} disabled={isLoading}>
                   <Ionicons name="chevron-back" size={16} color={palette.ivoryWhite} />
                 </TouchableOpacity>
@@ -528,28 +827,27 @@ export function ItemInspector({
                 <TouchableOpacity onPress={() => cycleCopy('next')} style={styles.copyButton} disabled={isLoading}>
                   <Ionicons name="chevron-forward" size={16} color={palette.ivoryWhite} />
                 </TouchableOpacity>
-              </View>
+              </Animated.View>
             )}
 
-            <TouchableOpacity
-              style={[styles.closeBtn, { backgroundColor: withAlpha(palette.obsidianBlack, 0.52), borderColor: withAlpha(palette.collectorBorderSoft, 0.45) }]}
-              onPress={() => { void handleClose(); }}
-              hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+          </Animated.View>
+
+          {/* ── BODY + MORPH STACK ── */}
+          <View style={styles.afterHeader}>
+            <Animated.View
+              style={[styles.bodyLayer, { opacity: bodyOpacityAnim, transform: [{ translateY: bodyTranslateYAnim }] }]}
+              pointerEvents={imageExpanded ? 'none' : 'auto'}
             >
-              <Ionicons name="close" size={15} color={palette.collectorTextMeta} />
-            </TouchableOpacity>
-          </View>
+              {/* ── Sticky actions (matches Collection inspector layout) ── */}
+              <View style={styles.stickyActions}>
+                {renderActionsRow()}
+                {actionError ? (
+                  <Text style={[styles.actionErrorText, { color: palette.destructive }]}>{actionError}</Text>
+                ) : null}
+              </View>
 
-          {/* ── Sticky actions (matches Collection inspector layout) ── */}
-          <View style={styles.stickyActions}>
-            {renderActionsRow()}
-            {actionError ? (
-              <Text style={[styles.actionErrorText, { color: palette.destructive }]}>{actionError}</Text>
-            ) : null}
-          </View>
-
-          {/* ── SCROLL BODY ── */}
-          <ScrollView style={styles.consolePanel} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+              {/* ── SCROLL BODY ── */}
+              <ScrollView style={styles.consolePanel} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
 
             {/* ── MI INVENTARIO ── */}
             {isOwned && !isWishlistMode && activeCopy && (
@@ -962,9 +1260,65 @@ export function ItemInspector({
               }
             />
           </ScrollView>
+            </Animated.View>
+
+            {/* ── EXPANDED IMAGE EXPLORER (carousel + actions) ── */}
+            <Animated.View
+              style={[
+                styles.morphLayer,
+                {
+                  opacity: morphOpacityAnim,
+                  transform: [{ translateY: morphTranslateYAnim }],
+                  backgroundColor: palette.collectorSurface,
+                },
+              ]}
+              pointerEvents={imageExpanded ? 'auto' : 'none'}
+            >
+              <InspectorImageMorphContent
+                slides={morphSlides}
+                activeIndex={activeSlideIndex}
+                onChangeIndex={setActiveSlideIndex}
+                canManageInventory={isOwned}
+                progress={morphProgress}
+                onSuggestCover={(url) => suggestUrlAsCover(url)}
+                onPickAndSuggestCover={(source) => pickAndUploadSuggestedImage(source)}
+                onAddImage={(source) => pickAndUploadInventoryImage(source)}
+                onRemoveImage={(url) => removeInventoryImage(url)}
+                onReportImage={async (_url, reason) => {
+                  const id = String(item?.id || activeCopy?.itemId || '');
+                  if (!id) return;
+                  await inspectorActions.submitReport({ entityType: 'ITEM', entityId: id }, reason);
+                }}
+                uploadingSuggested={uploadingSuggestedImage}
+                uploadingInventory={uploadingInventoryImage}
+                reportingImage={inspectorActions.busyAction === 'report'}
+                errorText={actionError}
+              />
+            </Animated.View>
+          </View>
+
+          {/* ── Floating titles (always visible; slide between image-bottom and below-image) ── */}
+          <Animated.View
+            style={[styles.titlesFloating, { top: titlesTopAnim }]}
+            pointerEvents="none"
+          >
+            {nickname ? (
+              <Text style={[styles.headerBannerPrimary, { color: withAlpha(palette.ivoryWhite, imageExpanded ? 0.95 : 0.8), fontFamily: Fonts.sans }]} numberOfLines={1}>
+                {nickname}
+              </Text>
+            ) : null}
+            <View style={[styles.headerRule, { backgroundColor: withAlpha(palette.pastelGold, 0.52) }]} />
+            <Text style={[styles.headerBannerSecondary, { color: withAlpha(palette.ivoryWhite, imageExpanded ? 0.82 : 0.62), fontFamily: Fonts.sans }]} numberOfLines={1}>
+              {name}
+            </Text>
+          </Animated.View>
 
           {/* ── HYDRATION / SYNCING OVERLAY ── */}
-          <LocalLoadingOverlay visible={shouldBlockInspectorContent || isSyncing} style={styles.hydrationOverlay} />
+          <LocalLoadingOverlay
+            visible={shouldBlockInspectorContent || isSyncing}
+            style={styles.hydrationOverlay}
+            blockTouches
+          />
         </Animated.View>
 
         {/* ── DELETE CONFIRM ── */}
@@ -1003,30 +1357,6 @@ export function ItemInspector({
             </View>
           </View>
         </Modal>
-
-        <InspectorImagePanel
-          visible={imageViewerVisible}
-          onClose={() => setImageViewerVisible(false)}
-          templateImageUrl={templateImageUrl}
-          inventoryImages={inventoryImages}
-          collectionId={String(item?.collectionId || '')}
-          userCollectionId={String(activeCopy?.userCollectionId || '')}
-          initialIndex={imageViewerInitialIndex}
-          canManageInventory={isOwned}
-          onSuggestCover={(url) => suggestUrlAsCover(url)}
-          onPickAndSuggestCover={(source) => pickAndUploadSuggestedImage(source)}
-          onAddImage={(source) => pickAndUploadInventoryImage(source)}
-          onRemoveImage={(url) => removeInventoryImage(url)}
-          onReportImage={async (_url, reason) => {
-            const id = String(item?.id || activeCopy?.itemId || '');
-            if (!id) return;
-            await inspectorActions.submitReport({ entityType: 'ITEM', entityId: id }, reason);
-          }}
-          uploadingSuggested={uploadingSuggestedImage}
-          uploadingInventory={uploadingInventoryImage}
-          reportingImage={inspectorActions.busyAction === 'report'}
-          errorText={actionError}
-        />
 
         <Modal
           visible={!!enumPopover}
@@ -1105,58 +1435,38 @@ export function ItemInspector({
         </Modal>
       </View>
 
-      {/* ── Inspector pickers (Phase 6) ── */}
-      <UserCollectionPicker
-        visible={movePickerOpen}
-        onClose={() => setMovePickerOpen(false)}
-        collectionId={String(item?.collectionId || '')}
-        excludeUserCollectionId={activeCopy?.userCollectionId ?? null}
-        onSelect={async (uc) => {
-          if (!activeCopy?.id) return;
-          const ok = await inspectorActions.moveUserItem(String(activeCopy.id), uc.id);
-          if (ok) emitInventoryRefresh('items');
-          else if (inspectorActions.actionError) {
-            Alert.alert(t('common.errorTitle'), inspectorActions.actionError);
-          }
-        }}
-      />
-      <RecipientPicker
-        visible={giftPickerOpen}
-        onClose={() => setGiftPickerOpen(false)}
-        initialTab={giftPickerTab}
-        forceTab={giftPickerTab}
-        onSelect={async (recipient) => {
-          if (!activeCopy?.id) return;
-          const ok = await inspectorActions.giftUserItem(String(activeCopy.id), recipient.actorId);
-          if (ok) emitInventoryRefresh('items');
-          else if (inspectorActions.actionError) {
-            Alert.alert(t('common.errorTitle'), inspectorActions.actionError);
-          }
-        }}
-      />
-      <TransferActionSheet
+      <TransferFlowSheet
         visible={transferSheetOpen}
         onClose={() => setTransferSheetOpen(false)}
-        onPick={(opt) => {
-          if (opt === 'collection') {
-            setMovePickerOpen(true);
-          } else if (opt === 'friend') {
-            setGiftPickerTab('friend');
-            setGiftPickerOpen(true);
-          } else if (opt === 'clan') {
-            setGiftPickerTab('clan');
-            setGiftPickerOpen(true);
-          } else if (opt === 'qr') {
-            setQrOpen(true);
+        collectionId={String(item?.collectionId || '')}
+        excludeUserCollectionId={activeCopy?.userCollectionId ?? null}
+        onSelectCollection={async (targetUserCollectionId) => {
+          if (!activeCopy?.id) return;
+          const ok = await inspectorActions.moveUserItem(String(activeCopy.id), targetUserCollectionId);
+          if (ok) emitInventoryRefresh('items');
+          else if (inspectorActions.actionError) {
+            throw new Error(inspectorActions.actionError);
           }
         }}
-      />
-      <QRGenerator
-        visible={qrOpen}
-        onClose={() => setQrOpen(false)}
+        onSelectRecipient={async (recipientActorId) => {
+          if (!activeCopy?.id) return;
+          const ok = await inspectorActions.giftUserItem(String(activeCopy.id), recipientActorId);
+          if (ok) emitInventoryRefresh('items');
+          else if (inspectorActions.actionError) {
+            throw new Error(inspectorActions.actionError);
+          }
+        }}
         assetType="USER_ITEM"
         assetRecordId={String(activeCopy?.id || '')}
         onConsumed={() => emitInventoryRefresh('items')}
+      />
+
+      <ImageSourceModal
+        visible={imageSourceModalOpen}
+        onClose={() => setImageSourceModalOpen(false)}
+        onPick={(source: ImageSource) => {
+          void pickAndUploadInventoryImage(source);
+        }}
       />
     </Modal>
   );
@@ -1165,23 +1475,25 @@ export function ItemInspector({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  overlay: { flex: 1 },
   backdrop: { ...StyleSheet.absoluteFillObject },
   cardShell: {
-    width: '94%',
-    height: '86%',
-    maxHeight: '86%',
-    borderRadius: 24,
-    borderWidth: 1,
+    width: '100%',
+    height: '100%',
+    maxHeight: '100%',
+    borderRadius: 0,
+    borderWidth: 0,
     overflow: 'hidden',
     flexDirection: 'column',
   },
-  headerMedia: { height: 212, width: '100%' },
+  headerMedia: { height: 272, width: '100%' },
   headerImagePressable: { width: '100%', height: '100%' },
   headerImage: { width: '100%', height: '100%' },
   headerPlaceholder: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
   emptyAddButton: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  headerGradientBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 148 },
+  headerGradientTop: { position: 'absolute', top: 0, left: 0, right: 0 },
+  headerGradientBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 172 },
+  topSafeRail: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 14, alignItems: 'flex-end' },
   headerTitles: { position: 'absolute', left: 18, right: 58, bottom: 14, gap: 4 },
   headerBannerPrimary: { fontSize: 10, letterSpacing: 2.6, textTransform: 'uppercase' },
   headerBannerSecondary: { fontSize: 13, letterSpacing: 0.35, textTransform: 'uppercase' },
@@ -1191,11 +1503,28 @@ const styles = StyleSheet.create({
   copyButton: { paddingHorizontal: 3, paddingVertical: 2 },
   copyLabel: { fontSize: 11, fontWeight: '600' },
   closeBtn: { position: 'absolute', top: 12, right: 12, width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  closeBtnElevated: { position: 'relative', top: 0, right: 0, width: 38, height: 38, borderRadius: 19 },
   stickyActions: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 8, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.06)' },
   headerInlineMenu: { gap: 8, paddingHorizontal: 16 },
   headerMenuOption: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, borderWidth: 1 },
   headerMenuOptionText: { fontSize: 13, fontWeight: '600' },
   consolePanel: { borderTopWidth: 1, flex: 1 },
+  afterHeader: { flex: 1, position: 'relative' },
+  bodyLayer: { flex: 1 },
+  morphLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    paddingTop: 76,
+  },
+  titlesFloating: {
+    position: 'absolute',
+    left: 18,
+    right: 58,
+    gap: 4,
+  },
   body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28, gap: 10 },
   bodyBlock: { paddingHorizontal: 6, paddingVertical: 12, gap: 12 },
   bodyBlockTop: { borderTopWidth: 1 },
@@ -1214,6 +1543,7 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: 'row', gap: 10 },
   actionButton: { flex: 1, borderRadius: 12, borderWidth: 1, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   actionButtonText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  actionButtonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   actionErrorText: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   gateHint: { fontSize: 11, lineHeight: 16, fontStyle: 'italic' },
   checklistBox: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 6 },
@@ -1292,7 +1622,7 @@ const styles = StyleSheet.create({
   confirmSecondaryText: { fontSize: 13, fontWeight: '600' },
   confirmPrimaryButton: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
   confirmPrimaryText: { fontSize: 13, fontWeight: '700' },
-  hydrationOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 30 },
+  hydrationOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 30, backgroundColor: 'rgba(0,0,0,0.35)' },
   viewerOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   viewerBackdrop: { ...StyleSheet.absoluteFillObject },
   viewerCard: { width: '86%', maxHeight: '84%', borderWidth: 1, borderRadius: 18, overflow: 'hidden', padding: 12, gap: 10, alignItems: 'center' },

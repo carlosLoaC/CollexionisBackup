@@ -28,6 +28,11 @@ export interface TabLayerMetrics {
   setMenuExpandProgress: (p: number) => void;
   setMenuCollapsedVisualHeight: (h: number) => void;
   setMenuExtraHeight: (h: number) => void;
+  /** Global flag: when true, AppTabMenu hides itself. Used by screens
+   *  that open fullscreen overlays (negotiation sheet, etc.) so two
+   *  competing menus are never visible at the same time. */
+  menuHidden: boolean;
+  setMenuHidden: (hidden: boolean) => void;
 }
 
 const HEADER_RATIO = 0.175;
@@ -72,6 +77,7 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
   const [menuExpandProgress, setMenuExpandProgress] = useState(0);
   const [menuCollapsedVisualHeight, setMenuCollapsedVisualHeight] = useState(metrics.menuHeight);
   const [menuExtraHeight, setMenuExtraHeight] = useState(0);
+  const [menuHidden, setMenuHidden] = useState(false);
   const overlaySeqRef = useRef(0);
   const warnedOwnerIdsRef = useRef<Set<string>>(new Set());
   const [headerOverlayRegistry, setHeaderOverlayRegistry] = useState<Record<string, { content: ReactNode | null; priority: number; seq: number }>>({});
@@ -154,11 +160,13 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
       setMenuExpandProgress,
       setMenuCollapsedVisualHeight,
       setMenuExtraHeight,
+      menuHidden,
+      setMenuHidden,
     }),
     // menuProgressValue / menuVisualHeightValue are stable refs;
     // setters from useState are also stable — safe to omit from deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [clearHeaderOverlayContent, headerOverlayContent, metrics, menuCollapsedVisualHeight, menuExpandProgress, menuExtraHeight, menuVisualHeight, setHeaderOverlayContent]
+    [clearHeaderOverlayContent, headerOverlayContent, metrics, menuCollapsedVisualHeight, menuExpandProgress, menuExtraHeight, menuHidden, menuVisualHeight, setHeaderOverlayContent]
   );
 
   return <TabLayerContext.Provider value={value}>{children}</TabLayerContext.Provider>;

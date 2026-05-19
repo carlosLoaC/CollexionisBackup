@@ -3,7 +3,7 @@ import { applyOptimisticVoteUpdate } from '@/utils/voting-feed';
 import { GovernanceVotingFeedSuggestion, governanceApi } from '@collexionis/lib';
 import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { VotingList } from '@/components/features/Voting.list';
-import { VotingInspector } from '@/components/inspectors/Voting.inspector';
+import { VotingInspector } from '@/components/overlays/Voting.modal';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
@@ -85,10 +85,10 @@ export default function VotationsScreen() {
           total: nextRows.length,
           sample: nextRows[0]
             ? {
-                id: nextRows[0].id,
-                entityType: nextRows[0].entityType,
-                entityName: nextRows[0].entityName,
-                status: nextRows[0].status,
+                id: nextRows[0].Id,
+                entityType: nextRows[0].EntityType,
+                entityName: nextRows[0].EntityName,
+                status: nextRows[0].Status,
               }
             : null,
         });
@@ -140,7 +140,7 @@ export default function VotationsScreen() {
   useEffect(() => {
     if (!focusedSuggestionId || loading || rows.length === 0) return;
 
-    const target = rows.find((row) => row.id === focusedSuggestionId);
+    const target = rows.find((row) => row.Id === focusedSuggestionId);
     if (!target) {
       setError(`No se encontró la sugerencia ${focusedSuggestionId} en tu feed de votaciones.`);
       setFocusedSuggestionId(null);
@@ -175,9 +175,9 @@ export default function VotationsScreen() {
 
   const grouped = useMemo(() => {
     const openStatuses = new Set(['OPEN', 'PENDING_PUBLISHER', 'PENDING_COMMUNITY', 'PENDING_SYSTEM', 'PENDING_EXPERT']);
-    const pending = rows.filter((row) => openStatuses.has(row.status) && (row.canVote || row.isCreator));
-    const activeVoted = rows.filter((row) => openStatuses.has(row.status) && !row.canVote && !row.isCreator);
-    const closed = rows.filter((row) => !openStatuses.has(row.status));
+    const pending = rows.filter((row) => openStatuses.has(row.Status) && (row.CanVote || row.IsCreator));
+    const activeVoted = rows.filter((row) => openStatuses.has(row.Status) && !row.CanVote && !row.IsCreator);
+    const closed = rows.filter((row) => !openStatuses.has(row.Status));
     return { pending, activeVoted, closed };
   }, [rows]);
 
@@ -222,9 +222,9 @@ export default function VotationsScreen() {
               <View style={[styles.itemsGroup, { gap: Math.max(8, responsive.gap) }]}>
                 {grouped.pending.map((entry) => (
                   <VotingList
-                    key={entry.id}
+                    key={entry.Id}
                     entry={entry}
-                    busy={busySuggestionId === entry.id}
+                    busy={busySuggestionId === entry.Id}
                     onApprove={(id) => void vote(id, 'APPROVE')}
                     onReject={(id) => void vote(id, 'REJECT')}
                     onLongPress={(event) =>
@@ -233,7 +233,7 @@ export default function VotationsScreen() {
                         y: event.nativeEvent.pageY,
                       })
                     }
-                    delayLongPress={500}
+                    delayLongPress={180}
                   />
                 ))}
               </View>
@@ -257,9 +257,9 @@ export default function VotationsScreen() {
               <View style={[styles.itemsGroup, { gap: Math.max(8, responsive.gap) }]}>
                 {grouped.activeVoted.map((entry) => (
                   <VotingList
-                    key={entry.id}
+                    key={entry.Id}
                     entry={entry}
-                    busy={busySuggestionId === entry.id}
+                    busy={busySuggestionId === entry.Id}
                     onApprove={(id) => void vote(id, 'APPROVE')}
                     onReject={(id) => void vote(id, 'REJECT')}
                     onLongPress={(event) =>
@@ -268,7 +268,7 @@ export default function VotationsScreen() {
                         y: event.nativeEvent.pageY,
                       })
                     }
-                    delayLongPress={500}
+                    delayLongPress={180}
                   />
                 ))}
               </View>
@@ -292,9 +292,9 @@ export default function VotationsScreen() {
               <View style={[styles.itemsGroup, { gap: Math.max(8, responsive.gap) }]}>
                 {grouped.closed.map((entry) => (
                   <VotingList
-                    key={entry.id}
+                    key={entry.Id}
                     entry={entry}
-                    busy={busySuggestionId === entry.id}
+                    busy={busySuggestionId === entry.Id}
                     onApprove={(id) => void vote(id, 'APPROVE')}
                     onReject={(id) => void vote(id, 'REJECT')}
                     onLongPress={(event) =>
@@ -303,7 +303,7 @@ export default function VotationsScreen() {
                         y: event.nativeEvent.pageY,
                       })
                     }
-                    delayLongPress={500}
+                    delayLongPress={180}
                   />
                 ))}
               </View>

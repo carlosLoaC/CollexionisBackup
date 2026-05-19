@@ -1,29 +1,40 @@
 import { WikiActivityList } from '@/components/features/WikiActivity.list';
+import { WikiEncyclopedia } from '@/components/features/WikiEncyclopedia';
 import { CollectionSuggestForm } from '@/components/forms/CollectionSuggest.form';
+import { CollectionTagSuggestForm } from '@/components/forms/CollectionTagSuggest.form';
 import { ItemSuggestForm } from '@/components/forms/ItemSuggest.form';
 import { ItemVersionSuggestForm } from '@/components/forms/ItemVersionSuggest.form';
+import { PublisherSuggestForm } from '@/components/forms/PublisherSuggest.form';
 import { useSearch } from '@/contexts/SearchContext';
 import { useWiki } from '@/contexts/WikiContext';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { governanceApi, GovernanceAuditFeedEntry, inventoryApi } from '@collexionis/lib';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
+import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
+import { useI18n } from '@/contexts/I18nContext';
+import { useCurrencyRates } from '@/hooks/use-currency-rates';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function WikiScreen() {
 	const palette = useThemePalette();
+	const insets = useSafeAreaInsets();
+	const { t } = useI18n();
 	const { user, actorId } = useAuth();
+	const { preferredCurrency } = useCurrencyRates(user?.authUserId || user?.id || null);
 	const { suggestType, setSuggestType, query } = useSearch();
-	const { activePanel, setActivePanel } = useWiki();
+	const { activePanel, setActivePanel, entityFocus, openEntity, closeEntity } = useWiki();
 	const [feedRows, setFeedRows] = useState<GovernanceAuditFeedEntry[]>([]);
 	const [feedLoading, setFeedLoading] = useState(true);
 	const [feedRefreshing, setFeedRefreshing] = useState(false);
 	const [feedLoadingMore, setFeedLoadingMore] = useState(false);
 	const [feedError, setFeedError] = useState<string | null>(null);
 	const [feedHasMore, setFeedHasMore] = useState(true);
+	const [suggestMenuOpen, setSuggestMenuOpen] = useState(false);
 	const feedPageRef = useRef(1);
 
 	const resolvedActorId = actorId || user?.actorId || null;
@@ -52,12 +63,14 @@ export default function WikiScreen() {
 				approvedOnly: true,
 			});
 
-			const nextItems = response.items;
+			const nextItems: GovernanceAuditFeedEntry[] = Array.isArray((response as any)?.Items)
+				? (response as any).Items
+				: [];
 			if (mode === 'more') {
 				let appendedCount = 0;
 				setFeedRows((prev) => {
-					const existingIds = new Set(prev.map((row) => row.id));
-					const uniqueNextItems = nextItems.filter((row) => !existingIds.has(row.id));
+					const existingIds = new Set(prev.map((row) => row.Id));
+					const uniqueNextItems = nextItems.filter((row) => !existingIds.has(row.Id));
 					appendedCount = uniqueNextItems.length;
 					return uniqueNextItems.length > 0 ? [...prev, ...uniqueNextItems] : prev;
 				});
@@ -66,11 +79,11 @@ export default function WikiScreen() {
 					feedPageRef.current = nextPage;
 				}
 
-				setFeedHasMore(Boolean(response?.hasMore) && nextItems.length > 0 && appendedCount > 0);
+				setFeedHasMore(Boolean(response?.HasMore) && nextItems.length > 0 && appendedCount > 0);
 			} else {
 				setFeedRows(nextItems);
 				feedPageRef.current = 1;
-				setFeedHasMore(Boolean(response?.hasMore) && nextItems.length > 0);
+				setFeedHasMore(Boolean(response?.HasMore) && nextItems.length > 0);
 			}
 		} catch (e) {
 			setFeedError(e instanceof Error ? e.message : 'No se pudo cargar la actividad de Wiki');
@@ -93,15 +106,21 @@ export default function WikiScreen() {
 		return () => clearTimeout(timer);
 	}, [activePanel, loadFeed]);
 
+	useEffect(() => {
+		if (activePanel === 'entity') {
+			setSuggestMenuOpen(false);
+		}
+	}, [activePanel]);
+
 	const addCollectionToInventory = async (createdCollection: any) => {
 		if (!resolvedActorId) throw new Error('No se detectó usuario autenticado.');
-		await inventoryApi.addCollectionToInventory({ collectionId: createdCollection.id });
+		await inventoryApi.addCollectionToInventory({ collectionId: createdCollection.id, currency: preferredCurrency });
 		emitInventoryRefresh('collections');
 	};
 
 	const addItemToInventory = async (createdItem: any) => {
 		if (!resolvedActorId) throw new Error('No se detectó usuario autenticado.');
-		await inventoryApi.addItemToInventory({ itemId: createdItem.id });
+		await inventoryApi.addItemToInventory({ itemId: createdItem.id, currency: preferredCurrency });
 		emitInventoryRefresh('items');
 		emitInventoryRefresh('collections');
 		emitInventoryRefresh('wishlist');
@@ -111,67 +130,38 @@ export default function WikiScreen() {
 		if (!resolvedActorId) throw new Error('No se detectó usuario autenticado.');
 		const itemId = String(createdItemVersion?.itemId || '').trim();
 		if (!itemId) throw new Error('No se pudo resolver el item base de la version creada.');
-		await inventoryApi.addItemToInventory({ itemId });
+		await inventoryApi.addItemToInventory({ itemId, currency: preferredCurrency });
 		emitInventoryRefresh('items');
 		emitInventoryRefresh('collections');
 		emitInventoryRefresh('wishlist');
 	};
 
 	const onSuggestCreated = async () => {
+		setSuggestMenuOpen(false);
 		setActivePanel('feed');
 		await loadFeed('refresh');
 	};
 
-	if (activePanel === 'suggest') {
-		return (
-			<ApiDataTab
-				title="menu.items.Wiki"
-				loading={false}
-				header={{
-					chips: [
-						{
-							key: 'suggest',
-							icon: 'add-circle',
-							label: 'Sugerir',
-							tone: 'cta',
-						},
-						{
-							key: 'feed',
-							icon: 'checkmark-done',
-							label: 'Feed',
-							value: feedRows.length,
-							tone: 'info',
-							onPress: () => setActivePanel('feed'),
-						},
-					],
-				}}
-			>
-				<View style={styles.selectorRow}>
-					{[
-						{ key: 'collection', label: 'Colección' },
-						{ key: 'item', label: 'Item' },
-						{ key: 'itemVersion', label: 'Versión' },
-					].map((entry) => {
-						const active = suggestType === entry.key;
-						return (
-							<Pressable
-								key={entry.key}
-								onPress={() => setSuggestType(entry.key as 'collection' | 'item' | 'itemVersion')}
-								style={[
-									styles.selectorButton,
-									{
-										borderColor: active ? palette.accentGold : palette.uiListBorder,
-										backgroundColor: active ? palette.accentGold : `${palette.uiListBg}99`,
-									},
-								]}
-							>
-								<ThemedText style={[styles.selectorText, { color: active ? palette.accentForeground : palette.textSecondary }]}>{entry.label}</ThemedText>
-							</Pressable>
-						);
-					})}
-				</View>
+	const openSuggestForm = (type: 'collection' | 'item' | 'itemVersion' | 'collectionTag' | 'publisher') => {
+		setSuggestType(type);
+		setSuggestMenuOpen(false);
+		setActivePanel('suggest');
+	};
 
-				{suggestType === 'collection' ? (
+	const suggestOptions: Array<{ key: 'collection' | 'item' | 'itemVersion' | 'collectionTag' | 'publisher'; label: string }> = [
+		{ key: 'collection', label: t('suggest.titleCollection') },
+		{ key: 'item', label: t('suggest.titleItem') },
+		{ key: 'itemVersion', label: t('suggest.titleItemVersion') },
+		{ key: 'collectionTag', label: t('suggest.titleCollectionTag') },
+		{ key: 'publisher', label: t('suggest.titlePublisher') },
+	];
+
+	const safeFeedRows = Array.isArray(feedRows) ? feedRows : [];
+
+	const renderSuggestForm = () => {
+		switch (suggestType) {
+			case 'collection':
+				return (
 					<CollectionSuggestForm
 						query={query}
 						actorId={resolvedActorId}
@@ -179,25 +169,109 @@ export default function WikiScreen() {
 						onAddToInventory={addCollectionToInventory}
 						onCancel={() => setActivePanel('feed')}
 					/>
-				) : null}
-
-				{suggestType === 'item' ? (
+				);
+			case 'item':
+				return (
 					<ItemSuggestForm
 						query={query}
 						onCreateNew={onSuggestCreated}
 						onAddToInventory={addItemToInventory}
 						onCancel={() => setActivePanel('feed')}
 					/>
-				) : null}
-
-				{suggestType === 'itemVersion' ? (
+				);
+			case 'itemVersion':
+				return (
 					<ItemVersionSuggestForm
 						query={query}
 						onCreateNew={onSuggestCreated}
 						onAddToInventory={addItemVersionToInventory}
 						onCancel={() => setActivePanel('feed')}
 					/>
-				) : null}
+				);
+			case 'collectionTag':
+				return (
+					<CollectionTagSuggestForm
+						query={query}
+						onCreateNew={onSuggestCreated}
+						onCancel={() => setActivePanel('feed')}
+					/>
+				);
+			case 'publisher':
+				return (
+					<PublisherSuggestForm
+						query={query}
+						onCreateNew={onSuggestCreated}
+						onCancel={() => setActivePanel('feed')}
+					/>
+				);
+			default:
+				return null;
+		}
+	};
+
+	const suggestHeader: ContextualHeaderProps = {
+		chips: [
+			{
+				key: 'suggest',
+				icon: 'add' as const,
+				label: t('menu.items.Suggest'),
+				active: suggestMenuOpen,
+				tone: 'cta' as const,
+				onPress: () => setSuggestMenuOpen((prev) => !prev),
+			},
+		],
+	};
+
+	const suggestContextMenu = suggestMenuOpen ? (
+		<Modal transparent animationType="fade" visible onRequestClose={() => setSuggestMenuOpen(false)}>
+			<Pressable style={styles.dropdownBackdrop} onPress={() => setSuggestMenuOpen(false)}>
+				<Pressable
+					onPress={(event) => event.stopPropagation()}
+					style={[
+						styles.dropdownMenu,
+						{
+							marginTop: Math.max(insets.top + 58, 80),
+							borderColor: palette.uiListBorder,
+							backgroundColor: palette.uiListBg,
+						},
+					]}
+				>
+					{suggestOptions.map((entry) => {
+						const active = suggestType === entry.key;
+						return (
+							<Pressable
+								key={entry.key}
+								onPress={() => openSuggestForm(entry.key)}
+								style={[styles.dropdownMenuItem, { borderColor: active ? palette.uiListBorder : 'transparent' }]}
+							>
+								<ThemedText style={[styles.dropdownMenuText, { color: active ? palette.accentGold : palette.ivoryWhite }]}>
+									{entry.label}
+								</ThemedText>
+							</Pressable>
+						);
+					})}
+				</Pressable>
+			</Pressable>
+		</Modal>
+	) : null;
+
+	if (activePanel === 'entity' && entityFocus) {
+		return (
+			<ApiDataTab title="menu.items.Wiki" loading={false}>
+				<WikiEncyclopedia
+					focus={entityFocus}
+					onOpenEntity={openEntity}
+					onClose={closeEntity}
+				/>
+			</ApiDataTab>
+		);
+	}
+
+	if (activePanel === 'suggest') {
+		return (
+			<ApiDataTab title="menu.items.Wiki" loading={false} header={suggestHeader}>
+				{renderSuggestForm()}
+				{suggestContextMenu}
 			</ApiDataTab>
 		);
 	}
@@ -209,29 +283,12 @@ export default function WikiScreen() {
 			refreshing={feedRefreshing}
 			error={feedError}
 			onRefresh={() => void loadFeed('refresh')}
-			header={{
-				chips: [
-					{
-						key: 'suggest',
-						icon: 'add-circle',
-						label: 'Sugerir',
-						tone: 'cta',
-						onPress: () => setActivePanel('suggest'),
-					},
-					{
-						key: 'approved',
-						icon: 'checkmark-done',
-						label: 'Feed',
-						value: feedRows.length,
-						tone: 'info',
-					},
-				],
-			}}
+			header={suggestHeader}
 		>
-			{feedRows.map((item) => (
-				<WikiActivityList key={item.id} entry={item} />
+			{safeFeedRows.map((item) => (
+				<WikiActivityList key={item.Id} entry={item} />
 			))}
-			{feedHasMore && feedRows.length > 0 ? (
+			{feedHasMore && safeFeedRows.length > 0 ? (
 				<Pressable
 					onPress={() => {
 						if (!feedLoadingMore && !feedLoading) void loadFeed('more');
@@ -245,28 +302,41 @@ export default function WikiScreen() {
 					)}
 				</Pressable>
 			) : null}
+			{suggestContextMenu}
 		</ApiDataTab>
 	);
 }
 
 const styles = StyleSheet.create({
-	selectorRow: {
-		flexDirection: 'row',
-		gap: 8,
-		flexWrap: 'wrap',
-		justifyContent: 'center',
+	dropdownBackdrop: {
+		flex: 1,
+		backgroundColor: 'transparent',
+		paddingHorizontal: 14,
+		alignItems: 'flex-end',
 	},
-	selectorButton: {
+	dropdownMenu: {
 		borderWidth: 1,
-		borderRadius: 10,
+		borderRadius: 16,
 		paddingVertical: 10,
 		paddingHorizontal: 8,
-		alignItems: 'center',
-		minWidth: 108,
+		gap: 8,
+		minWidth: 220,
+		maxWidth: 280,
+		shadowColor: '#000',
+		shadowOpacity: 0.18,
+		shadowRadius: 18,
+		shadowOffset: { width: 0, height: 10 },
+		elevation: 14,
 	},
-	selectorText: {
-		fontSize: 12,
-		fontWeight: '700',
+	dropdownMenuItem: {
+		borderWidth: 1,
+		borderRadius: 12,
+		paddingVertical: 10,
+		paddingHorizontal: 12,
+	},
+	dropdownMenuText: {
+		fontSize: 13,
+		fontWeight: '600',
 	},
 	loadMoreBtn: {
 		marginTop: 8,

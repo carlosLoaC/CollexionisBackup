@@ -95,7 +95,7 @@ export class FriendsService {
 
   async listFriends(actorId: string, page = 1, limit = 20) {
     const skip = (page - 1) * limit;
-    return this.prisma.friendship.findMany({
+    const friendships = await this.prisma.friendship.findMany({
       where: {
         Status: FriendshipStatus.ACCEPTED,
         OR: [{ FromUserId: actorId }, { ToUserId: actorId }],
@@ -103,6 +103,27 @@ export class FriendsService {
       skip,
       take: limit,
       orderBy: { UpdatedAt: 'desc' },
+    });
+    if (friendships.length === 0) return [];
+    const otherIds = Array.from(
+      new Set(friendships.map((f) => (f.FromUserId === actorId ? f.ToUserId : f.FromUserId))),
+    );
+    const actors = await this.prisma.actor.findMany({
+      where: { id: { in: otherIds } },
+      select: { id: true, nickname: true, profile: { select: { displayName: true, avatarUrl: true } } },
+    });
+    const byId = new Map(actors.map((a) => [a.id, a]));
+    return friendships.map((f) => {
+      const otherId = f.FromUserId === actorId ? f.ToUserId : f.FromUserId;
+      const a = byId.get(otherId);
+      return {
+        friendshipId: f.Id,
+        actorId: otherId,
+        nickname: a?.nickname ?? null,
+        displayName: a?.profile?.displayName ?? a?.nickname ?? null,
+        avatarUrl: a?.profile?.avatarUrl ?? null,
+        since: f.UpdatedAt,
+      };
     });
   }
 
