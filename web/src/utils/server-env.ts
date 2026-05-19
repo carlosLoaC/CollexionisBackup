@@ -25,6 +25,7 @@ const PROD_DEFAULTS: Record<string, string> = {
   TRADING_SERVICE_URL: 'https://collexionis-trading-qosb.onrender.com',
   SOCIAL_SERVICE_URL: 'https://collexionis-social-xsc9.onrender.com',
   NOTIFICATIONS_SERVICE_URL: 'https://collexionis-notifications-v55k.onrender.com',
+  AUTOMATICS_SERVICE_URL: 'https://collexionis-automatics-jckz.onrender.com',
 };
 
 function requireUrl(name: string, fallback: string): string {
@@ -97,4 +98,8 @@ export function getSocialServiceUrl(): string {
 
 export function getNotificationsServiceUrl(): string {
   return requireUrl('NOTIFICATIONS_SERVICE_URL', devFallback(3010));
+}
+
+export function getAutomaticsServiceUrl(): string {
+  return requireUrl('AUTOMATICS_SERVICE_URL', devFallback(3012));
 }

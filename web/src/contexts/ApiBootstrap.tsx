@@ -22,6 +22,7 @@ export function ApiBootstrap() {
       profile: '/api/profile',
       social: '/api/social',
       storage: '/api/storage',
+      automatics: '/api/administration',
     });
 
     // Web BFF injects Authorization from HttpOnly cookies; do not attach tokens from JS.

@@ -62,6 +62,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				Roles: 'Roles',
 				Permissions: 'Permisos',
 				Health: 'Salud',
+				SystemSettings: 'Configuración sistema',
 			},
 		},
 		settings: {
@@ -383,6 +384,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				Roles: 'Roles',
 				Permissions: 'Permissions',
 				Health: 'Health',
+				SystemSettings: 'System settings',
 			},
 		},
 		settings: {
@@ -704,6 +706,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				Roles: 'Funções',
 				Permissions: 'Permissões',
 				Health: 'Saúde',
+				SystemSettings: 'Configurações do sistema',
 			},
 		},
 		settings: {

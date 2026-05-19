@@ -182,6 +182,9 @@ function getSystemKeyForProxy(apiPathPrefix?: string): string | undefined {
       return process.env.SOCIAL_SYSTEM_API_KEY || process.env.SYSTEM_API_KEY;
     case 'notifications':
       return process.env.NOTIFICATIONS_SYSTEM_API_KEY || process.env.SYSTEM_API_KEY;
+    case 'administration':
+    case 'automatics':
+      return process.env.AUTOMATICS_SYSTEM_API_KEY || process.env.SYSTEM_API_KEY;
     default:
       return process.env.SYSTEM_API_KEY;
   }

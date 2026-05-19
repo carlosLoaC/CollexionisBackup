@@ -18,5 +18,6 @@ export * from './social.api';
 export * from './storage.api';
 export * from './trading.api';
 export * from './wiki.api';
+export * from './administration.api';
 
 

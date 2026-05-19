@@ -36,6 +36,7 @@ export function SystemSidebarMenu({ open: _open }: SystemSidebarMenuProps) {
     { key: 'Permissions', href: '/System/Permissions', icon: Users },
     { key: 'Reports', href: '/System/Reports', icon: Archive },
     { key: 'Health', href: '/System/Health', icon: BarChart3 },
+    { key: 'SystemSettings', href: '/System/Settings', icon: Settings },
     { key: 'Settings', href: '/settings', icon: Settings },
   ].map(element => ({
     ...element,
