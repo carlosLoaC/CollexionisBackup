@@ -21,24 +21,68 @@ import { PrismaService } from './prisma.service';
  *  - The first report on a given (EntityType, EntityId, Reason) tuple stays PENDING.
  *  - Subsequent reports on the same tuple do NOT create new rows; they bump the
  *    AggregateCount on the canonical PENDING row (anti-spam + signal aggregation).
- *  - Once AggregateCount reaches `COMMUNITY_THRESHOLD`, the row is escalated to
+ *  - Once AggregateCount reaches `community_threshold`, the row is escalated to
  *    `ESCALATED_COMMUNITY`.
- *  - At `EXPERT_THRESHOLD`, it is escalated to `ESCALATED_EXPERT`.
+ *  - At `expert_threshold`, it is escalated to `ESCALATED_EXPERT`.
  *  - A reporter may CANCEL their own report only while it's still PENDING and
  *    AggregateCount === 1 (otherwise other people are co-signing the report and
  *    a unilateral cancel would erase their voice).
+ *
+ * Thresholds are stored in SystemSetting and refreshed every 30s.
  */
-const COMMUNITY_THRESHOLD = 3;
-const EXPERT_THRESHOLD = 10;
+const DEFAULT_COMMUNITY_THRESHOLD = 3;
+const DEFAULT_EXPERT_THRESHOLD = 10;
+const DEFAULT_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const DEFAULT_RATE_LIMIT_MAX = 5;
+const REPORT_CONFIG_TTL_MS = 30_000;
 
-const REPORTS_RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const REPORTS_RATE_LIMIT_MAX = 5;
+type ReportConfig = {
+  communityThreshold: number;
+  expertThreshold: number;
+  rateLimitWindowMs: number;
+  rateLimitMax: number;
+};
 
 @Injectable()
 export class ContentReportService {
   private readonly logger = new Logger(ContentReportService.name);
+  private configCache: ReportConfig | null = null;
+  private configCacheAt = 0;
 
   constructor(private readonly prisma: PrismaService) {}
+
+  private async getConfig(): Promise<ReportConfig> {
+    const now = Date.now();
+    if (this.configCache && now - this.configCacheAt < REPORT_CONFIG_TTL_MS) {
+      return this.configCache;
+    }
+    const readNumber = async (key: string, fallback: number): Promise<number> => {
+      try {
+        const row = await this.prisma.systemSetting.findUnique({
+          where: { key },
+          select: { value: true },
+        });
+        const parsed = Number(row?.value ?? fallback);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    const [community, expert, windowSec, max] = await Promise.all([
+      readNumber('governance.reports.community_threshold', DEFAULT_COMMUNITY_THRESHOLD),
+      readNumber('governance.reports.expert_threshold', DEFAULT_EXPERT_THRESHOLD),
+      readNumber('governance.reports.rate_limit_window_seconds', DEFAULT_RATE_LIMIT_WINDOW_MS / 1000),
+      readNumber('governance.reports.rate_limit_max_per_window', DEFAULT_RATE_LIMIT_MAX),
+    ]);
+    this.configCache = {
+      communityThreshold: Math.floor(community),
+      expertThreshold: Math.floor(expert),
+      rateLimitWindowMs: Math.floor(windowSec * 1000),
+      rateLimitMax: Math.floor(max),
+    };
+    this.configCacheAt = now;
+    return this.configCache;
+  }
 
   async create(
     dto: CreateContentReportDto,
@@ -47,6 +91,7 @@ export class ContentReportService {
     if (!reporterActorId) {
       throw new ForbiddenException('Reporter actor id is required');
     }
+    const config = await this.getConfig();
     if (dto.Reason === ContentReportReason.COPY_OF_ORIGINAL) {
       if (!dto.OriginalEntityId || !dto.OriginalEntityType) {
         throw new BadRequestException(
@@ -58,16 +103,17 @@ export class ContentReportService {
       }
     }
 
-    // Anti-spam: cap reports per actor per minute.
+    // Anti-spam: cap reports per actor per window.
     const recentByActor = await this.prisma.contentReport.count({
       where: {
         ReporterActorId: reporterActorId,
-        CreatedAt: { gte: new Date(Date.now() - REPORTS_RATE_LIMIT_WINDOW_MS) },
+        CreatedAt: { gte: new Date(Date.now() - config.rateLimitWindowMs) },
       },
     });
-    if (recentByActor >= REPORTS_RATE_LIMIT_MAX) {
+    if (recentByActor >= config.rateLimitMax) {
+      const windowSec = Math.round(config.rateLimitWindowMs / 1000);
       throw new ForbiddenException(
-        `Rate limit exceeded: max ${REPORTS_RATE_LIMIT_MAX} reports per minute`,
+        `Rate limit exceeded: max ${config.rateLimitMax} reports per ${windowSec}s`,
       );
     }
 
@@ -89,7 +135,7 @@ export class ContentReportService {
       }
 
       const nextCount = ((existing as any).AggregateCount || 1) + 1;
-      const nextStatus = this.deriveStatusFromCount(nextCount, (existing as any).Status);
+      const nextStatus = this.deriveStatusFromCount(nextCount, (existing as any).Status, config);
       const updated = await this.prisma.contentReport.update({
         where: { Id: (existing as any).Id },
         data: {
@@ -206,9 +252,13 @@ export class ContentReportService {
     return this.toResponse(updated);
   }
 
-  private deriveStatusFromCount(count: number, currentStatus: string): ContentReportStatus {
-    if (count >= EXPERT_THRESHOLD) return ContentReportStatus.ESCALATED_EXPERT;
-    if (count >= COMMUNITY_THRESHOLD) return ContentReportStatus.ESCALATED_COMMUNITY;
+  private deriveStatusFromCount(
+    count: number,
+    currentStatus: string,
+    config: ReportConfig,
+  ): ContentReportStatus {
+    if (count >= config.expertThreshold) return ContentReportStatus.ESCALATED_EXPERT;
+    if (count >= config.communityThreshold) return ContentReportStatus.ESCALATED_COMMUNITY;
     return (currentStatus as ContentReportStatus) || ContentReportStatus.PENDING;
   }
 

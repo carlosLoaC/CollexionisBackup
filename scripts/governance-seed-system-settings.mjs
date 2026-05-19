@@ -87,6 +87,30 @@ const SETTINGS = [
     category: 'automatics',
     description: 'Minutes between automatics governance cycles (vote-closure + alignment).',
   },
+  {
+    key: 'governance.reports.community_threshold',
+    value: '3',
+    category: 'governance',
+    description: 'AggregateCount that escalates a ContentReport to ESCALATED_COMMUNITY.',
+  },
+  {
+    key: 'governance.reports.expert_threshold',
+    value: '10',
+    category: 'governance',
+    description: 'AggregateCount that escalates a ContentReport to ESCALATED_EXPERT.',
+  },
+  {
+    key: 'governance.reports.rate_limit_window_seconds',
+    value: '60',
+    category: 'governance',
+    description: 'Rolling window (seconds) for the per-actor report rate limit.',
+  },
+  {
+    key: 'governance.reports.rate_limit_max_per_window',
+    value: '5',
+    category: 'governance',
+    description: 'Maximum reports a single actor can file per rate-limit window.',
+  },
 ];
 
 async function main() {
