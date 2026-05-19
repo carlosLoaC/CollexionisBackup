@@ -129,6 +129,60 @@ export const governanceApi = {
 			credentials: 'include',
 		});
 	},
+
+	async getSystemDecisionQueue(options?: { page?: number; limit?: number }): Promise<GovernanceSuggestion[]> {
+		const params = new URLSearchParams();
+		if (Number.isFinite(Number(options?.page)) && Number(options?.page) > 0) {
+			params.set('Page', String(Math.trunc(Number(options?.page))));
+		}
+		if (Number.isFinite(Number(options?.limit)) && Number(options?.limit) > 0) {
+			params.set('Limit', String(Math.trunc(Number(options?.limit))));
+		}
+		const suffix = params.toString();
+		return httpClient.get<GovernanceSuggestion[]>(
+			`${base()}/suggestions/queue/system${suffix ? `?${suffix}` : ''}`,
+			{ credentials: 'include' },
+		);
+	},
+
+	async getExpertDecisionQueue(options?: { page?: number; limit?: number }): Promise<GovernanceSuggestion[]> {
+		const params = new URLSearchParams();
+		if (Number.isFinite(Number(options?.page)) && Number(options?.page) > 0) {
+			params.set('Page', String(Math.trunc(Number(options?.page))));
+		}
+		if (Number.isFinite(Number(options?.limit)) && Number(options?.limit) > 0) {
+			params.set('Limit', String(Math.trunc(Number(options?.limit))));
+		}
+		const suffix = params.toString();
+		return httpClient.get<GovernanceSuggestion[]>(
+			`${base()}/suggestions/queue/expert${suffix ? `?${suffix}` : ''}`,
+			{ credentials: 'include' },
+		);
+	},
+
+	async systemDecide(
+		suggestionId: string,
+		decision: 'APPROVE' | 'REJECT' | 'ESCALATE_EXPERT',
+		reasoning?: string,
+	): Promise<{ success: boolean }> {
+		return httpClient.post<{ success: boolean }>(
+			`${base()}/suggestions/${suggestionId}/system-decide`,
+			{ decision, reasoning },
+			{ credentials: 'include' },
+		);
+	},
+
+	async expertDecide(
+		suggestionId: string,
+		decision: 'APPROVE' | 'REJECT',
+		reasoning?: string,
+	): Promise<{ success: boolean }> {
+		return httpClient.post<{ success: boolean }>(
+			`${base()}/suggestions/${suggestionId}/expert-decide`,
+			{ decision, reasoning },
+			{ credentials: 'include' },
+		);
+	},
 };
 
 export type WikiMergeEntityType =
