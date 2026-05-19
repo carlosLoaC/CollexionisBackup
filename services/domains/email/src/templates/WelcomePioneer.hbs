@@ -1,89 +1,100 @@
-<!-- subject: Bienvenido, Coleccionista Pionero -->
 <!DOCTYPE html>
-<html lang="es" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-  <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="x-apple-disable-message-reformatting">
-    <title>Bienvenido, Coleccionista Pionero</title>
-  </head>
-  <body style="margin:0; padding:0; background-color:#f4f6f8;">
-    <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">Tu activación como pionero está lista. Entra a Collexionis y accede a la beta de Android.</div>
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f4f6f8; margin:0; padding:0; width:100%;">
-      <tr>
-        <td align="center" style="padding:28px 12px;">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%; max-width:600px; background-color:#ffffff; border:1px solid #e3e8ee; border-radius:14px; overflow:hidden;">
-            <tr>
-              <td align="center" style="padding:24px 28px 12px; background:#ffffff; border-bottom:1px solid #edf1f5;">
-                <img src="{{brandLogoUrl}}" alt="Collexionis" width="78" height="78" style="display:block; width:78px; height:78px; margin:0 auto 10px; border:0; outline:none; text-decoration:none;">
-                <div style="font-family:Georgia, 'Times New Roman', serif; font-size:26px; line-height:32px; font-weight:700; color:#121a24; letter-spacing:0.08em; text-transform:uppercase;">Collexionis</div>
-                <div style="font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:20px; color:#7a6a36; margin-top:4px; letter-spacing:0.18em; text-transform:uppercase;">Programa Pionero</div>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:28px; font-family:Arial, Helvetica, sans-serif; color:#243041;">
-                <div style="font-size:24px; line-height:31px; font-weight:700; color:#101822; margin:0 0 14px;">Hola {{name}},</div>
-                <div style="font-size:16px; line-height:25px; color:#3a495b; margin:0 0 18px;">Tu activación como pionero ya está completa. Desde este momento formas parte del círculo fundador de Collexionis.</div>
-                <div style="font-size:15px; line-height:24px; color:#4b5d72; margin:0 0 18px;">
-                  Beneficios activos:
-                  <br>1. Insignia Pionero permanente en tu perfil.
-                  <br>2. {{pioneerMonthlyTokens}} tokens de escáner al mes.
-                  <br>3. Acceso anticipado a nuevas funciones.
-                  <br>4. Prioridad en feedback de producto.
-                </div>
-                {{#if hasPlayActivationUrl}}
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 12px;">
-                  <tr>
-                    <td align="center" bgcolor="#165b2c" style="background-color:#165b2c; border-radius:8px;">
-                      <!--[if mso]>
-                      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{playActivationUrl}}" style="height:48px;v-text-anchor:middle;width:300px;" arcsize="8%" stroke="f" fillcolor="#165b2c">
-                        <w:anchorlock/>
-                        <center style="color:#ffffff;font-family:Arial, Helvetica, sans-serif;font-size:15px;font-weight:bold;">Activar Beta Android en Google Play</center>
-                      </v:roundrect>
-                      <![endif]-->
-                      <!--[if !mso]><!-- -->
-                      <a href="{{playActivationUrl}}" style="display:inline-block; padding:14px 26px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:20px; font-weight:700; color:#ffffff; text-decoration:none; background-color:#165b2c; border-radius:8px;">Activar Beta Android en Google Play</a>
-                      <!--<![endif]-->
-                    </td>
-                  </tr>
-                </table>
-                <div style="font-size:13px; line-height:20px; color:#5b6d82; text-align:center; margin-bottom:14px;">Este enlace es tu acceso directo al programa de pruebas cerrado.</div>
-                {{/if}}
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 14px;">
-                  <tr>
-                    <td align="center" bgcolor="#103a66" style="background-color:#103a66; border-radius:8px;">
-                      <!--[if mso]>
-                      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{dashboardUrl}}" style="height:48px;v-text-anchor:middle;width:260px;" arcsize="8%" stroke="f" fillcolor="#103a66">
-                        <w:anchorlock/>
-                        <center style="color:#ffffff;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:bold;">Ir a mi Dashboard</center>
-                      </v:roundrect>
-                      <![endif]-->
-                      <!--[if !mso]><!-- -->
-                      <a href="{{dashboardUrl}}" style="display:inline-block; padding:14px 28px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:20px; font-weight:700; color:#ffffff; text-decoration:none; background-color:#103a66; border-radius:8px;">Ir a mi Dashboard</a>
-                      <!--<![endif]-->
-                    </td>
-                  </tr>
-                </table>
-                {{#if hasPlayStoreUrl}}
-                <div style="font-size:14px; line-height:22px; color:#4b5d72; text-align:center;">También puedes ver la app pública en Play Store:</div>
-                <div style="text-align:center; margin-top:4px;">
-                  <a href="{{playStoreUrl}}" style="font-size:14px; color:#103a66; text-decoration:underline; font-family:Arial, Helvetica, sans-serif;">Collexionis en Google Play</a>
-                </div>
-                {{/if}}
-              </td>
-            </tr>
-            <tr>
-              <td align="center" style="padding:20px 28px 26px; background-color:#f8fafc; border-top:1px solid #edf1f5; font-family:Arial, Helvetica, sans-serif;">
-                <div style="font-family:Georgia, 'Times New Roman', serif; font-size:18px; line-height:24px; font-weight:700; color:#121a24; letter-spacing:0.08em; text-transform:uppercase;">Collexionis</div>
-                <div style="font-size:12px; line-height:20px; color:#708196; margin-top:4px;">Programa pionero activo</div>
-                <div style="font-size:12px; line-height:20px; color:#708196; margin-top:4px;">© 2026 Collexionis. Todos los derechos reservados.</div>
-                <div style="font-size:12px; line-height:20px; color:#708196; margin-top:4px;">Soporte: <a href="mailto:{{supportEmail}}" style="color:#103a66; text-decoration:underline;">{{supportEmail}}</a></div>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bienvenido Pionero - Collexionis</title>
+</head>
+<body style="margin:0;padding:0;background:#0b1420;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b1420">
+  <tr>
+    <td align="center" style="padding:40px 16px;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="1" bordercolor="#1f3047" bgcolor="#111827" style="max-width:600px;">
+
+        <!-- HEADER: Logo left, Wordmark+Slogan right -->
+        <tr>
+          <td bgcolor="#0f1e33" style="border-bottom:1px solid #1f3250;padding:40px 32px;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td width="70" valign="top">
+                  <img src="{{brandLogoUrl}}" alt="" width="48" height="48" style="display:block;border:0;" />
+                </td>
+                <td width="10">&nbsp;</td>
+                <td valign="top">
+                  <img src="{{brandWordmarkUrl}}" alt="Collexionis" width="140" style="display:block;width:140px;max-width:100%;border:0;" />
+                  <div style="margin-top:4px;font-size:9px;color:#8a7a5e;font-family:Arial,Helvetica,sans-serif;font-weight:bold;letter-spacing:2px;">
+                    DE COLECCIONISTAS, PARA COLECCIONISTAS.
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- BODY -->
+        <tr>
+          <td bgcolor="#111827" style="padding:40px 40px 32px;font-family:Arial,Helvetica,sans-serif;color:#9db2c8;font-size:15px;line-height:1.7;">
+
+            <h1 style="margin:0 0 8px;font-size:22px;font-weight:bold;color:#e8edf4;line-height:1.3;">&#161;Bienvenido al c&iacute;rculo Pionero, {{name}}!</h1>
+            <p style="margin:0 0 28px;font-size:13px;color:#c9b57b;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">COLECCIONISTA PIONERO &middot; COLLEXIONIS</p>
+
+            <p style="margin:0 0 20px;">
+              Eres uno de los primeros en unirte a Collexionis. Tu lugar como Pionero te otorga acceso anticipado, reconocimiento permanente en la plataforma y beneficios exclusivos reservados para quienes creyeron desde el principio.
+            </p>
+
+            {{#if pioneerMonthlyTokens}}
+            <p style="margin:0 0 20px;">
+              Como Pionero recibir&aacute;s <strong style="color:#e8edf4;">{{pioneerMonthlyTokens}} CX tokens</strong> mensuales mientras mantengas tu suscripci&oacute;n activa.
+            </p>
+            {{/if}}
+
+            <p style="margin:0 0 32px;">
+              El mercado de coleccionistas m&aacute;s aut&eacute;ntico de Latinoam&eacute;rica lo construimos juntos.
+            </p>
+
+            <!-- CTA: WhatsApp only for pioneers who explicitly opted in -->
+            {{#if whatsappGroupUrl}}
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;">
+              <tr>
+                <td valign="middle">
+                  <table cellpadding="0" cellspacing="0" border="0" width="100%">
+                    <tr>
+                      <td bgcolor="#0d3a2a" style="padding:16px 20px;border:1px solid #1a4d3a;border-radius:6px;text-align:center;">
+                        <a href="{{whatsappGroupUrl}}" target="_blank" style="display:inline-block;font-size:13px;font-weight:bold;color:#5fd86a;text-decoration:none;letter-spacing:0.5px;">
+                          💬 Únete a WhatsApp<br />
+                          <span style="font-size:11px;font-weight:normal;">Grupo Pioneros</span>
+                        </a>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+            {{/if}}
+
+          </td>
+        </tr>
+
+        <!-- FOOTER -->
+        <tr>
+          <td bgcolor="#0a1629" style="border-top:2px solid #1a3a5e;padding:40px 40px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#4a6a88;line-height:1.6;text-align:center;">
+            <div style="border-top:1px solid #1f3a54;padding-top:24px;margin-bottom:20px;"></div>
+            
+            <p style="margin:0 0 8px;">
+              <span style="font-size:13px;color:#c9b57b;font-weight:bold;letter-spacing:0.5px;">SOPORTE</span><br />
+              <a href="mailto:{{supportEmail}}" style="color:#8b9dc3;text-decoration:none;font-size:12px;">{{supportEmail}}</a>
+            </p>
+            
+            <p style="margin:20px 0 0;font-size:10px;color:#5a7a98;line-height:1.8;letter-spacing:0.3px;">
+              <a href="https://collexionis.com" target="_blank" style="color:#c9b57b;text-decoration:none;font-weight:bold;">Collexionis.com</a> &nbsp;&nbsp;|&nbsp;&nbsp; &copy; 2026 Collexionis<br />
+              Collexionis y sus signos distintivos est&aacute;n protegidos por la legislaci&oacute;n de propiedad intelectual aplicable.
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
 </html>

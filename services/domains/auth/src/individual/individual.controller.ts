@@ -73,6 +73,21 @@ export class IndividualController {
     private readonly complianceAdminService: ComplianceAdminService,
   ) {}
 
+  @Post('pioneer-lead')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Captura de email de interesado sin crear cuenta (landing page)' })
+  async capturePioneerLead(
+    @Body() body: {
+      email: string;
+      whatsappPhone?: string;
+      whatsappConsent?: boolean;
+      source?: string;
+      locale?: string;
+    },
+  ) {
+    return this.individualService.capturePioneerLead(body);
+  }
+
   @Post('signup')
   @ApiOperation({ summary: 'Registrar usuario individual (collector/seller) en Supabase y crear actor' })
   async signUp(

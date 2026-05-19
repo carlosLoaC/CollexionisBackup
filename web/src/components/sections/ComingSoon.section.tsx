@@ -11,6 +11,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
+import { useState } from 'react';
 
 import { useI18n } from '@/contexts/I18nProvider';
 import { brandFont, uiFont } from '@/components/shell/brand-font';
@@ -302,6 +303,8 @@ function PanelSentido({ t }: { t: (k: string) => string }) {
 /* ─────────────── Panel 3 — Acceso ─────────────── */
 
 function PanelAcceso({ t }: { t: (k: string) => string }) {
+  const [isRegisterDialogOpen, setIsRegisterDialogOpen] = useState(false);
+
   // P.A.C.E. philosophy pillars (recovered from production copy).
   const philosophy = [
     { label: 'Personas primero', desc: 'Diseñamos para decisiones humanas, no para métricas vacías.' },
@@ -392,11 +395,12 @@ function PanelAcceso({ t }: { t: (k: string) => string }) {
                 {t('landing.finalCta.title')}
               </h2>
 
-              <div className="flex flex-col items-center gap-2 pt-2 sm:pt-2.5">
-                <Dialog>
+                <div className="flex flex-col items-center gap-2 pt-2 sm:pt-2.5">
+                  <Dialog open={isRegisterDialogOpen} onOpenChange={setIsRegisterDialogOpen}>
                   <DialogTrigger asChild>
                     <button
                       type="button"
+                      onClick={() => setIsRegisterDialogOpen(true)}
                       className={[
                         uiFont.className,
                         'group inline-flex items-center justify-center gap-2 rounded-2xl',

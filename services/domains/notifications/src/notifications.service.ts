@@ -1,7 +1,7 @@
 import {
-    GovernanceNotificationResponseDto,
     UpdateGovernanceNotificationStatusDto,
 } from '@collexionis/lib/dtos';
+import { GovernanceNotification } from '@collexionis/lib/contracts';
 import {
     NotificationStatus,
     NotificationType,
@@ -155,8 +155,10 @@ export class NotificationsService {
     notificationId: string,
     recipientId: string,
     dto: UpdateGovernanceNotificationStatusDto,
-  ): Promise<GovernanceNotificationResponseDto> {
-    if (![NotificationStatus.READ, NotificationStatus.ARCHIVED].includes(dto.status as NotificationStatus)) {
+  ): Promise<GovernanceNotification> {
+    const statusPayload = dto as unknown as { status?: string; Status?: string };
+    const targetStatus = (statusPayload.status ?? statusPayload.Status) as NotificationStatus;
+    if (![NotificationStatus.READ, NotificationStatus.ARCHIVED].includes(targetStatus)) {
       throw new BadRequestException('Unsupported notification status transition');
     }
 
@@ -176,17 +178,17 @@ export class NotificationsService {
     const updated = await this.prisma.notification.update({
       where: { id: notificationId },
       data: {
-        status: dto.status as any,
-        readAt: dto.status === NotificationStatus.READ ? new Date() : existing.readAt,
-        archivedAt: dto.status === NotificationStatus.ARCHIVED ? new Date() : existing.archivedAt,
+        status: targetStatus as any,
+        readAt: targetStatus === NotificationStatus.READ ? new Date() : existing.readAt,
+        archivedAt: targetStatus === NotificationStatus.ARCHIVED ? new Date() : existing.archivedAt,
       },
     });
 
-    this.logger.log(`Notification ${notificationId} updated to ${dto.status}`);
+    this.logger.log(`Notification ${notificationId} updated to ${targetStatus}`);
     return this.toResponseDto(updated);
   }
 
-  private toResponseDto(item: any): GovernanceNotificationResponseDto {
+  private toResponseDto(item: any): GovernanceNotification {
     return {
       id: item.id,
       suggestionId: item.suggestionId || null,

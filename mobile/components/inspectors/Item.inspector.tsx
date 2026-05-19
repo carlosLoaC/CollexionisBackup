@@ -819,15 +819,37 @@ export function ItemInspector({
             </View>
 
             {hasMultipleCopies && (
-              <Animated.View style={[styles.copyNav, { backgroundColor: withAlpha(palette.collectorSurfaceSoft, 0.68), opacity: headerOverlayOpacityAnim }]} pointerEvents={imageExpanded ? 'none' : 'auto'}>
-                <TouchableOpacity onPress={() => cycleCopy('prev')} style={styles.copyButton} disabled={isLoading}>
-                  <Ionicons name="chevron-back" size={16} color={palette.ivoryWhite} />
-                </TouchableOpacity>
-                <Text style={[styles.copyLabel, { color: palette.ivoryWhite }]}>{copyIndex + 1}/{copies.length}</Text>
-                <TouchableOpacity onPress={() => cycleCopy('next')} style={styles.copyButton} disabled={isLoading}>
-                  <Ionicons name="chevron-forward" size={16} color={palette.ivoryWhite} />
-                </TouchableOpacity>
-              </Animated.View>
+              <>
+                {/* Large translucent chevrons overlaid on the image sides for
+                    quick copy navigation. Kept low-opacity so they don't
+                    fight the image visually. */}
+                <Animated.View
+                  style={[styles.copyEdgeNavLeft, { opacity: headerOverlayOpacityAnim }]}
+                  pointerEvents={imageExpanded ? 'none' : 'auto'}
+                >
+                  <TouchableOpacity
+                    onPress={() => cycleCopy('prev')}
+                    disabled={isLoading}
+                    style={[styles.copyEdgeButton, { backgroundColor: withAlpha(palette.obsidianBlack, 0.28) }]}
+                    hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}
+                  >
+                    <Ionicons name="chevron-back" size={32} color={withAlpha(palette.ivoryWhite, 0.82)} />
+                  </TouchableOpacity>
+                </Animated.View>
+                <Animated.View
+                  style={[styles.copyEdgeNavRight, { opacity: headerOverlayOpacityAnim }]}
+                  pointerEvents={imageExpanded ? 'none' : 'auto'}
+                >
+                  <TouchableOpacity
+                    onPress={() => cycleCopy('next')}
+                    disabled={isLoading}
+                    style={[styles.copyEdgeButton, { backgroundColor: withAlpha(palette.obsidianBlack, 0.28) }]}
+                    hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}
+                  >
+                    <Ionicons name="chevron-forward" size={32} color={withAlpha(palette.ivoryWhite, 0.82)} />
+                  </TouchableOpacity>
+                </Animated.View>
+              </>
             )}
 
           </Animated.View>
@@ -1302,9 +1324,9 @@ export function ItemInspector({
             style={[styles.titlesFloating, { top: titlesTopAnim }]}
             pointerEvents="none"
           >
-            {nickname ? (
+            {hasMultipleCopies || nickname ? (
               <Text style={[styles.headerBannerPrimary, { color: withAlpha(palette.ivoryWhite, imageExpanded ? 0.95 : 0.8), fontFamily: Fonts.sans }]} numberOfLines={1}>
-                {nickname}
+                {hasMultipleCopies ? `(${copyIndex + 1}/${copies.length}) ` : ''}{nickname}
               </Text>
             ) : null}
             <View style={[styles.headerRule, { backgroundColor: withAlpha(palette.pastelGold, 0.52) }]} />
@@ -1498,10 +1520,13 @@ const styles = StyleSheet.create({
   headerBannerPrimary: { fontSize: 10, letterSpacing: 2.6, textTransform: 'uppercase' },
   headerBannerSecondary: { fontSize: 13, letterSpacing: 0.35, textTransform: 'uppercase' },
   headerMetaLine: { fontSize: 11, letterSpacing: 0.35 },
-  headerRule: { width: 36, height: 1.5, borderRadius: 99 },
+  headerRule: { width: 84, height: 1.5, borderRadius: 99 },
   copyNav: { position: 'absolute', right: 14, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 14 },
   copyButton: { paddingHorizontal: 3, paddingVertical: 2 },
   copyLabel: { fontSize: 11, fontWeight: '600' },
+  copyEdgeNavLeft: { position: 'absolute', left: 0, top: 72, bottom: 80, width: 64, justifyContent: 'center', alignItems: 'flex-start', paddingLeft: 6 },
+  copyEdgeNavRight: { position: 'absolute', right: 0, top: 72, bottom: 80, width: 64, justifyContent: 'center', alignItems: 'flex-end', paddingRight: 6 },
+  copyEdgeButton: { width: 44, height: 64, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
   closeBtn: { position: 'absolute', top: 12, right: 12, width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   closeBtnElevated: { position: 'relative', top: 0, right: 0, width: 38, height: 38, borderRadius: 19 },
   stickyActions: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 8, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.06)' },

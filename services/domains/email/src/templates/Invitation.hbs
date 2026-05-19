@@ -1,50 +1,82 @@
-<!-- subject: {{invitedBy}} te invita a colaborar en {{actorName}} -->
 <!DOCTYPE html>
-<html lang="es" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-  <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="x-apple-disable-message-reformatting">
-    <title>Invitacion a colaborar</title>
-  </head>
-  <body style="margin:0; padding:0; background-color:#0b1420;">
-    <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">{{invitedBy}} te invito a colaborar en {{actorName}} como {{role}}.</div>
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#0b1420; margin:0; padding:0; width:100%;">
-      <tr>
-        <td align="center" style="padding:24px 12px;">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%; max-width:600px; background-color:#111b29; border:1px solid #203247;">
-            <tr>
-              <td style="padding:32px; font-family:Arial, Helvetica, sans-serif; color:#e8edf2;">
-                <div style="font-family:Georgia, 'Times New Roman', serif; font-size:28px; line-height:34px; font-weight:bold; color:#e6d8a8; margin-bottom:18px;">Invitacion a colaborar</div>
-                <div style="font-size:15px; line-height:24px; color:#c2ccd6; margin-bottom:18px;">Hola {{email}},</div>
-                <div style="font-size:15px; line-height:24px; color:#c2ccd6; margin-bottom:22px;"><strong style="color:#ffffff;">{{invitedBy}}</strong> te invita a colaborar en <strong style="color:#f0d98d;">{{actorName}}</strong> como <strong style="color:#ffffff;">{{role}}</strong>.</div>
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 24px;">
-                  <tr>
-                    <td align="center" bgcolor="#0b313c" style="background-color:#0b313c;">
-                      <!--[if mso]>
-                      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{acceptUrl}}" style="height:48px;v-text-anchor:middle;width:240px;" arcsize="10%" stroke="f" fillcolor="#0b313c">
-                        <w:anchorlock/>
-                        <center style="color:#ffffff;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:bold;">Aceptar invitacion</center>
-                      </v:roundrect>
-                      <![endif]-->
-                      <!--[if !mso]><!-- -->
-                      <a href="{{acceptUrl}}" style="display:inline-block; padding:14px 28px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:20px; font-weight:bold; color:#ffffff; text-decoration:none; background-color:#0b313c;">Aceptar invitacion</a>
-                      <!--<![endif]-->
-                    </td>
-                  </tr>
-                </table>
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 18px 0; background-color:#1c2940; border-left:4px solid #d0b96d;">
-                  <tr>
-                    <td style="padding:16px 18px; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:22px; color:#f0d98d;">Esta invitacion expira en <strong>{{expiresIn}}</strong>.</td>
-                  </tr>
-                </table>
-                <div style="font-size:14px; line-height:22px; color:#9eacbb;">Si no esperabas esta invitacion, puedes ignorar este mensaje.</div>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Invitación a Collexionis</title>
+</head>
+<body style="margin:0;padding:0;background:#0b1420;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b1420">
+  <tr>
+    <td align="center" style="padding:40px 16px;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="1" bordercolor="#1f3047" bgcolor="#111827" style="max-width:600px;">
+
+        <!-- HEADER: Logo left, Wordmark+Slogan right -->
+        <tr>
+          <td bgcolor="#0f1e33" style="border-bottom:1px solid #1f3250;padding:40px 32px;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td width="70" valign="top">
+                  <img src="{{brandLogoUrl}}" alt="" width="48" height="48" style="display:block;border:0;" />
+                </td>
+                <td width="10">&nbsp;</td>
+                <td valign="top">
+                  <img src="{{brandWordmarkUrl}}" alt="Collexionis" width="140" style="display:block;width:140px;max-width:100%;border:0;" />
+                  <div style="margin-top:4px;font-size:9px;color:#8a7a5e;font-family:Arial,Helvetica,sans-serif;font-weight:bold;letter-spacing:2px;">
+                    DE COLECCIONISTAS, PARA COLECCIONISTAS.
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- BODY -->
+        <tr>
+          <td bgcolor="#111827" style="padding:40px 40px 32px;font-family:Arial,Helvetica,sans-serif;color:#9db2c8;font-size:15px;line-height:1.7;">
+
+            <h1 style="margin:0 0 28px;font-size:22px;font-weight:bold;color:#e8edf4;line-height:1.3;">Tienes una invitaci&oacute;n</h1>
+
+            <p style="margin:0 0 20px;">
+              <strong style="color:#e8edf4;">{{invitedBy}}</strong> te ha invitado a colaborar en <strong style="color:#e8edf4;">{{actorName}}</strong> como <strong style="color:#e8edf4;">{{role}}</strong> en Collexionis.
+            </p>
+
+            <p style="margin:0 0 32px;">
+              Esta invitaci&oacute;n fue enviada a <strong style="color:#e8edf4;">{{email}}</strong> y es v&aacute;lida por {{expiresIn}}.
+            </p>
+
+            <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:32px;">
+              <tr>
+                <td bgcolor="#1a3a5e" style="padding:14px 32px;border-radius:8px;">
+                  <a href="{{acceptUrl}}" target="_blank" style="display:inline-block;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">Aceptar invitaci&oacute;n</a>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:0;font-size:13px;color:#4a6a88;">
+              Si no esperabas esta invitaci&oacute;n, puedes ignorar este mensaje.
+            </p>
+
+          </td>
+        </tr>
+
+        <!-- FOOTER -->
+        <tr>
+          <td bgcolor="#0a1629" style="border-top:1px solid #182840;padding:24px 40px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#4a6a88;line-height:1.6;">
+            <p style="margin:0 0 8px;">
+              Preguntas o ayuda:<br />
+              <a href="mailto:{{supportEmail}}" style="color:#c9b57b;text-decoration:none;">{{supportEmail}}</a>
+            </p>
+            <p style="margin:8px 0 0;font-size:11px;color:#354d65;line-height:1.5;">
+              &copy; 2026 Collexionis &middot; <a href="https://collexionis.com" target="_blank" style="color:#354d65;text-decoration:none;">Collexionis.com</a><br />
+              Collexionis y sus signos distintivos est&aacute;n protegidos por la legislaci&oacute;n de propiedad intelectual aplicable.
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
 </html>

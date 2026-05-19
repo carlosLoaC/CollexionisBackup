@@ -78,8 +78,14 @@ export function usePushNotifications(actorId: string | null) {
         registeredTokenRef.current = token;
         const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
         await notificationsApi.registerPushToken(token, platform);
-      } catch (_err) {
-        // Push registration is non-critical; swallow silently
+      } catch (err) {
+        // Push registration is non-critical for app boot, but in development
+        // we log failures so token registration issues are diagnosable.
+        if (__DEV__) {
+          console.warn('[PushNotifications] registration failed', {
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
       }
     };
 

@@ -18,7 +18,7 @@ type PioneerGooglePlaySummary = {
  *
  * Flow:
  * 1. Query PioneerLead records where:
- *    - convertedAt IS NOT NULL (profile created)
+ *    - acceptedTerms = true (registered lead)
  *    - invitedAt IS NULL (not yet invited)
  * 2. For each record:
  *    - Generate Google Play beta testers activation link
@@ -54,7 +54,7 @@ export class PioneerGooglePlayJob {
 
     const pioneerDelegate = (this.prisma as unknown as {
       pioneerLead?: {
-        findMany: (args: unknown) => Promise<Array<{ id: string; email: string | null; convertedProfileId: string | null }>>;
+        findMany: (args: unknown) => Promise<Array<{ id: string; email: string | null }>>;
         update: (args: unknown) => Promise<unknown>;
       };
     }).pioneerLead;
@@ -65,21 +65,19 @@ export class PioneerGooglePlayJob {
     }
 
     try {
-      // Find pioneers who verified but haven't been invited yet
+      // Find registered pioneers who haven't been invited yet
       const pioneers = await pioneerDelegate.findMany({
         where: {
-          convertedAt: { not: null },
-          convertedProfileId: { not: null },
+          acceptedTerms: true,
           invitedAt: null,
           email: { not: null },
         },
         select: {
           id: true,
           email: true,
-          convertedProfileId: true,
         },
         take: this.batchSize,
-        orderBy: { convertedAt: 'asc' }, // Process oldest first (FIFO)
+        orderBy: { createdAt: 'asc' }, // Process oldest first (FIFO)
       });
 
       this.logger.log(`PioneerGooglePlayJob: Found ${pioneers.length} pioneers to invite`);

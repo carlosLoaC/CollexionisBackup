@@ -203,13 +203,40 @@ export class EmailService {
     const from = String(this.config.get('EMAIL_FROM') || '').trim();
     if (from && from.includes('@')) return from;
 
-    return 'collexionis@outlook.com';
+    return 'support@collexionis.com';
   }
 
   private getBrandLogoUrl(): string {
     const configured = String(this.config.get('EMAIL_BRAND_LOGO_URL') || '').trim();
     if (configured) return configured;
-    return `${this.getAppUrl()}/images/brand/cx-removebg.png`;
+    const base = String(this.config.get('EMAIL_BRAND_ASSET_BASE_URL') || '').trim() || 'https://collexionis.com';
+    return `${base.replace(/\/+$/, '')}/brand/logo-cx.png`;
+  }
+
+  private getBrandWordmarkUrl(): string {
+    const configured = String(this.config.get('EMAIL_BRAND_WORDMARK_URL') || '').trim();
+    if (configured) return configured;
+    const base = String(this.config.get('EMAIL_BRAND_ASSET_BASE_URL') || '').trim() || 'https://collexionis.com';
+    return `${base.replace(/\/+$/, '')}/brand/wordmark-tight.png`;
+  }
+
+  private getBrandTagline(): string {
+    return 'De coleccionistas, para coleccionistas.';
+  }
+
+  private getWhatsAppGroupUrl(): string | null {
+    const configured = String(this.config.get('PIONEER_WHATSAPP_GROUP_URL') || '').trim();
+    return configured || null;
+  }
+
+  /** Inyecta variables de brand compartidas en todos los templates */
+  private brandVars(): Record<string, string> {
+    return {
+      brandLogoUrl: this.getBrandLogoUrl(),
+      brandWordmarkUrl: this.getBrandWordmarkUrl(),
+      brandTagline: this.getBrandTagline(),
+      supportEmail: this.getSupportEmail(),
+    };
   }
 
   private getPlayStoreUrl(): string | null {
@@ -569,16 +596,20 @@ export class EmailService {
     name: string,
     expiresIn = '24 horas',
   ): Promise<EmailResponse> {
+    const playStoreUrl = this.getPlayStoreUrl();
     return this.sendTemplateEmail({
       to: email,
       template: EmailType.VERIFICATION,
       subject: 'Verifica tu email en Collexionis',
       variables: {
+        ...this.brandVars(),
         email,
         name,
         code,
         verificationUrl,
         expiresIn,
+        playStoreUrl,
+        hasPlayStoreUrl: Boolean(playStoreUrl),
       },
     });
   }
@@ -593,20 +624,21 @@ export class EmailService {
       variables: {
         email,
         name,
+        ...this.brandVars(),
         actorType: actorType || 'usuario',
         dashboardUrl,
-        brandLogoUrl: this.getBrandLogoUrl(),
-        supportEmail: this.getSupportEmail(),
         playStoreUrl,
         hasPlayStoreUrl: Boolean(playStoreUrl),
       },
     });
   }
 
-  async sendWelcomePioneerEmail(email: string, name: string): Promise<EmailResponse> {
-    const dashboardUrl = `${this.getAppUrl()}/dashboard`;
-    const playStoreUrl = this.getPlayStoreUrl();
-    const playActivationUrl = this.getPlayActivationUrl();
+  async sendWelcomePioneerEmail(
+    email: string,
+    name: string,
+    includeWhatsAppGroup = false,
+  ): Promise<EmailResponse> {
+    const whatsappGroupUrl = includeWhatsAppGroup ? this.getWhatsAppGroupUrl() : null;
     return this.sendTemplateEmail({
       to: email,
       template: EmailType.WELCOME_PIONEER,
@@ -614,13 +646,9 @@ export class EmailService {
       variables: {
         email,
         name,
-        dashboardUrl,
-        brandLogoUrl: this.getBrandLogoUrl(),
-        supportEmail: this.getSupportEmail(),
-        playStoreUrl,
-        playActivationUrl,
-        hasPlayStoreUrl: Boolean(playStoreUrl),
-        hasPlayActivationUrl: Boolean(playActivationUrl),
+        ...this.brandVars(),
+        whatsappGroupUrl,
+        hasWhatsAppGroupUrl: Boolean(whatsappGroupUrl),
         pioneerMonthlyTokens: this.getPioneerMonthlyTokens(),
       },
     });
@@ -640,6 +668,7 @@ export class EmailService {
       template: EmailType.INVITATION,
       subject: `${invitedBy} te invita a colaborar en ${actorName}`,
       variables: {
+        ...this.brandVars(),
         email,
         invitedBy,
         actorName,
@@ -662,6 +691,7 @@ export class EmailService {
       template: EmailType.PASSWORD_RESET,
       subject: 'Reestablece tu contraseña en Collexionis',
       variables: {
+        ...this.brandVars(),
         email,
         name,
         code,
@@ -763,6 +793,7 @@ export class EmailService {
       template: EmailType.TRANSACTION_COMPLETED,
       subject: `Transacción ${transactionId} completada`,
       variables: {
+        ...this.brandVars(),
         transactionId,
         details,
       },
@@ -781,6 +812,7 @@ export class EmailService {
       template: EmailType.ACTOR_UPGRADE,
       subject: `Tu perfil ha sido actualizado a ${newType}`,
       variables: {
+        ...this.brandVars(),
         name,
         oldType,
         newType,
@@ -800,6 +832,7 @@ export class EmailService {
       template: EmailType.TEAM_WELCOME,
       subject: '¡Bienvenido al equipo Collexionis!',
       variables: {
+        ...this.brandVars(),
         name,
         role,
         dashboardUrl,
@@ -818,6 +851,7 @@ export class EmailService {
       template: EmailType.CONGRATULATIONS,
       subject: '¡Felicitaciones!',
       variables: {
+        ...this.brandVars(),
         name,
         achievement,
         message,
@@ -855,14 +889,18 @@ export class EmailService {
      * - TTL 10 minutos (backend valida)
      * - No incluir URL de verificación automática (flujo manual seguro)
      */
+    const playStoreUrl = this.getPlayStoreUrl();
     return this.sendTemplateEmail({
       to: email,
       template: EmailType.VERIFICATION,
       subject: 'Tu código de verificación - Collexionis',
       variables: {
+        ...this.brandVars(),
         email,
         code,
         expiresIn: '10 minutos',
+        playStoreUrl,
+        hasPlayStoreUrl: Boolean(playStoreUrl),
       },
     });
   }

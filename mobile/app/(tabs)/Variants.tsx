@@ -298,7 +298,10 @@ export default function Screen() {
         y: event.nativeEvent.pageY,
       });
       setInspectorCopies(versionCopies);
-      setInspectorCopyId(versionCopies[0]?.id || versionCopies[0]?.Id || null);
+      // Inspector sorts copies internally (oldest first); pass null so it
+      // opens on the oldest, not whatever happens to be at index 0 of the
+      // unsorted bucket.
+      setInspectorCopyId(null);
       setInspectorTargetId(versionId);
       setInspectorVisible(true);
     },

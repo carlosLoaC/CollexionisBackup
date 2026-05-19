@@ -953,7 +953,11 @@ export default function CollectionItemsScreen() {
 		setInspectorOrigin(origin);
 		setInspectorStatus(wishlistItemIds.has(itemId) ? 'InWishlist' : undefined);
 		setInspectorCopies(copies);
-		setInspectorCopyId(copies[0]?.id || null);
+		// Pass null so the inspector defaults to its internal oldest-first
+		// ordering (resolvedCopies[0]); passing copies[0]?.id here is wrong
+		// because `copies` is the unsorted userItemsMap bucket and would
+		// open the inspector on a non-oldest copy.
+		setInspectorCopyId(null);
 		setInspectorVisible(true);
 		setInspectorHydrating(false);
 	}, [shouldRejectTap, userItemsMap, wishlistItemIds]);

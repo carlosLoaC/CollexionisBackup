@@ -110,7 +110,7 @@ export class EmailController {
   @ApiBody({ type: WelcomePioneerEmailDto })
   @ApiResponse({ status: 200, description: 'Pioneer welcome email sent successfully' })
   async sendWelcomePioneer(@Body() body: WelcomePioneerEmailDto): Promise<EmailResponse> {
-    return this.emailService.sendWelcomePioneerEmail(body.email, body.name);
+    return this.emailService.sendWelcomePioneerEmail(body.email, body.name, body.includeWhatsAppGroup === true);
   }
 
   /**

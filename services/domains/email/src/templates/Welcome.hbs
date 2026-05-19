@@ -1,69 +1,86 @@
-<!-- subject: Bienvenido a Collexionis -->
 <!DOCTYPE html>
-<html lang="es" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-  <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="x-apple-disable-message-reformatting">
-    <title>Bienvenido a Collexionis</title>
-  </head>
-  <body style="margin:0; padding:0; background-color:#f4f6f8;">
-    <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">Tu cuenta en Collexionis ya está activa. Entra al dashboard y comienza tu primera colección.</div>
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f4f6f8; margin:0; padding:0; width:100%;">
-      <tr>
-        <td align="center" style="padding:28px 12px;">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%; max-width:600px; background-color:#ffffff; border:1px solid #e3e8ee; border-radius:14px; overflow:hidden;">
-            <tr>
-              <td align="center" style="padding:28px 28px 12px; background-color:#ffffff; border-bottom:1px solid #edf1f5;">
-                <img src="{{brandLogoUrl}}" alt="Collexionis" width="76" height="76" style="display:block; width:76px; height:76px; margin:0 auto 10px; border:0; outline:none; text-decoration:none;">
-                <div style="font-family:Georgia, 'Times New Roman', serif; font-size:26px; line-height:32px; font-weight:700; color:#121a24; letter-spacing:0.08em; text-transform:uppercase;">Collexionis</div>
-                <div style="font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:20px; color:#617182; margin-top:2px;">Plataforma de coleccionismo inteligente</div>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:28px; font-family:Arial, Helvetica, sans-serif; color:#243041;">
-                <div style="font-size:24px; line-height:31px; font-weight:700; color:#101822; margin:0 0 14px;">Hola {{name}},</div>
-                <div style="font-size:16px; line-height:25px; color:#3a495b; margin:0 0 18px;">Tu cuenta fue activada como <strong style="color:#0f355d;">{{actorType}}</strong>. Ya puedes crear tu colección, compartir piezas y participar en la comunidad Collexionis.</div>
-                <div style="font-size:15px; line-height:24px; color:#4b5d72; margin:0 0 18px;">
-                  Empieza por aquí:
-                  <br>1. Crea tu primera colección
-                  <br>2. Completa tu perfil público
-                  <br>3. Explora intercambios y reputación
-                </div>
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 18px;">
-                  <tr>
-                    <td align="center" bgcolor="#103a66" style="background-color:#103a66; border-radius:8px;">
-                      <!--[if mso]>
-                      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="{{dashboardUrl}}" style="height:48px;v-text-anchor:middle;width:260px;" arcsize="8%" stroke="f" fillcolor="#103a66">
-                        <w:anchorlock/>
-                        <center style="color:#ffffff;font-family:Arial, Helvetica, sans-serif;font-size:16px;font-weight:bold;">Ir a mi Dashboard</center>
-                      </v:roundrect>
-                      <![endif]-->
-                      <!--[if !mso]><!-- -->
-                      <a href="{{dashboardUrl}}" style="display:inline-block; padding:14px 28px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:20px; font-weight:700; color:#ffffff; text-decoration:none; background-color:#103a66; border-radius:8px;">Ir a mi Dashboard</a>
-                      <!--<![endif]-->
-                    </td>
-                  </tr>
-                </table>
-                {{#if hasPlayStoreUrl}}
-                <div style="font-size:14px; line-height:22px; color:#4b5d72; text-align:center; margin-bottom:8px;">También puedes instalar la app Android:</div>
-                <div style="text-align:center; margin-bottom:10px;">
-                  <a href="{{playStoreUrl}}" style="font-size:14px; color:#103a66; text-decoration:underline; font-family:Arial, Helvetica, sans-serif;">Ver Collexionis en Google Play</a>
-                </div>
-                {{/if}}
-              </td>
-            </tr>
-            <tr>
-              <td align="center" style="padding:20px 28px 26px; background-color:#f8fafc; border-top:1px solid #edf1f5; font-family:Arial, Helvetica, sans-serif;">
-                <div style="font-family:Georgia, 'Times New Roman', serif; font-size:18px; line-height:24px; font-weight:700; color:#121a24; letter-spacing:0.08em; text-transform:uppercase;">Collexionis</div>
-                <div style="font-size:12px; line-height:20px; color:#708196; margin-top:4px;">© 2026 Collexionis. Todos los derechos reservados.</div>
-                <div style="font-size:12px; line-height:20px; color:#708196; margin-top:4px;">Soporte: <a href="mailto:{{supportEmail}}" style="color:#103a66; text-decoration:underline;">{{supportEmail}}</a></div>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bienvenido a Collexionis</title>
+</head>
+<body style="margin:0;padding:0;background:#0b1420;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0b1420">
+  <tr>
+    <td align="center" style="padding:40px 16px;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="1" bordercolor="#1f3047" bgcolor="#111827" style="max-width:600px;">
+
+        <!-- HEADER: Logo left, Wordmark+Slogan right -->
+        <tr>
+          <td bgcolor="#0f1e33" style="border-bottom:1px solid #1f3250;padding:40px 32px;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td width="70" valign="top">
+                  <img src="{{brandLogoUrl}}" alt="" width="48" height="48" style="display:block;border:0;" />
+                </td>
+                <td width="10">&nbsp;</td>
+                <td valign="top">
+                  <img src="{{brandWordmarkUrl}}" alt="Collexionis" width="140" style="display:block;width:140px;max-width:100%;border:0;" />
+                  <div style="margin-top:4px;font-size:9px;color:#8a7a5e;font-family:Arial,Helvetica,sans-serif;font-weight:bold;letter-spacing:2px;">
+                    DE COLECCIONISTAS, PARA COLECCIONISTAS.
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- BODY -->
+        <tr>
+          <td bgcolor="#111827" style="padding:40px 40px 32px;font-family:Arial,Helvetica,sans-serif;color:#9db2c8;font-size:15px;line-height:1.7;">
+
+            <h1 style="margin:0 0 8px;font-size:22px;font-weight:bold;color:#e8edf4;line-height:1.3;">&#161;Bienvenido, {{name}}!</h1>
+            <p style="margin:0 0 28px;font-size:13px;color:#c9b57b;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">COLECCIONISTA &middot; COLLEXIONIS</p>
+
+            <p style="margin:0 0 20px;">
+              Tu cuenta ha sido creada exitosamente. Ahora eres parte de la comunidad de coleccionistas m&aacute;s aut&eacute;ntica de Latinoam&eacute;rica.
+            </p>
+
+            <p style="margin:0 0 32px;">
+              Explora, gestiona tu colecci&oacute;n, conecta con otros coleccionistas y encuentra las piezas que hacen &uacute;nico tu &aacute;lbum.
+            </p>
+
+            <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:32px;">
+              <tr>
+                <td bgcolor="#1a3a5e" style="padding:14px 32px;border-radius:8px;">
+                  <a href="{{dashboardUrl}}" target="_blank" style="display:inline-block;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;letter-spacing:0.02em;">Ir a mi colecci&oacute;n</a>
+                </td>
+              </tr>
+            </table>
+
+            {{#if hasPlayStoreUrl}}
+            <p style="margin:0;font-size:14px;line-height:1.6;">
+              Descarga la app en Android:<br />
+              <a href="{{playStoreUrl}}" target="_blank" style="color:#c9b57b;text-decoration:none;font-weight:bold;">Descargar en Google Play &rarr;</a>
+            </p>
+            {{/if}}
+
+          </td>
+        </tr>
+
+        <!-- FOOTER -->
+        <tr>
+          <td bgcolor="#0a1629" style="border-top:1px solid #182840;padding:24px 40px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#4a6a88;line-height:1.6;">
+            <p style="margin:0 0 8px;">
+              Preguntas o ayuda:<br />
+              <a href="mailto:{{supportEmail}}" style="color:#c9b57b;text-decoration:none;">{{supportEmail}}</a>
+            </p>
+            <p style="margin:8px 0 0;font-size:11px;color:#354d65;line-height:1.5;">
+              &copy; 2026 Collexionis &middot; <a href="https://collexionis.com" target="_blank" style="color:#354d65;text-decoration:none;">Collexionis.com</a><br />
+              Collexionis y sus signos distintivos est&aacute;n protegidos por la legislaci&oacute;n de propiedad intelectual aplicable.
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
 </html>

@@ -15,11 +15,22 @@ const RARITY_THRESHOLDS: Array<{ threshold: number; value: string }> = [
   { threshold: Infinity, value: 'COMMON' },
 ];
 
+/** See CatalogStatsService for rationale. */
+const MIN_SAMPLE_COLLECTORS = 5;
+
 function probabilityToRarity(score: number): string {
   for (const tier of RARITY_THRESHOLDS) {
     if (score < tier.threshold) return tier.value;
   }
   return 'COMMON';
+}
+
+/** Duplicate abundance ⇒ not rare. See CatalogStatsService for rationale. */
+function abundanceFloor(avgCopiesPerOwner: number): number {
+  if (avgCopiesPerOwner >= 5) return 0.5;
+  if (avgCopiesPerOwner >= 3) return 0.35;
+  if (avgCopiesPerOwner >= 2) return 0.15;
+  return 0;
 }
 
 export interface CatalogStatsResult {
@@ -91,66 +102,147 @@ export class CatalogStatsJob {
   // -----------------------------------------------------------------------
 
   async runFullRaritySweep(): Promise<{ itemsUpdated: number; versionsUpdated: number; collectionsUpdated: number; tagsUpdated: number }> {
-    const globalTotal = await this.prisma.userItem.count();
-
-    // 1. Tags
-    const tags = await this.prisma.collectionTag.findMany({ select: { id: true } });
-    await this.processBatch(tags.map((t) => t.id), 50, (id) => this.recalculateTagRarity(id, globalTotal));
-
-    // 2. Collections (needs globalTotal)
-    const collections = await this.prisma.collection.findMany({ select: { id: true } });
-    await this.processBatch(collections.map((c) => c.id), 50, (id) => this.recalculateCollectionRarity(id, globalTotal));
-
-    // 3. Items (needs per-collection totals — group by collectionId)
-    const items = await this.prisma.item.findMany({
-      select: { id: true, collectionId: true },
+    // ── Single scan: pull every ownership pair once and derive all
+    // distinct-owner maps in memory. Cheaper than firing N groupBy queries
+    // per entity. Mirrors the schema-trigger semantics:
+    //   Item.totalOwners       = distinct UserId in UserItem
+    //   ItemVersion.totalOwners = distinct UserId in UserItemVersion
+    //   Collection.totalOwners = UNION of users across both tables
+    const allOwnerRows = await this.prisma.userItem.findMany({
+      select: { UserId: true, ItemId: true },
     });
-    // Pre-compute per-collection UserItem counts in one query
-    const collectionOwnershipGroups = await this.prisma.userItem.groupBy({
-      by: ['ItemId'],
-      _count: { Id: true },
+    const allVersionOwnerRows = await this.prisma.userItemVersion.findMany({
+      select: { UserId: true, ItemVersionId: true },
     });
-    const itemOwnershipMap = new Map<string, number>(
-      collectionOwnershipGroups.map((g) => [g.ItemId, g._count.Id]),
-    );
-    const collectionTotalMap = new Map<string, number>();
-    for (const item of items) {
-      const owned = itemOwnershipMap.get(item.id) ?? 0;
-      collectionTotalMap.set(item.collectionId, (collectionTotalMap.get(item.collectionId) ?? 0) + owned);
+
+    const itemOwnersMap = new Map<string, Set<string>>();
+    const itemCopiesMap = new Map<string, number>();
+    for (const row of allOwnerRows) {
+      if (!itemOwnersMap.has(row.ItemId)) itemOwnersMap.set(row.ItemId, new Set());
+      itemOwnersMap.get(row.ItemId)!.add(row.UserId);
+      itemCopiesMap.set(row.ItemId, (itemCopiesMap.get(row.ItemId) ?? 0) + 1);
     }
+
+    const versionOwnersMap = new Map<string, Set<string>>();
+    const versionCopiesMap = new Map<string, number>();
+    for (const row of allVersionOwnerRows) {
+      if (!versionOwnersMap.has(row.ItemVersionId)) versionOwnersMap.set(row.ItemVersionId, new Set());
+      versionOwnersMap.get(row.ItemVersionId)!.add(row.UserId);
+      versionCopiesMap.set(row.ItemVersionId, (versionCopiesMap.get(row.ItemVersionId) ?? 0) + 1);
+    }
+
+    // Global owners = UNION across both ownership tables.
+    const globalUsers = new Set<string>();
+    for (const r of allOwnerRows) globalUsers.add(r.UserId);
+    for (const r of allVersionOwnerRows) globalUsers.add(r.UserId);
+
+    // 1. Fetch catalog topology once.
+    const [tags, collections, items, versions] = await Promise.all([
+      this.prisma.collectionTag.findMany({ select: { id: true } }),
+      this.prisma.collection.findMany({ select: { id: true, collectionTagId: true } }),
+      this.prisma.item.findMany({ select: { id: true, collectionId: true } }),
+      this.prisma.itemVersion.findMany({ select: { id: true, itemId: true } }),
+    ]);
+
+    const itemToCollection = new Map<string, string>(items.map((i) => [i.id, i.collectionId]));
+    const versionToItem = new Map<string, string>(versions.map((v) => [v.id, v.itemId]));
+
+    // collectionId -> Set<userId> (UNION across both ownership tables).
+    const collectionOwnersMap = new Map<string, Set<string>>();
+    for (const row of allOwnerRows) {
+      const cid = itemToCollection.get(row.ItemId);
+      if (!cid) continue;
+      if (!collectionOwnersMap.has(cid)) collectionOwnersMap.set(cid, new Set());
+      collectionOwnersMap.get(cid)!.add(row.UserId);
+    }
+    for (const row of allVersionOwnerRows) {
+      const iid = versionToItem.get(row.ItemVersionId);
+      if (!iid) continue;
+      const cid = itemToCollection.get(iid);
+      if (!cid) continue;
+      if (!collectionOwnersMap.has(cid)) collectionOwnersMap.set(cid, new Set());
+      collectionOwnersMap.get(cid)!.add(row.UserId);
+    }
+
+    // tagId -> Set<userId> (same UNION semantics, projected up to tag level).
+    const collectionToTag = new Map<string, string | null>(collections.map((c) => [c.id, c.collectionTagId ?? null]));
+    const tagOwnersMap = new Map<string, Set<string>>();
+    for (const [cid, owners] of collectionOwnersMap) {
+      const tid = collectionToTag.get(cid);
+      if (!tid) continue;
+      if (!tagOwnersMap.has(tid)) tagOwnersMap.set(tid, new Set());
+      const dest = tagOwnersMap.get(tid)!;
+      for (const u of owners) dest.add(u);
+    }
+
+    // collectionId -> #items, itemId -> #versions (for small-sample fallback).
     const collectionItemCountMap = new Map<string, number>();
     for (const item of items) {
       collectionItemCountMap.set(item.collectionId, (collectionItemCountMap.get(item.collectionId) ?? 0) + 1);
-    }
-
-    await this.processBatch(items, 50, (item) =>
-      this.recalculateItemRarityFromMaps(item.id, item.collectionId, itemOwnershipMap, collectionTotalMap, collectionItemCountMap),
-    );
-
-    // 4. ItemVersions (needs per-item totals)
-    const versions = await this.prisma.itemVersion.findMany({
-      select: { id: true, itemId: true },
-    });
-    const versionOwnershipGroups = await this.prisma.userItemVersion.groupBy({
-      by: ['ItemVersionId'],
-      _count: { Id: true },
-    });
-    const versionOwnershipMap = new Map<string, number>(
-      versionOwnershipGroups.map((g) => [g.ItemVersionId, g._count.Id]),
-    );
-    const itemVersionTotalMap = new Map<string, number>();
-    for (const ver of versions) {
-      const owned = versionOwnershipMap.get(ver.id) ?? 0;
-      itemVersionTotalMap.set(ver.itemId, (itemVersionTotalMap.get(ver.itemId) ?? 0) + owned);
     }
     const itemVersionCountMap = new Map<string, number>();
     for (const ver of versions) {
       itemVersionCountMap.set(ver.itemId, (itemVersionCountMap.get(ver.itemId) ?? 0) + 1);
     }
 
-    await this.processBatch(versions, 50, (ver) =>
-      this.recalculateItemVersionRarityFromMaps(ver.id, ver.itemId, versionOwnershipMap, itemVersionTotalMap, itemVersionCountMap),
+    // ── Backfill the denormalized owner counters so the trigger-maintained
+    // columns reflect reality after a sweep. Idempotent.
+    await this.processBatch(items, 100, (item) =>
+      this.prisma.item.update({
+        where: { id: item.id },
+        data: { totalOwners: itemOwnersMap.get(item.id)?.size ?? 0 },
+      }).then(() => undefined),
     );
+    await this.processBatch(versions, 100, (ver) =>
+      this.prisma.itemVersion.update({
+        where: { id: ver.id },
+        data: { totalOwners: versionOwnersMap.get(ver.id)?.size ?? 0 },
+      }).then(() => undefined),
+    );
+    await this.processBatch(collections, 100, (col) =>
+      this.prisma.collection.update({
+        where: { id: col.id },
+        data: { totalOwners: collectionOwnersMap.get(col.id)?.size ?? 0 },
+      }).then(() => undefined),
+    );
+
+    // 2. Tags
+    await this.processBatch(tags.map((t) => t.id), 50, (id) =>
+      this.recalculateTagRarity(id, tagOwnersMap.get(id)?.size ?? 0, globalUsers.size),
+    );
+
+    // 3. Collections
+    await this.processBatch(collections.map((c) => c.id), 50, (id) =>
+      this.recalculateCollectionRarity(id, collectionOwnersMap.get(id)?.size ?? 0, globalUsers.size, collectionItemCountMap.get(id) ?? 0),
+    );
+
+    // 4. Items
+    await this.processBatch(items, 50, (item) =>
+      this.recalculateItemRarityFromMaps(
+        item.id,
+        item.collectionId,
+        itemOwnersMap.get(item.id)?.size ?? 0,
+        collectionOwnersMap.get(item.collectionId)?.size ?? 0,
+        itemCopiesMap.get(item.id) ?? 0,
+        collectionItemCountMap.get(item.collectionId) ?? 1,
+      ),
+    );
+
+    // 5. ItemVersions — denominator is the collection-wide owner population
+    // (unified across both ownership tables) so base + variant rarity live in
+    // the same probability space.
+    await this.processBatch(versions, 50, (ver) => {
+      const collectionId = itemToCollection.get(ver.itemId);
+      const collectionOwners = collectionId ? collectionOwnersMap.get(collectionId)?.size ?? 0 : 0;
+      return this.recalculateItemVersionRarityFromMaps(
+        ver.id,
+        ver.itemId,
+        versionOwnersMap.get(ver.id)?.size ?? 0,
+        collectionOwners,
+        versionCopiesMap.get(ver.id) ?? 0,
+        itemVersionCountMap.get(ver.itemId) ?? 1,
+      );
+    });
 
     return {
       itemsUpdated: items.length,
@@ -288,14 +380,10 @@ export class CatalogStatsJob {
   // Individual rarity calculators (optimised: accept pre-computed maps)
   // -----------------------------------------------------------------------
 
-  private async recalculateTagRarity(tagId: string, globalTotal: number): Promise<void> {
-    const tagTotal = await this.prisma.userItem.count({
-      where: { item: { collection: { collectionTagId: tagId } } },
-    });
-
+  private async recalculateTagRarity(tagId: string, tagOwners: number, globalOwners: number): Promise<void> {
     let score: number;
-    if (globalTotal > 0) {
-      score = tagTotal / globalTotal;
+    if (globalOwners >= MIN_SAMPLE_COLLECTORS) {
+      score = globalOwners > 0 ? tagOwners / globalOwners : 0;
     } else {
       const [tagCols, allCols] = await Promise.all([
         this.prisma.collection.count({ where: { collectionTagId: tagId } }),
@@ -310,26 +398,23 @@ export class CatalogStatsJob {
     });
   }
 
-  private async recalculateCollectionRarity(collectionId: string, globalTotal: number): Promise<void> {
-    const collectionTotal = await this.prisma.userItem.count({ where: { item: { collectionId } } });
-
+  private async recalculateCollectionRarity(
+    collectionId: string,
+    collectionOwners: number,
+    globalOwners: number,
+    catalogItemCount: number,
+  ): Promise<void> {
     let score: number;
-    if (globalTotal > 0) {
-      score = collectionTotal / globalTotal;
+    if (globalOwners >= MIN_SAMPLE_COLLECTORS) {
+      score = globalOwners > 0 ? collectionOwners / globalOwners : 0;
       if (score === 0) {
-        // No owned items yet — use catalog item count as fallback weight
-        const [colItems, allItems] = await Promise.all([
-          this.prisma.item.count({ where: { collectionId } }),
-          this.prisma.item.count(),
-        ]);
-        score = allItems > 0 ? colItems / allItems : 0.01;
+        // No empirical collectors yet — fall back to catalog weight.
+        const allItems = await this.prisma.item.count();
+        score = allItems > 0 ? catalogItemCount / allItems : 0.01;
       }
     } else {
-      const [colItems, allItems] = await Promise.all([
-        this.prisma.item.count({ where: { collectionId } }),
-        this.prisma.item.count(),
-      ]);
-      score = allItems > 0 ? colItems / allItems : 1;
+      const allItems = await this.prisma.item.count();
+      score = allItems > 0 ? catalogItemCount / allItems : 1;
     }
 
     await this.prisma.collection.update({
@@ -340,18 +425,22 @@ export class CatalogStatsJob {
 
   private async recalculateItemRarityFromMaps(
     itemId: string,
-    collectionId: string,
-    itemOwnershipMap: Map<string, number>,
-    collectionTotalMap: Map<string, number>,
-    collectionItemCountMap: Map<string, number>,
+    _collectionId: string,
+    distinctItemOwners: number,
+    distinctCollectionOwners: number,
+    itemCopies: number,
+    collectionItemCount: number,
   ): Promise<void> {
-    const itemCount = itemOwnershipMap.get(itemId) ?? 0;
-    const collectionTotal = collectionTotalMap.get(collectionId) ?? 0;
-    const collectionItemCount = collectionItemCountMap.get(collectionId) ?? 1;
+    const avgCopiesPerOwner = distinctItemOwners > 0 ? itemCopies / distinctItemOwners : 0;
+    const floor = abundanceFloor(avgCopiesPerOwner);
 
-    const score = collectionTotal > 0
-      ? itemCount / collectionTotal
-      : 1 / collectionItemCount;
+    let score: number;
+    if (distinctCollectionOwners >= MIN_SAMPLE_COLLECTORS) {
+      score = distinctCollectionOwners > 0 ? distinctItemOwners / distinctCollectionOwners : 0;
+    } else {
+      score = collectionItemCount > 0 ? 1 / collectionItemCount : 1;
+    }
+    score = Math.max(score, floor);
 
     await this.prisma.item.update({
       where: { id: itemId },
@@ -361,18 +450,22 @@ export class CatalogStatsJob {
 
   private async recalculateItemVersionRarityFromMaps(
     versionId: string,
-    itemId: string,
-    versionOwnershipMap: Map<string, number>,
-    itemVersionTotalMap: Map<string, number>,
-    itemVersionCountMap: Map<string, number>,
+    _itemId: string,
+    distinctVersionOwners: number,
+    distinctParentItemOwners: number,
+    versionCopies: number,
+    itemVersionCount: number,
   ): Promise<void> {
-    const versionCount = versionOwnershipMap.get(versionId) ?? 0;
-    const itemVersionTotal = itemVersionTotalMap.get(itemId) ?? 0;
-    const itemVersionCount = itemVersionCountMap.get(itemId) ?? 1;
+    const avgCopiesPerOwner = distinctVersionOwners > 0 ? versionCopies / distinctVersionOwners : 0;
+    const floor = abundanceFloor(avgCopiesPerOwner);
 
-    const score = itemVersionTotal > 0
-      ? versionCount / itemVersionTotal
-      : 1 / itemVersionCount;
+    let score: number;
+    if (distinctParentItemOwners >= MIN_SAMPLE_COLLECTORS) {
+      score = distinctParentItemOwners > 0 ? distinctVersionOwners / distinctParentItemOwners : 0;
+    } else {
+      score = itemVersionCount > 0 ? 1 / itemVersionCount : 1;
+    }
+    score = Math.max(score, floor);
 
     await this.prisma.itemVersion.update({
       where: { id: versionId },

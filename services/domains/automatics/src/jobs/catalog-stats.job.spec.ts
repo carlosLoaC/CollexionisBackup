@@ -54,37 +54,28 @@ describe('CatalogStatsJob', () => {
   it('covers fallback rarity branches and batch error handling helpers', async () => {
     const job = new CatalogStatsJob(prismaMock);
 
+    // Tag rarity: 0 global owners → falls back to collection-count ratio.
     prismaMock.collection.count.mockResolvedValueOnce(2).mockResolvedValueOnce(10);
-    await (job as any).recalculateTagRarity('tag-1', 0);
+    await (job as any).recalculateTagRarity('tag-1', 0, 0);
     expect(prismaMock.collectionTag.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'tag-1' }, data: expect.objectContaining({ rarityScore: 0.2 }) }),
     );
 
-    prismaMock.userItem.count.mockResolvedValueOnce(0);
-    prismaMock.item.count.mockResolvedValueOnce(3).mockResolvedValueOnce(12);
-    await (job as any).recalculateCollectionRarity('col-1', 5);
+    // Collection rarity: 0 global owners → falls back to catalog weight.
+    prismaMock.item.count.mockResolvedValueOnce(12);
+    await (job as any).recalculateCollectionRarity('col-1', 0, 0, 3);
     expect(prismaMock.collection.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'col-1' }, data: expect.objectContaining({ rarityScore: 0.25 }) }),
     );
 
-    await (job as any).recalculateItemRarityFromMaps(
-      'item-1',
-      'col-x',
-      new Map<string, number>([['item-1', 0]]),
-      new Map<string, number>([['col-x', 0]]),
-      new Map<string, number>([['col-x', 4]]),
-    );
+    // Item rarity: small-sample fallback (collectionOwners < MIN_SAMPLE).
+    await (job as any).recalculateItemRarityFromMaps('item-1', 'col-x', 0, 0, 0, 4);
     expect(prismaMock.item.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'item-1' }, data: expect.objectContaining({ rarityScore: 0.25 }) }),
     );
 
-    await (job as any).recalculateItemVersionRarityFromMaps(
-      'ver-1',
-      'item-a',
-      new Map<string, number>([['ver-1', 0]]),
-      new Map<string, number>([['item-a', 0]]),
-      new Map<string, number>([['item-a', 5]]),
-    );
+    // Version rarity: small-sample fallback (collection-level denominator).
+    await (job as any).recalculateItemVersionRarityFromMaps('ver-1', 'item-a', 0, 0, 0, 5);
     expect(prismaMock.itemVersion.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'ver-1' }, data: expect.objectContaining({ rarityScore: 0.2 }) }),
     );

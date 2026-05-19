@@ -51,6 +51,21 @@ export const authApi = {
   },
 
   /**
+   * Captura liviana de email para la lista de pioneros sin crear cuenta.
+   * Usado desde la landing page del mundial / coming soon.
+   */
+  async capturePioneerLead(data: {
+    email: string;
+    whatsappPhone?: string;
+    whatsappConsent?: boolean;
+    source?: string;
+    locale?: string;
+  }): Promise<{ captured: boolean }> {
+    const response = await httpClient.post(`${base()}/individual/auth/pioneer-lead`, data);
+    return response as { captured: boolean };
+  },
+
+  /**
    * Verificar email con código (individual)
    * Devuelve contexto completo de sesión + actor si el backend la genera (auto-login)
    */

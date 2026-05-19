@@ -494,17 +494,45 @@ export class IndividualService {
     }
   }
 
-  private async sendWelcomeEmailToNewUser(email: string, name: string, isPioneer: boolean): Promise<void> {
+  private async sendWelcomeEmailToNewUser(
+    email: string,
+    name: string,
+    isPioneer: boolean,
+    includeWhatsAppGroup = false,
+  ): Promise<void> {
     try {
       const endpoint = isPioneer ? 'welcome-pioneer' : 'welcome';
       const body: Record<string, unknown> = isPioneer
-        ? { email, name }
+        ? { email, name, includeWhatsAppGroup }
         : { email, name, actorType: 'Coleccionista' };
       await this.postToEmailService(`/api/email/${endpoint}`, body, `sendWelcome.${endpoint}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.error(`[email] sendWelcome failed after retries: ${message}`);
     }
+  }
+
+  private async getPioneerWhatsAppConsent(email: string): Promise<boolean> {
+    const pioneerDelegate = (this.prisma as unknown as {
+      pioneerLead?: {
+        findUnique: (args: {
+          where: { email: string };
+          select: { whatsappConsent: true };
+        }) => Promise<{ whatsappConsent: boolean } | null>;
+      };
+    }).pioneerLead;
+
+    if (!pioneerDelegate) {
+      this.logger.warn('[verify] PioneerLead model not available in Prisma client; WhatsApp consent defaults to false');
+      return false;
+    }
+
+    const lead = await pioneerDelegate.findUnique({
+      where: { email },
+      select: { whatsappConsent: true },
+    });
+
+    return lead?.whatsappConsent === true;
   }
 
   private async sendPasswordResetCodeEmail(email: string, code: string): Promise<void> {
@@ -589,6 +617,35 @@ export class IndividualService {
       email: normalizedEmail,
       message: 'User created. Verification code sent to email. Please verify your email to complete registration.',
     };
+  }
+
+  /**
+   * Lightweight email-only pioneer lead capture — no account required.
+   * Called from the web landing page "notify me" form.
+   * Idempotent by email.
+   */
+  async capturePioneerLead(dto: {
+    email: string;
+    whatsappPhone?: string;
+    whatsappConsent?: boolean;
+    source?: string;
+    locale?: string;
+    countryCode?: string;
+  }): Promise<{ captured: boolean }> {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return { captured: false };
+    }
+    await this.upsertPioneerLead(normalizedEmail, {
+      email: normalizedEmail,
+      password: '',
+      acceptedTerms: false,
+      whatsappPhone: dto.whatsappPhone,
+      whatsappConsent: dto.whatsappConsent,
+      source: dto.source ?? 'landing-notify',
+      locale: dto.locale,
+    } as any);
+    return { captured: true };
   }
 
   /**
@@ -1019,7 +1076,12 @@ export class IndividualService {
     // el email service esté dormido.
     const displayName = metadataDisplayName || normalizedEmail.split('@')[0] || 'Coleccionista';
     fireAndForget(
-      () => this.sendWelcomeEmailToNewUser(normalizedEmail, displayName, isBetaFounder),
+      async () => {
+        const includeWhatsAppGroup = isBetaFounder
+          ? await this.getPioneerWhatsAppConsent(normalizedEmail)
+          : false;
+        await this.sendWelcomeEmailToNewUser(normalizedEmail, displayName, isBetaFounder, includeWhatsAppGroup);
+      },
       this.logger,
       'verifyEmailWithCode.sendWelcomeEmail',
     );

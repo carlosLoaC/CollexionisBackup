@@ -4,8 +4,10 @@ import { authApi, HttpError } from "@collexionis/lib";
 import { isAlreadyExistsError } from "@collexionis/lib/utils";
 import { useColdStart } from "@/contexts/ColdStartContext";
 import { useI18n } from "@/contexts/I18nProvider";
+import { Country } from "country-state-city";
 import {
   AlertCircle,
+  ChevronDown,
   Eye,
   EyeOff,
   Loader2,
@@ -36,6 +38,40 @@ type FormState = {
   whatsappPhone: string;
   whatsappConsent: boolean;
 };
+
+type DialCountryOption = {
+  value: string;
+  isoCode: string;
+  name: string;
+  flag: string;
+  dialCode: string;
+};
+
+const DIAL_COUNTRY_OPTIONS: DialCountryOption[] = Country.getAllCountries()
+  .filter((country) => Boolean(country.phonecode))
+  .map((country) => {
+    const normalizedCode = String(country.phonecode || "").replace(/[^\d]/g, "");
+    return {
+      value: country.isoCode,
+      isoCode: country.isoCode,
+      name: country.name,
+      flag: country.flag || "🏳️",
+      dialCode: `+${normalizedCode}`,
+    };
+  })
+  .filter((country) => /^\+[1-9]\d*$/.test(country.dialCode))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+const DEFAULT_DIAL_COUNTRY =
+  DIAL_COUNTRY_OPTIONS.find((country) => country.isoCode === "CO") || DIAL_COUNTRY_OPTIONS[0];
+
+function getBrowserDialCountry(): DialCountryOption {
+  if (typeof navigator === "undefined") return DEFAULT_DIAL_COUNTRY;
+  const rawLocale = navigator.language || "";
+  const maybeRegion = rawLocale.split("-")[1]?.toUpperCase();
+  if (!maybeRegion) return DEFAULT_DIAL_COUNTRY;
+  return DIAL_COUNTRY_OPTIONS.find((country) => country.isoCode === maybeRegion) || DEFAULT_DIAL_COUNTRY;
+}
 
 const PASSWORD_POLICY = {
   minLength: 8,
@@ -122,6 +158,7 @@ export function PioneerForm({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
+  const [dialCountry, setDialCountry] = useState<DialCountryOption>(getBrowserDialCountry);
   const { track } = useColdStart();
   const { t } = useI18n();
 
@@ -191,12 +228,17 @@ export function PioneerForm({
       return;
     }
 
-    const trimmedPhone = form.whatsappPhone.trim();
-    if (trimmedPhone && !/^\+[1-9]\d{6,14}$/.test(trimmedPhone)) {
+    const localPhoneDigits = form.whatsappPhone.replace(/\D/g, "");
+    const normalizedDialDigits = dialCountry.dialCode.replace(/\D/g, "");
+    const fullWhatsapp = localPhoneDigits
+      ? `+${normalizedDialDigits}${localPhoneDigits}`
+      : "";
+
+    if (fullWhatsapp && !/^\+[1-9]\d{6,14}$/.test(fullWhatsapp)) {
       setError(t("auth.register.errors.invalidWhatsapp"));
       return;
     }
-    if (trimmedPhone && !form.whatsappConsent) {
+    if (fullWhatsapp && !form.whatsappConsent) {
       setError(t("auth.register.errors.whatsappNeedsConsent"));
       return;
     }
@@ -212,7 +254,7 @@ export function PioneerForm({
             betaFounder: true,
             ...(form.username && { username: form.username }),
             ...(form.displayName && { displayName: form.displayName }),
-            ...(trimmedPhone && form.whatsappConsent && { whatsappPhone: trimmedPhone }),
+            ...(fullWhatsapp && form.whatsappConsent && { whatsappPhone: fullWhatsapp }),
             ...(form.whatsappConsent && { whatsappConsent: true }),
             leadSource: "pioneer-coming-soon",
             ...(typeof navigator !== "undefined" && navigator.language && {
@@ -437,19 +479,64 @@ export function PioneerForm({
       )}
 
       {/* WHATSAPP — pioneer extra */}
-      <AuthField
-        icon={Phone}
-        name="whatsappPhone"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        value={form.whatsappPhone}
-        placeholder={t("auth.register.fields.whatsappPlaceholder")}
-        focused={focused === "whatsappPhone"}
-        onFocus={() => setFocused("whatsappPhone")}
-        onBlur={() => setFocused(null)}
-        onChange={handleChange}
-      />
+      <div
+        className={[
+          "relative flex h-11 items-center overflow-hidden rounded-xl border bg-[hsl(var(--cx-card)/0.55)] transition-colors",
+          focused === "whatsappPhone"
+            ? "border-[hsl(var(--cx-accent))]"
+            : "border-[hsl(var(--cx-text-primary)/0.24)]",
+        ].join(" ")}
+      >
+        {/* Phone icon */}
+        <Phone
+          className={[
+            "absolute left-3 h-4 w-4 shrink-0 pointer-events-none",
+            focused === "whatsappPhone"
+              ? "text-[hsl(var(--cx-accent))]"
+              : "text-[hsl(var(--cx-text-muted)/0.7)]",
+          ].join(" ")}
+        />
+
+        {/* Country selector: native <select> hidden under a styled overlay */}
+        <div className="relative flex h-full shrink-0 cursor-pointer items-center gap-0.5 border-r border-[hsl(var(--cx-text-primary)/0.15)] pl-9 pr-2">
+          <span className="pointer-events-none select-none text-sm leading-none">{dialCountry.flag}</span>
+          <span className="pointer-events-none select-none text-xs font-semibold text-foreground">{dialCountry.dialCode}</span>
+          <ChevronDown className="pointer-events-none h-3 w-3 text-foreground/50" />
+          {/* Transparent native select sits on top; browser handles the searchable list on mobile */}
+          <select
+            value={dialCountry.isoCode}
+            onChange={(e) => {
+              const found = DIAL_COUNTRY_OPTIONS.find((c) => c.isoCode === e.target.value);
+              if (found) setDialCountry(found);
+            }}
+            aria-label={t("auth.register.fields.whatsappCountryPlaceholder")}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          >
+            {DIAL_COUNTRY_OPTIONS.map((c) => (
+              <option key={c.isoCode} value={c.isoCode}>
+                {c.flag} {c.name} ({c.dialCode})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Local number input */}
+        <input
+          name="whatsappPhone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel-national"
+          value={form.whatsappPhone}
+          placeholder={t("auth.register.fields.whatsappNumberPlaceholder")}
+          onFocus={() => setFocused("whatsappPhone")}
+          onBlur={() => setFocused(null)}
+          onChange={(e) => {
+            const localNumber = e.target.value.replace(/[^\d\s\-()]/g, "");
+            setForm({ ...form, whatsappPhone: localNumber });
+          }}
+          className="h-full w-full bg-transparent px-3 text-sm text-foreground placeholder:text-[hsl(var(--cx-text-muted)/0.65)] appearance-none outline-none"
+        />
+      </div>
 
       <AuthCheckbox
         checked={form.whatsappConsent}

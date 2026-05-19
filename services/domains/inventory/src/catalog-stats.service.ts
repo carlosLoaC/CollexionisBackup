@@ -17,11 +17,33 @@ const RARITY_THRESHOLDS: Array<{ threshold: number; value: string }> = [
   { threshold: Infinity, value: 'COMMON' },
 ];
 
+/**
+ * Minimum distinct collectors required for empirical owner-rate to be
+ * statistically meaningful. Below this we fall back to catalog-uniform
+ * probability, then apply duplicate-abundance floors so an item that
+ * already shows clear pack-distribution evidence (e.g. one user holding
+ * many copies) cannot be reported as rare.
+ */
+const MIN_SAMPLE_COLLECTORS = 5;
+
 function probabilityToRarity(score: number): string {
   for (const tier of RARITY_THRESHOLDS) {
     if (score < tier.threshold) return tier.value;
   }
   return 'COMMON';
+}
+
+/**
+ * Duplicate abundance ⇒ not rare. The presence of multiple copies of the
+ * same item per collector is direct evidence the item is over-distributed
+ * in packs, regardless of how many distinct collectors hold one. This
+ * function returns the MIN rarityScore allowed given an avg-copies signal.
+ */
+function abundanceFloor(avgCopiesPerOwner: number): number {
+  if (avgCopiesPerOwner >= 5) return 0.5;  // COMMON tier
+  if (avgCopiesPerOwner >= 3) return 0.35; // UNCOMMON tier
+  if (avgCopiesPerOwner >= 2) return 0.15; // RARE tier
+  return 0;
 }
 
 @Injectable()
@@ -272,86 +294,177 @@ export class CatalogStatsService {
   // Rarity calculation
   // -----------------------------------------------------------------------
 
+  // -----------------------------------------------------------------------
+  // Distinct-owner counters — read denormalized columns maintained atomically
+  // by the SQL trigger `inv_useritem_owners` (see migration 2026-05-19).
+  // -----------------------------------------------------------------------
+
   /**
-   * Item rarity = P(item | collection)
-   *   = count(UserItem where ItemId = itemId)
-   *     / count(UserItem where item.collectionId = collectionId)
-   * Falls back to uniform probability if no inventory data yet.
+   * Distinct platform-wide collectors (UserItem.UserId, counted-status only).
+   * Single-scalar query backed by the `UserItem(Status,UpdatedAt)` index.
+   * Used as the global denominator for Collection / Tag rarity.
+   */
+  private async countDistinctGlobalOwners(): Promise<number> {
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(
+      `SELECT COUNT(DISTINCT "UserId")::bigint AS n FROM "UserItem" WHERE "Status" NOT IN ('Pending','Inactive')`,
+    );
+    return Number(rows?.[0]?.n ?? 0);
+  }
+
+  /**
+   * Distinct collectors of any item under a CollectionTag (no denormalized
+   * column exists at the tag level, so we run one indexed query).
+   */
+  private async countDistinctTagOwners(tagId: string): Promise<number> {
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ n: bigint }>>(
+      `SELECT COUNT(DISTINCT ui."UserId")::bigint AS n
+       FROM "UserItem" ui
+       JOIN "Item" i ON i.id = ui."ItemId"
+       JOIN "Collection" c ON c.id = i."collectionId"
+       WHERE ui."Status" NOT IN ('Pending','Inactive') AND c."collectionTagId" = $1`,
+      tagId,
+    );
+    return Number(rows?.[0]?.n ?? 0);
+  }
+
+  /**
+   * Item rarity = empirical owner-presence rate (with duplicate-abundance floor).
+   *
+   * Primary signal: fraction of distinct collectors of the collection who
+   * own ≥1 copy of this item. This is the statistically meaningful metric
+   * — a single user hoarding many duplicates of one item does NOT inflate
+   * its rarity.
+   *
+   * Floor: if avg copies/owner ≥ N, duplicate abundance directly signals
+   * pack over-distribution → item cannot be reported as rare.
+   *
+   * Fallback: with too few distinct collectors (beta scale), empirical
+   * rate is noisy → use catalog-uniform probability.
+   *
+   * COST: 1 indexed point read (+ 1 conditional count on small-sample path).
+   * Distinct-owner counts come from denormalized columns maintained by
+   * SQL trigger `inv_useritem_owners`.
    */
   async recalculateItemRarity(itemId: string, collectionId: string): Promise<void> {
-    const [itemCount, collectionTotal, collectionItemsTotal] = await Promise.all([
-      this.prisma.userItem.count({ where: { ItemId: itemId } }),
-      this.prisma.userItem.count({ where: { item: { collectionId } } }),
-      this.prisma.item.count({ where: { collectionId, suggestionStatus: 'APPROVED' } }),
-    ]);
+    const item = await this.prisma.item.findUnique({
+      where: { id: itemId },
+      select: {
+        totalOwners: true,
+        totalCopiesReported: true,
+        collection: { select: { totalOwners: true } },
+      },
+    });
+    if (!item) return;
+
+    const distinctItemOwners = item.totalOwners ?? 0;
+    const distinctCollectionOwners = item.collection?.totalOwners ?? 0;
+    const itemCopies = item.totalCopiesReported ?? 0;
+    const avgCopiesPerOwner = distinctItemOwners > 0 ? itemCopies / distinctItemOwners : 0;
+    const floor = abundanceFloor(avgCopiesPerOwner);
 
     let score: number;
-    if (collectionTotal > 0) {
-      score = itemCount / collectionTotal;
+    if (distinctCollectionOwners >= MIN_SAMPLE_COLLECTORS) {
+      score = distinctCollectionOwners > 0 ? distinctItemOwners / distinctCollectionOwners : 0;
     } else {
-      // No inventory yet — use catalog-based uniform probability
+      // Beta-scale sample is too small to be empirically meaningful.
+      const collectionItemsTotal = await this.prisma.item.count({
+        where: { collectionId, suggestionStatus: 'APPROVED' },
+      });
       score = collectionItemsTotal > 0 ? 1 / collectionItemsTotal : 1;
     }
+    // Duplicate abundance overrides any "rare" verdict.
+    score = Math.max(score, floor);
 
     await this.prisma.item.update({
       where: { id: itemId },
       data: {
         rarityScore: score,
         rarity: probabilityToRarity(score) as any,
+        rarityScoreUpdatedAt: new Date(),
       },
     });
   }
 
   /**
-   * ItemVersion rarity = P(version | item)
-   *   = count(UserItemVersion where ItemVersionId = versionId)
-   *     / count(UserItemVersion where itemVersion.itemId = itemId)
-   * Falls back to uniform probability if no inventory data yet.
+   * ItemVersion rarity = empirical owner-presence rate against the broader
+   * collection population.
+   *
+   * Numerator   = ItemVersion.totalOwners (distinct UserId in UserItemVersion).
+   * Denominator = Collection.totalOwners (union of UserItem + UserItemVersion
+   *               owners — distinct users who collect anything from this
+   *               collection). Using the collection-level denominator unifies
+   *               the comparison space across base items and variants, which
+   *               live in different ownership tables.
+   *
+   * Abundance floor needs copies/owners for the same population, so we count
+   * UserItemVersion rows for this variant (1 indexed query, no scan).
+   *
+   * COST: 1 point read + 1 indexed count (+ 1 conditional count on small-sample path).
    */
   async recalculateItemVersionRarity(itemVersionId: string, itemId: string): Promise<void> {
-    const [versionCount, itemVersionTotal, totalVersionsInItem] = await Promise.all([
+    const [version, versionCopies] = await Promise.all([
+      this.prisma.itemVersion.findUnique({
+        where: { id: itemVersionId },
+        select: {
+          totalOwners: true,
+          item: { select: { collection: { select: { totalOwners: true } } } },
+        },
+      }),
       this.prisma.userItemVersion.count({ where: { ItemVersionId: itemVersionId } }),
-      this.prisma.userItemVersion.count({ where: { itemVersion: { itemId } } }),
-      this.prisma.itemVersion.count({ where: { itemId, suggestionStatus: 'APPROVED' } }),
     ]);
+    if (!version) return;
+
+    const distinctVersionOwners = version.totalOwners ?? 0;
+    const distinctCollectionOwners = version.item?.collection?.totalOwners ?? 0;
+    const avgCopiesPerOwner = distinctVersionOwners > 0 ? versionCopies / distinctVersionOwners : 0;
+    const floor = abundanceFloor(avgCopiesPerOwner);
 
     let score: number;
-    if (itemVersionTotal > 0) {
-      score = versionCount / itemVersionTotal;
+    if (distinctCollectionOwners >= MIN_SAMPLE_COLLECTORS) {
+      score = distinctCollectionOwners > 0 ? distinctVersionOwners / distinctCollectionOwners : 0;
     } else {
+      const totalVersionsInItem = await this.prisma.itemVersion.count({
+        where: { itemId, suggestionStatus: 'APPROVED' },
+      });
       score = totalVersionsInItem > 0 ? 1 / totalVersionsInItem : 1;
     }
+    score = Math.max(score, floor);
 
     await this.prisma.itemVersion.update({
       where: { id: itemVersionId },
       data: {
         rarityScore: score,
         rarity: probabilityToRarity(score) as any,
+        rarityScoreUpdatedAt: new Date(),
       },
     });
   }
 
   /**
-   * Collection rarity = compound probability:
-   *   P(tag) × P(collection | tag)
-   *   = (tagItems / globalItems) × (collectionItems / tagItems)
-   *   = collectionItems / globalItems
+   * Collection rarity = empirical collector-fraction across the platform.
    *
-   * This naturally encodes the compound structure: a collection in a very
-   * large tag (many items globally) will have a lower probability, while
-   * a collection that is heavily catalogued stands out inside its tag.
+   * Primary signal: distinct users who collect this collection / distinct
+   * users with any inventory. Falls back to catalog weight (items in this
+   * collection / items globally) when global user base is too small to be
+   * empirically meaningful.
+   *
+   * COST: 1 point read + 1 scalar query for global owners.
    */
   async recalculateCollectionRarity(collectionId: string): Promise<void> {
-    const [collectionTotal, globalTotal] = await Promise.all([
-      this.prisma.userItem.count({ where: { item: { collectionId } } }),
-      this.prisma.userItem.count(),
-    ]);
+    const collection = await this.prisma.collection.findUnique({
+      where: { id: collectionId },
+      select: { totalOwners: true },
+    });
+    if (!collection) return;
+
+    const distinctCollectionOwners = collection.totalOwners ?? 0;
+    const distinctGlobalOwners = await this.countDistinctGlobalOwners();
 
     let score: number;
-    if (globalTotal > 0) {
-      score = collectionTotal / globalTotal;
+    if (distinctGlobalOwners >= MIN_SAMPLE_COLLECTORS) {
+      score = distinctGlobalOwners > 0 ? distinctCollectionOwners / distinctGlobalOwners : 0;
     } else {
-      // No inventory at all — fall back to catalog-based weight
+      // Small platform-wide sample — use catalog weight as proxy.
       const [colItems, allItems] = await Promise.all([
         this.prisma.item.count({ where: { collectionId } }),
         this.prisma.item.count(),
@@ -359,11 +472,13 @@ export class CatalogStatsService {
       score = allItems > 0 ? colItems / allItems : 1;
     }
 
-    // If the score is exactly 0 and there is real inventory globally,
-    // this collection has no owned items — treat as uncommon/rare minimum
-    if (score === 0 && globalTotal > 0) {
-      const colItems = await this.prisma.item.count({ where: { collectionId } });
-      const allItems = await this.prisma.item.count();
+    // Empirical zero with real global owners → fall back to catalog weight,
+    // never claim "mythic" for a collection literally nobody collects yet.
+    if (score === 0 && distinctGlobalOwners > 0) {
+      const [colItems, allItems] = await Promise.all([
+        this.prisma.item.count({ where: { collectionId } }),
+        this.prisma.item.count(),
+      ]);
       score = allItems > 0 ? colItems / allItems : 0.01;
     }
 
@@ -372,22 +487,26 @@ export class CatalogStatsService {
       data: {
         rarityScore: score,
         rarity: probabilityToRarity(score) as any,
+        rarityScoreUpdatedAt: new Date(),
       },
     });
   }
 
   /**
-   * Tag rarity = P(tag) = inventory items from this tag / all inventory items.
+   * Tag rarity = distinct collectors of any item under this tag /
+   * distinct global collectors. Falls back to catalog weight at small scale.
+   *
+   * COST: 2 scalar queries (no denormalized owner counter at tag level).
    */
   async recalculateTagRarity(tagId: string): Promise<void> {
-    const [tagTotal, globalTotal] = await Promise.all([
-      this.prisma.userItem.count({ where: { item: { collection: { collectionTagId: tagId } } } }),
-      this.prisma.userItem.count(),
+    const [distinctTagOwners, distinctGlobalOwners] = await Promise.all([
+      this.countDistinctTagOwners(tagId),
+      this.countDistinctGlobalOwners(),
     ]);
 
     let score: number;
-    if (globalTotal > 0) {
-      score = tagTotal / globalTotal;
+    if (distinctGlobalOwners >= MIN_SAMPLE_COLLECTORS) {
+      score = distinctGlobalOwners > 0 ? distinctTagOwners / distinctGlobalOwners : 0;
     } else {
       const [tagCols, allCols] = await Promise.all([
         this.prisma.collection.count({ where: { collectionTagId: tagId } }),

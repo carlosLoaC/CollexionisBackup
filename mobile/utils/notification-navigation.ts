@@ -5,7 +5,8 @@ export type NotificationRoutePath =
   | '/(tabs)/Votations'
   | '/(tabs)/Wiki'
   | '/(tabs)/MyShowcase'
-  | '/(tabs)/Variants';
+  | '/(tabs)/Variants'
+  | '/(tabs)/[transactionId]';
 
 export type NotificationNavigationTarget = {
   pathname: NotificationRoutePath;
@@ -81,6 +82,27 @@ function resolveReclassificationTarget(
   };
 }
 
+function resolveChatThreadTarget(
+  data?: Record<string, unknown>,
+): NotificationNavigationTarget | null {
+  const transactionId = String(
+    data?.transactionId
+    || data?.threadId
+    || data?.conversationId
+    || '',
+  ).trim();
+  if (!transactionId) return null;
+
+  return {
+    pathname: '/(tabs)/[transactionId]',
+    params: {
+      transactionId,
+      source: 'push-chat',
+    },
+    reason: 'push-chat-thread',
+  };
+}
+
 export function resolveNotificationNavigation(entry: GovernanceNotification): NotificationNavigationTarget {
   const type = normalizeType(entry.type);
   const actionUrl = normalizeActionUrl(entry.actionUrl);
@@ -138,6 +160,19 @@ export function resolvePushNavigation(
 ): NotificationNavigationTarget {
   const type = normalizeType(data?.type);
   const actionUrl = normalizeActionUrl(data?.actionUrl);
+  const chatTarget = resolveChatThreadTarget(data);
+  if (
+    chatTarget
+    && (
+      type.includes('CHAT')
+      || type.includes('MESSAGE')
+      || actionUrl.includes('/chat/')
+      || actionUrl.includes('/transactions/')
+    )
+  ) {
+    return chatTarget;
+  }
+
   const suggestionId = extractSuggestionId({
     suggestionId: data?.suggestionId,
     actionUrl,

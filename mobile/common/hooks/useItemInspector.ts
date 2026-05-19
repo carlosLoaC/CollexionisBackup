@@ -509,7 +509,10 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   }>({ copyId: '', drafts: {}, initial: {} });
   // Tracks template fields staged locally but not yet submitted to governance API.
   const pendingTemplateSuggestionsRef = useRef<Record<string, { oldValue: string; newValue: string }>>({});
-  const lastSuccessfulFlushRef = useRef<{ copyId: string; drafts: Record<string, string> } | null>(null);
+  // Per-copy cache of the last drafts the user committed locally. Survives
+  // parent re-hydration cycles, so navigating copy1 -> copy2 -> copy1 keeps
+  // copy1's edits visible even before the parent's `copies` array refreshes.
+  const lastSuccessfulFlushRef = useRef<Map<string, Record<string, string>>>(new Map());
 
   // Always trust parent copies source-of-truth to avoid stale ghost copies.
   // Ordered oldest-first by acquisition (createdAt) so the copy navigator
@@ -597,15 +600,39 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   const isWishlistMode = !isOwned && Boolean(wishlistEntryIdState || wishlistEntryIdProp);
 
   // ── copy navigation ───────────────────────────────────────────────────────
+  // Honor selectedCopyId / resolvedCopies ONLY on visibility open. After the
+  // inspector is open, the user owns the index via cycleCopy(); any parent
+  // refresh (e.g. after a flush emits inventoryRefresh) must NOT yank the
+  // user back to copy 0 — that's the bounce-back bug that was making edits
+  // appear "lost" when the user navigated forward.
+  const copyIndexInitializedRef = useRef(false);
   useEffect(() => {
-    if (!visible || !resolvedCopies.length) { setCopyIndex(0); return; }
+    if (!visible) {
+      copyIndexInitializedRef.current = false;
+      return;
+    }
+    if (copyIndexInitializedRef.current) return;
+    if (!resolvedCopies.length) {
+      setCopyIndex(0);
+      return;
+    }
     if (selectedCopyId) {
       const idx = resolvedCopies.findIndex((c) => c.id === String(selectedCopyId));
       setCopyIndex(idx >= 0 ? idx : 0);
     } else {
       setCopyIndex(0);
     }
+    copyIndexInitializedRef.current = true;
   }, [resolvedCopies, selectedCopyId, visible]);
+
+  // Keep copyIndex in range when resolvedCopies length shrinks (e.g. a copy
+  // was deleted). Never advance silently — only clamp.
+  useEffect(() => {
+    if (!resolvedCopies.length) return;
+    if (copyIndex >= resolvedCopies.length) {
+      setCopyIndex(Math.max(0, resolvedCopies.length - 1));
+    }
+  }, [resolvedCopies.length, copyIndex]);
 
   const cycleCopy = useCallback((dir: 'prev' | 'next') => {
     if (!hasMultipleCopies) return;
@@ -754,10 +781,12 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       specialCharacteristics: asDraft(activeCopy?.specialCharacteristics),
     };
 
-    // If we just flushed this same copy successfully, keep that snapshot as
-    // source-of-truth until parent hydration catches up.
-    if (lastSuccessfulFlushRef.current?.copyId === newCopyId) {
-      Object.assign(nextDrafts, lastSuccessfulFlushRef.current.drafts);
+    // If we previously flushed this copy locally, keep those drafts as
+    // source-of-truth until parent hydration catches up. Per-copy map so
+    // navigating copy1 -> copy2 -> copy1 still surfaces copy1's edits.
+    const cachedDrafts = lastSuccessfulFlushRef.current.get(newCopyId);
+    if (cachedDrafts) {
+      Object.assign(nextDrafts, cachedDrafts);
     }
 
     if (!isNewCopy && snapshot.copyId === newCopyId) {
@@ -883,32 +912,51 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   }, [visible, isOwned, wishlistEntryIdProp, wishlistTrackerEnabledProp, wishlistTargetIdProp, wishlistTargetTypeProp, item?.id, actorId, user?.id, templateEntityVersionId]);
 
   // ── flush pending text edits on close ────────────────────────────────────
+  // Serialize concurrent flushes via a Promise queue so we never silently
+  // drop a flush request (the previous `if (isFlushingRef.current) return`
+  // was the data-loss culprit when the user tapped the cycle arrow while a
+  // previous flush was still in flight).
+  const flushQueueRef = useRef<Promise<void>>(Promise.resolve());
   const flushPendingChanges = useCallback(async (draftsOverride?: Record<string, string>) => {
-    if (isFlushingRef.current) return;
-    isFlushingRef.current = true;
-    try {
-      const copyId = activeCopy?.id;
-      if (!copyId) return;
-      const draftsToFlush = draftsOverride || inventoryDrafts;
-      const payload = buildInventoryFlushPayload(draftsToFlush, initialInventoryRef.current);
-      if (Object.keys(payload).length > 0) {
-        try {
-          await inventoryApi.updateInventoryItem(String(copyId), payload as any);
-          emitInventoryRefresh('items');
-          emitInventoryRefresh('wishlist');
-        } catch (error) {
-          // Keep offline resilience, but do not hide persistence failures on close.
-          await enqueueInspectorFlush({ copyId: String(copyId), payload, timestamp: Date.now() });
-          throw error;
+    const run = async () => {
+      isFlushingRef.current = true;
+      try {
+        const copyId = activeCopy?.id;
+        if (!copyId) return;
+        // Prefer the override, then the synchronously-mirrored snapshot
+        // (which captures any blur-committed value the closure missed), then
+        // the closure value as last resort.
+        const snapshotDrafts = latestDraftSnapshotRef.current.copyId === String(copyId)
+          ? latestDraftSnapshotRef.current.drafts
+          : null;
+        const draftsToFlush = draftsOverride || snapshotDrafts || inventoryDrafts;
+        const payload = buildInventoryFlushPayload(draftsToFlush, initialInventoryRef.current);
+        if (Object.keys(payload).length > 0) {
+          try {
+            await inventoryApi.updateInventoryItem(String(copyId), payload as any);
+            emitInventoryRefresh('items');
+            emitInventoryRefresh('wishlist');
+          } catch (error) {
+            // Keep offline resilience, but do not hide persistence failures on close.
+            await enqueueInspectorFlush({ copyId: String(copyId), payload, timestamp: Date.now() });
+            throw error;
+          }
         }
+        // Mark as synced so next flush has a clean baseline.
+        initialInventoryRef.current = { ...draftsToFlush };
+        latestDraftSnapshotRef.current = { copyId: String(copyId), drafts: draftsToFlush, initial: draftsToFlush };
+        // Cache per-copy so revisiting this copy preserves the user's edits
+        // locally even if the parent's copies prop hasn't re-hydrated yet.
+        lastSuccessfulFlushRef.current.set(String(copyId), { ...draftsToFlush });
+      } finally {
+        isFlushingRef.current = false;
       }
-      // Mark as synced so next flush has a clean baseline.
-      initialInventoryRef.current = { ...draftsToFlush };
-      latestDraftSnapshotRef.current = { copyId: String(copyId), drafts: draftsToFlush, initial: draftsToFlush };
-      lastSuccessfulFlushRef.current = { copyId: String(copyId), drafts: { ...draftsToFlush } };
-    } finally {
-      isFlushingRef.current = false;
-    }
+    };
+    // Chain onto the queue; swallow prior failures so a previous error does
+    // not poison subsequent flushes, but rethrow this run's error to caller.
+    const chained = flushQueueRef.current.catch(() => undefined).then(run);
+    flushQueueRef.current = chained.catch(() => undefined);
+    return chained;
   }, [activeCopy?.id, inventoryDrafts]);
 
   // ── flush pending template suggestions ───────────────────────────────────

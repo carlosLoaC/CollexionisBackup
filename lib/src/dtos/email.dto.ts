@@ -4,6 +4,7 @@
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
     IsArray,
     IsEmail,
     IsEnum,
@@ -118,6 +119,14 @@ export class WelcomePioneerEmailDto {
   })
   @IsString()
   name!: string;
+
+  @ApiPropertyOptional({
+    description: 'Whether user explicitly accepted WhatsApp pioneer group invitation',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  includeWhatsAppGroup?: boolean;
 }
 
 /**

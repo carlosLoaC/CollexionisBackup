@@ -1,8 +1,8 @@
 import {
-    GovernanceNotificationResponseDto,
     ListGovernanceNotificationsQueryDto,
     UpdateGovernanceNotificationStatusDto,
 } from '@collexionis/lib/dtos';
+import { GovernanceNotification } from '@collexionis/lib/contracts';
 import { NotificationType } from '@collexionis/lib/enums';
 import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -76,15 +76,23 @@ export class NotificationsController {
     @Headers('x-actor-id') actorId: string,
     @Query() query: ListGovernanceNotificationsQueryDto,
   ): Promise<{
-    data: GovernanceNotificationResponseDto[];
+    data: GovernanceNotification[];
     pagination: { page: number; limit: number; total: number; pages: number };
   }> {
     const requesterActorId = this.resolveRequesterActorId(actorId);
+    const q = query as unknown as {
+      status?: string;
+      page?: string;
+      limit?: string;
+      Status?: string;
+      Page?: string;
+      Limit?: string;
+    };
 
     return this.notificationsService.listForRecipient(requesterActorId, {
-      status: query.status,
-      page: query.page ? Number(query.page) : undefined,
-      limit: query.limit ? Number(query.limit) : undefined,
+      status: q.status ?? q.Status,
+      page: q.page ? Number(q.page) : q.Page ? Number(q.Page) : undefined,
+      limit: q.limit ? Number(q.limit) : q.Limit ? Number(q.Limit) : undefined,
     });
   }
 
@@ -102,12 +110,12 @@ export class NotificationsController {
   @Patch(':id')
   @ApiOperation({ summary: 'Update notification status for authenticated actor' })
   @ApiParam({ name: 'id', type: 'string' })
-  @ApiResponse({ status: 200, type: GovernanceNotificationResponseDto })
+  @ApiResponse({ status: 200, description: 'Updated notification' })
   async updateNotificationStatus(
     @Param('id') id: string,
     @Headers('x-actor-id') actorId: string,
     @Body() dto: UpdateGovernanceNotificationStatusDto,
-  ): Promise<GovernanceNotificationResponseDto> {
+  ): Promise<GovernanceNotification> {
     const requesterActorId = this.resolveRequesterActorId(actorId);
 
     return this.notificationsService.updateStatus(id, requesterActorId, dto);

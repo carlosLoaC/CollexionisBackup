@@ -70,6 +70,27 @@ const PREVIEW_DATA = {
 // Register Handlebars helpers
 Handlebars.registerHelper('eq', (a, b) => a === b);
 
+// Shared brand variables for all templates
+const BRAND_VARS = {
+  brandLogoUrl: 'https://collexionis.com/brand/logo-cx.png',
+  brandWordmarkUrl: 'https://collexionis.com/brand/wordmark-tight.png',
+  brandTagline: 'De coleccionistas, para coleccionistas.',
+  supportEmail: 'support@collexionis.com',
+  dashboardUrl: 'https://app.collexionis.com/dashboard',
+  playStoreUrl: 'https://play.google.com/store/apps/details?id=com.collexionis.app',
+  playActivationUrl: 'https://play.google.com/apps/testing/com.collexionis.app',
+  whatsappGroupUrl: 'https://chat.whatsapp.com/KEwR6oCO8Wd0w5PLxqIPJe',
+  hasPlayStoreUrl: true,
+  hasPlayActivationUrl: true,
+  hasWhatsAppGroupUrl: true,
+  pioneerMonthlyTokens: '500',
+  email: 'juan@email.com',
+  verificationUrl: 'https://app.collexionis.com/verify?token=abc123xyz',
+  resetUrl: 'https://app.collexionis.com/reset-password?token=abc123xyz',
+  acceptUrl: 'https://app.collexionis.com/invitations/abc123/accept',
+  transactionId: 'TXN-2025-001234',
+};
+
 function renderTemplates() {
   console.log('📧 Rendering email templates for preview...\n');
 
@@ -214,9 +235,10 @@ function renderTemplates() {
       const subjectMatch = templateContent.match(/<!--\s*subject:\s*(.+?)\s*-->/);
       const subject = subjectMatch ? subjectMatch[1] : filename.replace('.hbs', '');
 
-      // Compile and render
+      // Compile and render with brand vars merged
       const template = Handlebars.compile(templateContent);
-      const html = template(data);
+      const mergedData = { ...BRAND_VARS, ...data };
+      const html = template(mergedData);
 
       // Create wrapper with styles for preview
       const preview = `<!DOCTYPE html>

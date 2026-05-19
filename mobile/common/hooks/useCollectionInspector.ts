@@ -264,10 +264,25 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
     return current;
   }, [copiesList, copyIndex, data]);
 
+  // Honor selectedCopyId only on visibility open. Once the inspector is
+  // open, the user controls the index — a parent refresh must not yank
+  // them back to the originally-selected copy.
+  const copyIndexInitializedRef = useRef(false);
   useEffect(() => {
-    if (!visible || !selectedCopyId || copiesList.length === 0) return;
-    const idx = copiesList.findIndex((c) => String(c?.id || '') === String(selectedCopyId));
-    if (idx >= 0) setCopyIndex(idx);
+    if (!visible) {
+      copyIndexInitializedRef.current = false;
+      return;
+    }
+    if (copyIndexInitializedRef.current) return;
+    if (!copiesList.length) return;
+    if (selectedCopyId) {
+      const idx = copiesList.findIndex((c) => String(c?.id || '') === String(selectedCopyId));
+      if (idx >= 0) setCopyIndex(idx);
+      else setCopyIndex(0);
+    } else {
+      setCopyIndex(0);
+    }
+    copyIndexInitializedRef.current = true;
   }, [visible, selectedCopyId, copiesList]);
 
   useEffect(() => {
