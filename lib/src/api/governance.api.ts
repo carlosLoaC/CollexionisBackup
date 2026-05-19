@@ -154,6 +154,12 @@ export const governanceApi = {
 		);
 	},
 
+	async getSimilarityStats(): Promise<SimilarityStatsResponse> {
+		return httpClient.get<SimilarityStatsResponse>(`${base()}/similarity/stats`, {
+			credentials: 'include',
+		});
+	},
+
 	async previewWikiMerge(input: WikiMergeInput): Promise<WikiMergePreview> {
 		return httpClient.post<WikiMergePreview>(`${base()}/merge/preview`, input, {
 			credentials: 'include',
@@ -291,5 +297,42 @@ export type ContentReportItem = {
 	ResolutionNotes?: string | null;
 	CreatedAt: string;
 	UpdatedAt: string;
+};
+
+export type SimilaritySuggestionStatus =
+	| 'PENDING'
+	| 'SIMILARITY_CHECK'
+	| 'PUBLISHER_REVIEW'
+	| 'COMMUNITY_VOTING'
+	| 'SYSTEM_REVIEW'
+	| 'APPROVED'
+	| 'REJECTED'
+	| 'MERGED';
+
+export type SimilarityEntityStats = {
+	entityType:
+		| 'PUBLISHER'
+		| 'COLLECTION_TYPE'
+		| 'COLLECTION_TAG'
+		| 'COLLECTION'
+		| 'ITEM'
+		| 'ITEM_VERSION';
+	total: number;
+	byStatus: Record<SimilaritySuggestionStatus, number>;
+	createdLast7d: number;
+	createdLast30d: number;
+};
+
+export type SimilarityStatsResponse = {
+	generatedAt: string;
+	entities: SimilarityEntityStats[];
+	totals: {
+		total: number;
+		byStatus: Record<SimilaritySuggestionStatus, number>;
+		pendingDecisionTotal: number;
+		approvedTotal: number;
+		rejectedTotal: number;
+		mergedTotal: number;
+	};
 };
 

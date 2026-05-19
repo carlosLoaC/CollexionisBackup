@@ -11,6 +11,8 @@ import { PrismaService } from './prisma.service';
 import { PushSenderService } from './push-sender.service';
 import { WikiMergeController } from './wiki-merge.controller';
 import { WikiMergeService } from './wiki-merge.service';
+import { SimilarityStatsController } from './similarity-stats.controller';
+import { SimilarityStatsService } from './similarity-stats.service';
 
 @Module({
   imports: [
@@ -19,8 +21,8 @@ import { WikiMergeService } from './wiki-merge.service';
     }),
     ResilientHttpModule.forRoot(),
   ],
-  providers: [PrismaService, GovernanceSuggestionService, PushSenderService, ContentReportService, WikiMergeService],
-  controllers: [HealthController, MetricsController, GovernanceSuggestionController, ContentReportController, WikiMergeController],
+  providers: [PrismaService, GovernanceSuggestionService, PushSenderService, ContentReportService, WikiMergeService, SimilarityStatsService],
+  controllers: [HealthController, MetricsController, GovernanceSuggestionController, ContentReportController, WikiMergeController, SimilarityStatsController],
 })
 export class AppModule {
   configure(consumer: MiddlewareConsumer) {

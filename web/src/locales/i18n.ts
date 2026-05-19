@@ -66,6 +66,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				SystemSettings: 'Configuración sistema',
 				Overview: 'Resumen',
 				Merge: 'Fusionar wiki',
+				Similarity: 'Similitud wiki',
 			},
 		},
 		settings: {
@@ -391,6 +392,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				SystemSettings: 'System settings',
 				Overview: 'Overview',
 				Merge: 'Wiki merge',
+				Similarity: 'Wiki similarity',
 			},
 		},
 		settings: {
@@ -716,6 +718,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				SystemSettings: 'Configurações do sistema',
 				Overview: 'Visão geral',
 				Merge: 'Fundir wiki',
+				Similarity: 'Similaridade wiki',
 			},
 		},
 		settings: {

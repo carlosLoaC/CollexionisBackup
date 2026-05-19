@@ -29,6 +29,7 @@ export function SystemSidebarMenu({ open: _open }: SystemSidebarMenuProps) {
     { key: 'WikiModeration', href: '/System/Items', icon: Boxes },
     { key: 'Decisions', href: '/System/Decisions', icon: ListChecks },
     { key: 'Merge', href: '/System/Merge', icon: Layers },
+    { key: 'Similarity', href: '/System/Similarity', icon: BarChart3 },
     { key: 'Transactions', href: '/System/Transactions', icon: ShoppingBag },
     { key: 'Votations', href: '/System/Votations', icon: ListChecks },
     { key: 'Achievements', href: '/System/Achievements', icon: BarChart3 },
