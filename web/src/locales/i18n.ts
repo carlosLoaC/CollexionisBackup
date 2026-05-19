@@ -65,6 +65,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				Health: 'Salud',
 				SystemSettings: 'Configuración sistema',
 				Overview: 'Resumen',
+				Merge: 'Fusionar wiki',
 			},
 		},
 		settings: {
@@ -389,6 +390,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				Health: 'Health',
 				SystemSettings: 'System settings',
 				Overview: 'Overview',
+				Merge: 'Wiki merge',
 			},
 		},
 		settings: {
@@ -713,6 +715,7 @@ export const webTranslations: Record<WebLocale, TranslationTree> = {
 				Health: 'Saúde',
 				SystemSettings: 'Configurações do sistema',
 				Overview: 'Visão geral',
+				Merge: 'Fundir wiki',
 			},
 		},
 		settings: {
