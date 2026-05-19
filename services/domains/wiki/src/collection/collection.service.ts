@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ContainerType, NumberingType, SuggestionStatus } from '@collexionis/lib/prisma-client';
+import { GovernanceEntityType } from '@collexionis/lib/enums';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
 import { PrismaService } from '../prisma.service';
 import { attachCatalogImages, buildCatalogImagesPayload, hasCatalogImageMutation } from '../wiki-image.util';
@@ -8,6 +9,7 @@ import {
     rankDocumentsByQuerySimilarity,
 } from '../wiki_suggestions/suggestion-similarity.util';
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
+import { registerCreationSuggestionWithGovernance } from '../wiki_suggestions/governance-creation-bridge.util';
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 
 const ITEM_VERSION_INCLUDE = {} as const;
@@ -370,6 +372,18 @@ export class CollectionService {
     });
 
     await this.syncCollectionCatalogImages(collection.id, data);
+
+    // Register governance creation suggestion (parent only). Derived items
+    // inherit the parent's status; cascade on approval/rejection is handled
+    // by the governance applyWikiCreationDecision routine.
+    void registerCreationSuggestionWithGovernance({
+      entityType: GovernanceEntityType.COLLECTION,
+      tableName: 'Collection',
+      entityId: collection.id,
+      newValue: collection.name,
+      wikiStatus: creationState.status,
+      actorId: userId ?? null,
+    });
 
     // Si tiene totalItems > 0, crear items automáticamente
     if (data.TotalItems && data.TotalItems > 0) {

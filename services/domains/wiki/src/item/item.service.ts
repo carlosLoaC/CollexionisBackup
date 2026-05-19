@@ -1,11 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SuggestionStatus } from '@collexionis/lib/prisma-client';
+import { GovernanceEntityType } from '@collexionis/lib/enums';
 import { calculateRarityFromSignals } from '../algorithms/rarity-valuation.util';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
 import { PrismaService } from '../prisma.service';
 import { attachCatalogImages, buildCatalogImagesPayload, hasCatalogImageMutation } from '../wiki-image.util';
 import { evaluateSuggestionSimilarity } from '../wiki_suggestions/suggestion-similarity.util';
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
+import { registerCreationSuggestionWithGovernance } from '../wiki_suggestions/governance-creation-bridge.util';
 
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 const ITEM_INCLUDE = {
@@ -130,6 +132,14 @@ export class ItemService {
     }
 
     await this.syncItemCatalogImages(item.id, data);
+    void registerCreationSuggestionWithGovernance({
+      entityType: GovernanceEntityType.ITEM,
+      tableName: 'Item',
+      entityId: item.id,
+      newValue: item.name,
+      wikiStatus: creationState.status,
+      actorId: userId ?? null,
+    });
     const refreshedItem = await this.prisma.item.findUnique({ where: { id: item.id }, include: ITEM_INCLUDE });
     return this.enrichItem(refreshedItem);
   }

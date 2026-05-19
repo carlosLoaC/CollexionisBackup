@@ -20,6 +20,14 @@ import {
 import { assertGovernanceSuggestionTransition } from './governance-state-machine.util';
 import { PrismaService } from './prisma.service';
 
+/**
+ * Sentinel FieldName used by wiki services to register a "creation"
+ * suggestion in governance. When set, createSuggestion skips the
+ * auto-approve-from-none rule and routes the suggestion directly to the
+ * status decided by the wiki similarity engine.
+ */
+const CREATION_FIELD_NAME = '__create__';
+
 const DEFAULT_VOTE_THRESHOLD_PERCENTAGE = 60;
 const DEFAULT_VOTE_REJECTION_THRESHOLD_PERCENTAGE = 35;
 const DEFAULT_VOTE_MINIMUM_REQUIRED = 3;
@@ -272,6 +280,16 @@ export class GovernanceSuggestionService {
         },
       });
 
+      // ── Step 1b (creation): synthetic creation suggestions route directly
+      // to the status decided by the wiki similarity engine. They MUST skip
+      // the auto-approve-from-none rule (creation has oldValue=none by
+      // definition) and skip publisher resolution (the entity has not been
+      // approved yet, so it cannot drive ownership lookups).
+      if (CREATION_FIELD_NAME === data.FieldName) {
+        const routed = await this.routeCreationSuggestion(suggestion, data, proposedBy);
+        return this.toResponseDto(routed);
+      }
+
       // ── Step 2a (modification): auto-approve when previous value was none ──
       if (this.shouldAutoApproveFromNone(suggestion.oldValue, suggestion.newValue)) {
         await this.closeSuggestion(
@@ -387,6 +405,99 @@ export class GovernanceSuggestionService {
       this.logger.error('Error creating suggestion:', err);
       throw new BadRequestException(this.describeSuggestionCreateFailure(err));
     }
+  }
+
+  /**
+   * Route a creation suggestion (FieldName === '__create__') to the status
+   * decided by the wiki similarity engine. The target status arrives via
+   * `Payload.targetStatus` and must be one of PENDING_PUBLISHER,
+   * PENDING_COMMUNITY or PENDING_SYSTEM.
+   */
+  private async routeCreationSuggestion(
+    suggestion: { id: string; status: string },
+    data: CreateGovernanceSuggestionDto,
+    _proposedBy: string,
+  ) {
+    const requestedRaw =
+      data.Payload && typeof data.Payload === 'object'
+        ? (data.Payload as { targetStatus?: unknown }).targetStatus
+        : undefined;
+    const requested = String(requestedRaw || '').trim() as GovernanceSuggestionStatus;
+    const allowed: GovernanceSuggestionStatus[] = [
+      GovernanceSuggestionStatus.PENDING_PUBLISHER,
+      GovernanceSuggestionStatus.PENDING_COMMUNITY,
+      GovernanceSuggestionStatus.PENDING_SYSTEM,
+    ];
+    const targetStatus = allowed.includes(requested)
+      ? requested
+      : GovernanceSuggestionStatus.PENDING_COMMUNITY;
+
+    assertGovernanceSuggestionTransition(
+      suggestion.status as GovernanceSuggestionStatus,
+      targetStatus,
+    );
+
+    const updated = await this.prisma.suggestion.update({
+      where: { id: suggestion.id },
+      data: { status: targetStatus },
+    });
+
+    const auditEvent =
+      targetStatus === GovernanceSuggestionStatus.PENDING_PUBLISHER
+        ? 'ROUTED_TO_PUBLISHER'
+        : targetStatus === GovernanceSuggestionStatus.PENDING_COMMUNITY
+          ? 'ROUTED_TO_COMMUNITY'
+          : 'ESCALATED_TO_SYSTEM';
+
+    await this.writeGovernanceAuditEntry({
+      suggestionId: suggestion.id,
+      eventType: auditEvent as GovernanceAuditEventType,
+      actor: 'SYSTEM',
+      actorType: 'SYSTEM',
+      decisionSource: 'AUTOMATED_RULE',
+      details: {
+        reason: 'WIKI_CREATION_SIMILARITY',
+        fromStatus: suggestion.status,
+        toStatus: targetStatus,
+        entityType: data.EntityType,
+        entityId: data.EntityId,
+      },
+    });
+
+    // Best-effort notification for community and publisher branches. System
+    // review does not need a notification (handled by reconcile job).
+    try {
+      if (targetStatus === GovernanceSuggestionStatus.PENDING_COMMUNITY) {
+        await this.notifyEligibleVotersOfSuggestion(
+          updated,
+          NotificationType.SUGGESTION_MOVED_TO_COMMUNITY,
+        );
+        // Trigger immediate evaluation in case no eligible voters exist.
+        await this.evaluateCommunityVote(updated.id);
+      } else if (targetStatus === GovernanceSuggestionStatus.PENDING_PUBLISHER) {
+        const audience = await this.resolveAudienceForSuggestion(updated);
+        if (audience.publisherReviewerId) {
+          await this.dispatchNotificationEvent({
+            recipientIds: [audience.publisherReviewerId],
+            type: NotificationType.PUBLISHER_REVIEW_REQUESTED,
+            title: 'Nueva entidad pendiente de revisión del publisher',
+            body: `Se creó una nueva ${data.EntityType.toLowerCase()} que requiere tu revisión.`,
+            actionUrl: `/governance/suggestions/${updated.id}`,
+            suggestionId: updated.id,
+            pushData: {
+              type: NotificationType.PUBLISHER_REVIEW_REQUESTED,
+              suggestionId: updated.id,
+            },
+          });
+        }
+      }
+    } catch (notifyErr) {
+      this.logger.warn(
+        `[routeCreationSuggestion] notification dispatch failed (non-fatal): ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`,
+      );
+    }
+
+    return updated;
   }
 
   private isMissingPayloadColumnError(err: unknown): boolean {
@@ -1913,6 +2024,14 @@ export class GovernanceSuggestionService {
           newValue: suggestion.newValue ?? null,
         },
       });
+    } else if (String(suggestion.fieldName || '').trim() === CREATION_FIELD_NAME) {
+      // Creation suggestion rejected: flip the wiki entity's
+      // suggestionStatus to REJECTED so it stops appearing as pending.
+      await this.applyWikiCreationDecision(
+        suggestion.entityType as GovernanceEntityType,
+        suggestion.entityId,
+        'REJECTED',
+      );
     }
 
     await this.prisma.suggestion.update({
@@ -2829,6 +2948,18 @@ export class GovernanceSuggestionService {
     const fieldName = String(suggestion.fieldName || '').trim();
     if (!fieldName) return;
 
+    // Creation suggestion: flip the wiki entity's suggestionStatus to
+    // APPROVED. The entity already exists; governance just unlocks it for
+    // public visibility/usage.
+    if (fieldName === CREATION_FIELD_NAME) {
+      await this.applyWikiCreationDecision(
+        suggestion.entityType as GovernanceEntityType,
+        suggestion.entityId,
+        'APPROVED',
+      );
+      return;
+    }
+
     if (fieldName === 'catalogImages') {
       // Catalog image galleries (CollectionImage / ItemImage / ItemVersionImage)
       // have been removed in favor of the inventory-driven cover model: the
@@ -2955,6 +3086,50 @@ export class GovernanceSuggestionService {
       const allowed = new Set(['name', 'slug', 'description', 'iconUrl', 'colorCode', 'popularityScore']);
       if (!allowed.has(fieldName)) return;
       await this.prisma.collectionTag.update({ where: { id: suggestion.entityId }, data: { [fieldName]: value } as any });
+    }
+  }
+
+  /**
+   * Apply a creation-suggestion outcome to the underlying wiki entity by
+   * flipping its `suggestionStatus` (and `approvedAt` on APPROVED). Used
+   * both on approval and rejection of creation-type suggestions.
+   */
+  private async applyWikiCreationDecision(
+    entityType: GovernanceEntityType,
+    entityId: string,
+    decision: 'APPROVED' | 'REJECTED',
+  ): Promise<void> {
+    const approved = decision === 'APPROVED';
+    const baseData: Record<string, unknown> = {
+      suggestionStatus: decision,
+      ...(approved ? { approvedAt: new Date() } : {}),
+    };
+
+    try {
+      switch (entityType) {
+        case GovernanceEntityType.COLLECTION:
+          await this.prisma.collection.update({ where: { id: entityId }, data: baseData as any });
+          return;
+        case GovernanceEntityType.ITEM:
+          await this.prisma.item.update({ where: { id: entityId }, data: baseData as any });
+          return;
+        case GovernanceEntityType.ITEM_VERSION:
+          await this.prisma.itemVersion.update({ where: { id: entityId }, data: baseData as any });
+          return;
+        case GovernanceEntityType.PUBLISHER:
+          await this.prisma.publisher.update({ where: { id: entityId }, data: baseData as any });
+          return;
+        case GovernanceEntityType.COLLECTION_TYPE:
+          await this.prisma.collectionType.update({ where: { id: entityId }, data: baseData as any });
+          return;
+        case GovernanceEntityType.COLLECTION_TAG:
+          await this.prisma.collectionTag.update({ where: { id: entityId }, data: baseData as any });
+          return;
+      }
+    } catch (err) {
+      this.logger.warn(
+        `[applyWikiCreationDecision] Failed to flip ${entityType}:${entityId} to ${decision}: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 

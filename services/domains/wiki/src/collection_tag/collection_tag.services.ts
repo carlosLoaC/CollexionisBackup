@@ -1,9 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SuggestionStatus } from '@collexionis/lib/prisma-client';
+import { GovernanceEntityType } from '@collexionis/lib/enums';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
 import { PrismaService } from '../prisma.service';
 import { evaluateSuggestionSimilarity, rankDocumentsByQuerySimilarity } from '../wiki_suggestions/suggestion-similarity.util';
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
+import { registerCreationSuggestionWithGovernance } from '../wiki_suggestions/governance-creation-bridge.util';
 
 @Injectable()
 export class CollectionTagService {
@@ -66,6 +68,16 @@ export class CollectionTagService {
         similarityMatches: similarity.matches as any,
         approvedAt: creationState.status === SuggestionStatus.APPROVED ? new Date() : null,
       },
+    }).then((created) => {
+      void registerCreationSuggestionWithGovernance({
+        entityType: GovernanceEntityType.COLLECTION_TAG,
+        tableName: 'CollectionTag',
+        entityId: created.id,
+        newValue: created.name,
+        wikiStatus: creationState.status,
+        actorId: suggestedBy ?? null,
+      });
+      return created;
     });
   }
 

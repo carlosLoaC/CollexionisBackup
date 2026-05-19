@@ -1,11 +1,13 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { SuggestionStatus } from '@collexionis/lib/prisma-client';
+import { GovernanceEntityType } from '@collexionis/lib/enums';
 import { calculateRarityFromSignals, calculateValueSummary } from '../algorithms/rarity-valuation.util';
 import { getSimilarityThresholds } from '../algorithms/system-settings.util';
 import { PrismaService } from '../prisma.service';
 import { attachCatalogImages, buildCatalogImagesPayload, hasCatalogImageMutation } from '../wiki-image.util';
 import { evaluateSuggestionSimilarity } from '../wiki_suggestions/suggestion-similarity.util';
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
+import { registerCreationSuggestionWithGovernance } from '../wiki_suggestions/governance-creation-bridge.util';
 
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 const INVENTORY_API_URL = process.env.INVENTORY_API_URL || 'http://localhost:3012';
@@ -149,6 +151,14 @@ export class ItemVersionService {
     });
 
     await this.syncVersionCatalogImages(version.id, data);
+    void registerCreationSuggestionWithGovernance({
+      entityType: GovernanceEntityType.ITEM_VERSION,
+      tableName: 'ItemVersion',
+      entityId: version.id,
+      newValue: version.versionName ?? version.id,
+      wikiStatus: creationState.status,
+      actorId: userId ?? null,
+    });
     const refreshedVersion = await this.prisma.itemVersion.findUnique({ where: { id: version.id }, include: ITEM_VERSION_INCLUDE });
 
     // When a brand-new ItemVersion is auto-approved (no governance vote
