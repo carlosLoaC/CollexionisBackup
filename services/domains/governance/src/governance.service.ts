@@ -3107,9 +3107,39 @@ export class GovernanceSuggestionService {
 
     try {
       switch (entityType) {
-        case GovernanceEntityType.COLLECTION:
+        case GovernanceEntityType.COLLECTION: {
+          // Fetch current status BEFORE flipping so we can cascade only the
+          // child Items that were batch-created and inherited the parent's
+          // pre-decision status. Items that were promoted/rejected through
+          // their own governance flow are left untouched.
+          const current = await this.prisma.collection.findUnique({
+            where: { id: entityId },
+            select: { suggestionStatus: true },
+          });
           await this.prisma.collection.update({ where: { id: entityId }, data: baseData as any });
+
+          if (current?.suggestionStatus && current.suggestionStatus !== decision) {
+            try {
+              const cascade = await this.prisma.item.updateMany({
+                where: {
+                  collectionId: entityId,
+                  suggestionStatus: current.suggestionStatus,
+                },
+                data: baseData as any,
+              });
+              if (cascade.count > 0) {
+                this.logger.log(
+                  `[applyWikiCreationDecision] Cascade ${decision} to ${cascade.count} child item(s) of Collection ${entityId}`,
+                );
+              }
+            } catch (cascadeErr) {
+              this.logger.warn(
+                `[applyWikiCreationDecision] Item cascade failed for Collection ${entityId}: ${cascadeErr instanceof Error ? cascadeErr.message : String(cascadeErr)}`,
+              );
+            }
+          }
           return;
+        }
         case GovernanceEntityType.ITEM:
           await this.prisma.item.update({ where: { id: entityId }, data: baseData as any });
           return;
