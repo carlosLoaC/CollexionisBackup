@@ -50,7 +50,14 @@ export const CachedImage = React.memo(function CachedImage({
   style,
   resizeMode,
   contentFit,
-  transition = 150,
+  // Transition disabled by default. expo-image's crossfade fires on every
+  // mount and every source-swap (including cache hits), which the user
+  // perceives as a "dim and return" flicker while scrolling lists or
+  // navigating between inspector slides. Press feedback (TouchableOpacity
+  // activeOpacity) remains the only intentional visual response to taps.
+  // Surfaces that genuinely want a fade-in (e.g. hero images on first
+  // mount) can opt in explicitly via the `transition` prop.
+  transition = 0,
   cachePolicy = 'memory-disk',
   ...rest
 }: CachedImageProps) {
