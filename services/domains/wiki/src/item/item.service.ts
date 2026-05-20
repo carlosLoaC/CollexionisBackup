@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 import { GovernanceEntityType } from '@collexionis/lib/enums';
 import { calculateRarityFromSignals } from '../algorithms/rarity-valuation.util';
@@ -8,6 +8,7 @@ import { attachCatalogImages, buildCatalogImagesPayload, hasCatalogImageMutation
 import { evaluateSuggestionSimilarity } from '../wiki_suggestions/suggestion-similarity.util';
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
 import { registerCreationSuggestionWithGovernance } from '../wiki_suggestions/governance-creation-bridge.util';
+import { resilientPost } from '../utils/resilient-fetch';
 
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 const ITEM_INCLUDE = {
@@ -18,6 +19,8 @@ const ITEM_INCLUDE = {
 
 @Injectable()
 export class ItemService {
+  private readonly logger = new Logger(ItemService.name);
+
   constructor(private prisma: PrismaService) {}
 
   async findAll(collectionId: string) {
@@ -211,15 +214,9 @@ export class ItemService {
         };
       } else {
         try {
-          const response = await fetch(`${GOVERNANCE_URL}/api/governance/suggestions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(actorId ? { 'X-Actor-Id': actorId } : {}),
-            },
-            // Render cold-start safe (~60s wake) for inter-service call.
-            signal: AbortSignal.timeout(90_000),
-            body: JSON.stringify({
+          const response = await resilientPost(
+            `${GOVERNANCE_URL}/api/governance/suggestions`,
+            {
               entityType: 'ITEM',
               tableName: 'Item',
               fieldName: 'imageUrl',
@@ -230,8 +227,13 @@ export class ItemService {
                 operation: 'REPLACE_PRIMARY_IMAGE',
                 imageUrl: catalogImages[0]?.url || null,
               },
-            }),
-          });
+            },
+            {
+              headers: actorId ? { 'X-Actor-Id': actorId } : {},
+              label: 'wiki.item->governance.suggestions(imageUrl)',
+              logger: this.logger,
+            },
+          );
 
           if (!response.ok) {
             const details = await response.text().catch(() => '');
@@ -251,23 +253,22 @@ export class ItemService {
 
     for (const s of suggestions) {
       try {
-        const response = await fetch(`${GOVERNANCE_URL}/api/governance/suggestions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(actorId ? { 'X-Actor-Id': actorId } : {}),
-          },
-          // Render cold-start safe (~60s wake) for inter-service call.
-          signal: AbortSignal.timeout(90_000),
-          body: JSON.stringify({
+        const response = await resilientPost(
+          `${GOVERNANCE_URL}/api/governance/suggestions`,
+          {
             entityType: 'ITEM',
             tableName: 'Item',
             fieldName: s.field,
             entityId: id,
             oldValue: toGovernanceValue(s.currentValue),
             newValue: toGovernanceValue(s.proposedValue),
-          }),
-        });
+          },
+          {
+            headers: actorId ? { 'X-Actor-Id': actorId } : {},
+            label: `wiki.item->governance.suggestions(${s.field})`,
+            logger: this.logger,
+          },
+        );
 
         if (!response.ok) {
           const details = await response.text().catch(() => '');

@@ -10,10 +10,14 @@ export function ReactQueryProvider({ children }: { children: ReactNode }) {
           if (failureCount >= 2) return false;
           return isRetryable(error);
         },
-        staleTime: 1000 * 60,
+        // Industrial cache-first policy (no-anti-sleep policy, 2026-05-19).
+        // 15 min stale + 60 min gc means in-session navigation reuses
+        // cached data instead of waking sleeping backend services.
+        staleTime: 1000 * 60 * 15,
+        refetchOnMount: false,
         refetchOnWindowFocus: false,
-        refetchOnReconnect: true,
-        gcTime: 1000 * 60 * 10,
+        refetchOnReconnect: 'always',
+        gcTime: 1000 * 60 * 60,
       },
       mutations: {
         retry: (failureCount, error) => {

@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { SuggestionStatus } from '@collexionis/lib/prisma-client';
 import { GovernanceSuggestionStatus, GovernanceEntityType } from '@collexionis/lib/enums';
+import { resilientPost } from '../utils/resilient-fetch';
 
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 const SUGGESTIONS_ENDPOINT = '/api/governance/suggestions';
@@ -83,16 +84,15 @@ export async function registerCreationSuggestionWithGovernance(
   };
 
   try {
-    const response = await fetch(`${GOVERNANCE_URL}${SUGGESTIONS_ENDPOINT}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Actor-Id': input.actorId,
+    const response = await resilientPost(
+      `${GOVERNANCE_URL}${SUGGESTIONS_ENDPOINT}`,
+      body,
+      {
+        headers: { 'X-Actor-Id': input.actorId },
+        label: 'wiki.creation-bridge->governance.suggestions',
+        logger,
       },
-      // Render cold-start safe (~60s wake) for inter-service call.
-      signal: AbortSignal.timeout(90_000),
-      body: JSON.stringify(body),
-    });
+    );
 
     if (!response.ok) {
       const details = await response.text().catch(() => '');

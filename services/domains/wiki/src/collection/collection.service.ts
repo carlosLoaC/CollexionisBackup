@@ -10,6 +10,7 @@ import {
 } from '../wiki_suggestions/suggestion-similarity.util';
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
 import { registerCreationSuggestionWithGovernance } from '../wiki_suggestions/governance-creation-bridge.util';
+import { resilientPost } from '../utils/resilient-fetch';
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 
 const ITEM_VERSION_INCLUDE = {} as const;
@@ -655,15 +656,9 @@ export class CollectionService {
         };
       } else {
         try {
-          const response = await fetch(`${GOVERNANCE_URL}/api/governance/suggestions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(actorId ? { 'X-Actor-Id': actorId } : {}),
-            },
-            // Render cold-start safe (~60s wake) for inter-service call.
-            signal: AbortSignal.timeout(90_000),
-            body: JSON.stringify({
+          const response = await resilientPost(
+            `${GOVERNANCE_URL}/api/governance/suggestions`,
+            {
               entityType: 'COLLECTION',
               tableName: 'Collection',
               fieldName: 'imageUrl',
@@ -675,8 +670,13 @@ export class CollectionService {
                 imageUrl: catalogImages[0]?.url || null,
                 thumbnailUrl: catalogImages[0]?.thumbnailUrl || null,
               },
-            }),
-          });
+            },
+            {
+              headers: actorId ? { 'X-Actor-Id': actorId } : {},
+              label: 'wiki.collection->governance.suggestions(imageUrl)',
+              logger: this.logger,
+            },
+          );
 
           if (!response.ok) {
             const details = await response.text().catch(() => '');
@@ -696,23 +696,22 @@ export class CollectionService {
 
     for (const s of suggestions) {
       try {
-        const response = await fetch(`${GOVERNANCE_URL}/api/governance/suggestions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(actorId ? { 'X-Actor-Id': actorId } : {}),
-          },
-          // Render cold-start safe (~60s wake) for inter-service call.
-          signal: AbortSignal.timeout(90_000),
-          body: JSON.stringify({
+        const response = await resilientPost(
+          `${GOVERNANCE_URL}/api/governance/suggestions`,
+          {
             entityType: 'COLLECTION',
             tableName: 'Collection',
             fieldName: s.field,
             entityId: id,
             oldValue: toGovernanceValue(s.currentValue),
             newValue: toGovernanceValue(s.proposedValue),
-          }),
-        });
+          },
+          {
+            headers: actorId ? { 'X-Actor-Id': actorId } : {},
+            label: `wiki.collection->governance.suggestions(${s.field})`,
+            logger: this.logger,
+          },
+        );
 
         if (!response.ok) {
           const details = await response.text().catch(() => '');

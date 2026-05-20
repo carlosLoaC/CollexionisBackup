@@ -9,6 +9,7 @@ import { HttpService } from '@nestjs/axios';
 import { BadGatewayException, BadRequestException, ConflictException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ActorStatus, Prisma, Rol } from '@collexionis/lib/prisma-client';
+import { withColdStartRetry } from '@collexionis/lib/utils';
 import { firstValueFrom } from 'rxjs';
 import { serializeBigInt } from '../common/bigint-serializer';
 import { PrismaService } from '../prisma.service';
@@ -617,11 +618,25 @@ export class IndividualService {
 
     try {
       const authServiceUrl = this.getAuthServiceUrl();
-      await firstValueFrom(
-        this.httpService.delete(`${authServiceUrl}/api/individual/auth/users/${authUserId}`, {
-          timeout: 90_000, // Render cold-start safe (~60s wake)
-          headers: { authorization: this.getInternalAuthorizationHeader() },
-        }),
+      // DELETE is idempotent; retry safely on transient cold-start failures.
+      // Per no-anti-sleep policy (2026-05-19) we tolerate sleep with retries,
+      // we never pre-warm the auth service.
+      await withColdStartRetry(
+        async () => {
+          await firstValueFrom(
+            this.httpService.delete(`${authServiceUrl}/api/individual/auth/users/${authUserId}`, {
+              timeout: 60_000,
+              headers: { authorization: this.getInternalAuthorizationHeader() },
+            }),
+          );
+        },
+        {
+          attempts: 3,
+          baseDelayMs: 2_000,
+          maxDelayMs: 8_000,
+          logger: this.logger,
+          label: 'profile.remove->auth.delete',
+        },
       );
     } catch (error) {
       throw new BadGatewayException('Failed to delete user in auth service');

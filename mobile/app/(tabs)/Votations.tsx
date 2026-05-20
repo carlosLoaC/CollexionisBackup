@@ -121,7 +121,7 @@ export default function VotationsScreen() {
 
       const intervalId = setInterval(() => {
         void load('refresh');
-      }, 15000);
+      }, 60_000);
 
       return () => {
         unsubscribe();

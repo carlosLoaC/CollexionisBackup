@@ -8,6 +8,7 @@ import { attachCatalogImages, buildCatalogImagesPayload, hasCatalogImageMutation
 import { evaluateSuggestionSimilarity } from '../wiki_suggestions/suggestion-similarity.util';
 import { resolveWikiCreationStateFromSimilarity } from '../wiki_suggestions/wiki-template-state-machine.util';
 import { registerCreationSuggestionWithGovernance } from '../wiki_suggestions/governance-creation-bridge.util';
+import { resilientPost } from '../utils/resilient-fetch';
 
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 const INVENTORY_API_URL = process.env.INVENTORY_API_URL || 'http://localhost:3012';
@@ -189,22 +190,24 @@ export class ItemVersionService {
   ): Promise<void> {
     if (!INVENTORY_API_URL) return;
     const url = `${INVENTORY_API_URL.replace(/\/$/, '')}/api/inventory/user-items/internal/mark-reclassification`;
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const headers: Record<string, string> = {};
     if (SYSTEM_API_KEY) headers['x-system-key'] = SYSTEM_API_KEY;
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ itemId, itemVersionId, actorId: actorId ?? null }),
-      // Render cold-start safe (~60s wake) for inter-service call.
-      signal: AbortSignal.timeout(90_000),
-    });
-
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      this.logger.warn(
-        `[itemVersion.create] inventory reclassification responded ${response.status}: ${text}`,
+    try {
+      const response = await resilientPost(
+        url,
+        { itemId, itemVersionId, actorId: actorId ?? null },
+        { headers, label: 'wiki.itemVersion->inventory.markReclassification', logger: this.logger },
       );
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        this.logger.warn(
+          `[itemVersion.create] inventory reclassification responded ${response.status}: ${text}`,
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`[itemVersion.create] inventory reclassification failed after retries: ${message}`);
     }
   }
 
@@ -277,15 +280,9 @@ export class ItemVersionService {
         };
       } else {
         try {
-          const response = await fetch(`${GOVERNANCE_URL}/api/governance/suggestions`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(actorId ? { 'X-Actor-Id': actorId } : {}),
-            },
-            // Render cold-start safe (~60s wake) for inter-service call.
-            signal: AbortSignal.timeout(90_000),
-            body: JSON.stringify({
+          const response = await resilientPost(
+            `${GOVERNANCE_URL}/api/governance/suggestions`,
+            {
               entityType: 'ITEM_VERSION',
               tableName: 'ItemVersion',
               fieldName: 'imageUrl',
@@ -296,8 +293,13 @@ export class ItemVersionService {
                 operation: 'REPLACE_PRIMARY_IMAGE',
                 imageUrl: catalogImages[0]?.url || null,
               },
-            }),
-          });
+            },
+            {
+              headers: actorId ? { 'X-Actor-Id': actorId } : {},
+              label: 'wiki.itemVersion->governance.suggestions(imageUrl)',
+              logger: this.logger,
+            },
+          );
 
           if (!response.ok) {
             const details = await response.text().catch(() => '');
@@ -317,23 +319,22 @@ export class ItemVersionService {
 
     for (const s of suggestions) {
       try {
-        const response = await fetch(`${GOVERNANCE_URL}/api/governance/suggestions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(actorId ? { 'X-Actor-Id': actorId } : {}),
-          },
-          // Render cold-start safe (~60s wake) for inter-service call.
-          signal: AbortSignal.timeout(90_000),
-          body: JSON.stringify({
+        const response = await resilientPost(
+          `${GOVERNANCE_URL}/api/governance/suggestions`,
+          {
             entityType: 'ITEM_VERSION',
             tableName: 'ItemVersion',
             fieldName: s.field,
             entityId: id,
             oldValue: toGovernanceValue(s.currentValue),
             newValue: toGovernanceValue(s.proposedValue),
-          }),
-        });
+          },
+          {
+            headers: actorId ? { 'X-Actor-Id': actorId } : {},
+            label: `wiki.itemVersion->governance.suggestions(${s.field})`,
+            logger: this.logger,
+          },
+        );
 
         if (!response.ok) {
           const details = await response.text().catch(() => '');
