@@ -417,35 +417,3 @@ export const httpClient = {
     return this.request<T>(url, { ...options, method: 'DELETE' });
   },
 };
-
-/**
- * Triggers a Render free-tier cold start by pinging a service's /health endpoint.
- * Safe to call fire-and-forget. Requires no auth headers.
- *
- * Use this to pre-warm services before the user makes their first real request,
- * so the cold-start latency (~60s) is absorbed in the background instead of
- * making the user wait on a visible operation.
- *
- * Only effective for absolute URLs (mobile / direct service calls).
- * BFF relative URLs (web) are skipped — the BFF itself is always warm.
- */
-export async function warmupService(service: keyof ApiUrls): Promise<boolean> {
-  try {
-    const base = String(API_URLS[service] || '');
-    // Skip BFF relative routes (web); they don't need warming.
-    if (!base || base.startsWith('/')) return false;
-    const url = `${base.replace(/\/+$/, '')}/health`;
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 90_000) : null;
-    const res = await fetch(url, {
-      method: 'GET',
-      cache: 'no-store',
-      ...(controller ? { signal: controller.signal } : {}),
-    }).finally(() => {
-      if (timeoutId) clearTimeout(timeoutId);
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}

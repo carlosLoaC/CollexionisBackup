@@ -426,39 +426,24 @@ export class IndividualService {
   }
 
   /**
-   * Best-effort wake ping to /health on the email service. Render free-tier
-   * containers may be hibernating; hitting /health (cheap endpoint) wakes
-   * the dyno BEFORE we burn the full budget on the POST. Failures are
-   * intentionally swallowed — the retry on the actual POST will handle
-   * persistent unavailability.
-   */
-  private async wakeEmailService(): Promise<void> {
-    try {
-      const url = `${this.getEmailServiceUrl()}/health`;
-      await this.httpService.get(url, { timeout: 30_000 }).toPromise();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      this.logger.warn(`[email-wake] /health ping failed: ${message} — proceeding with retried POST anyway`);
-    }
-  }
-
-  /**
    * Cold-start tolerant POST to email-service.
    *
    * Strategy ("tolerate, not prevent"):
-   *   1. Wake the dyno with /health (fast endpoint).
-   *   2. POST the payload with `withColdStartRetry` (3 attempts, exponential
+   *   1. POST the payload with `withColdStartRetry` (3 attempts, exponential
    *      backoff). Per-attempt timeout 60s — total worst case ~3min, more
    *      than enough for a Render free-tier wake (~30-90s).
-   *   3. Log a detailed error if all attempts fail. Caller decides whether
+   *   2. Log a detailed error if all attempts fail. Caller decides whether
    *      to throw or swallow (this method always throws on terminal failure).
+   *
+   * NOTE: No /health wake-ping. Per no-anti-sleep policy (2026-05-19), we
+   * never proactively wake services — `withColdStartRetry` absorbs cold-start
+   * latency naturally via retries.
    */
   private async postToEmailService(
     endpointPath: string,
     body: Record<string, unknown>,
     label: string,
   ): Promise<void> {
-    await this.wakeEmailService();
     const url = `${this.getEmailServiceUrl()}${endpointPath}`;
     const headers = this.buildInternalServiceAuthHeader();
 

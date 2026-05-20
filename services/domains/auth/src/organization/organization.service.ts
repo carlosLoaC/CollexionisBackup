@@ -179,15 +179,6 @@ export class OrganizationService {
       'x-service-token': internalToken,
     };
 
-    // Wake-ping (best effort): hit /health to wake the Render free-tier dyno
-    // before burning timeout budget on the actual POST.
-    try {
-      await this.httpService.get(`${emailServiceUrl}/health`, { timeout: 30_000 }).toPromise();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      this.logger.warn(`[org-email-wake] /health ping failed: ${message} — proceeding with retried POST`);
-    }
-
     try {
       await withColdStartRetry(
         async () => {

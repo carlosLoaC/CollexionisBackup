@@ -40,8 +40,9 @@ export default function SystemHealthPage() {
       }
     };
     void checkHealth();
-    const interval = setInterval(checkHealth, 30000); // refresh cada 30s
-    return () => clearInterval(interval);
+    // NOTE: no auto-poll. Per no-anti-sleep policy (2026-05-19), we never
+    // periodically ping backend /health endpoints — that burns Render free-tier
+    // hours. Use the "Refresh" action below or reload the page to re-check.
   }, []);
 
   return (
