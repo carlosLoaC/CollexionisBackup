@@ -1,4 +1,5 @@
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { ContentTransition } from '@/components/ui/ContentTransition';
 import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { TabScreen } from '@/components/ui/TabScreen';
@@ -12,10 +13,10 @@ import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { billingApi, socialApi } from '@collexionis/lib';
-import type { HomeFeedCard, PlanInfo, TokenBalance } from '@collexionis/lib';
+import type { HomeFeedCard, PlanInfo } from '@collexionis/lib';
 import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
 import type { ComponentProps } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
 	FlatList,
 	Image,
@@ -88,7 +89,7 @@ type FeedCardProps = {
 	typeLabel: string;
 };
 
-function FeedCard({ item, palette, t, pageHeight, topInset, bottomInset, typeLabel }: FeedCardProps) {
+function FeedCardBase({ item, palette, t, pageHeight, topInset, bottomInset, typeLabel }: FeedCardProps) {
 	const [expanded, setExpanded] = useState(false);
 	const p = asRecord(item.payload);
 	const publisher = resolvePublisherName(item, t);
@@ -114,7 +115,7 @@ function FeedCard({ item, palette, t, pageHeight, topInset, bottomInset, typeLab
 			<View style={styles.card}>
 				<View style={styles.publisherRow}>
 					{avatarUrl ? (
-						<Image source={{ uri: avatarUrl }} style={styles.avatar} resizeMode="cover" />
+						<CachedImage source={{ uri: avatarUrl }} style={styles.avatar} resizeMode="cover" />
 					) : (
 						<View style={[styles.avatar, styles.avatarFallback, { backgroundColor: withAlpha(palette.ivoryWhite, 0.16) }]}>
 							<Ionicons name="person-outline" size={14} color={withAlpha(palette.ivoryWhite, 0.9)} />
@@ -128,7 +129,7 @@ function FeedCard({ item, palette, t, pageHeight, topInset, bottomInset, typeLab
 
 				<View style={styles.mediaWrap}>
 					{mediaUrl ? (
-						<Image source={{ uri: mediaUrl }} style={styles.media} resizeMode="cover" />
+						<CachedImage source={{ uri: mediaUrl }} style={styles.media} resizeMode="cover" />
 					) : (
 						<View style={[styles.media, styles.mediaFallback, { backgroundColor: withAlpha(palette.ivoryWhite, 0.07) }]}>
 							<Ionicons name="image-outline" size={24} color={withAlpha(palette.ivoryWhite, 0.64)} />
@@ -156,6 +157,27 @@ function FeedCard({ item, palette, t, pageHeight, topInset, bottomInset, typeLab
 	);
 }
 
+// Heavy card with images and large text; memoize so swipes don't re-render the
+// entire viewport when only the active index changes.
+const FeedCard = React.memo(FeedCardBase);
+
+// Engagement scoring constants for the composed feed query. Tuned to bias
+// refreshes toward novelty without overwhelming returning sessions.
+const FEED_INTERACTION_SCORE_REFRESH = 0.78;
+const FEED_INTERACTION_SCORE_INITIAL = 0.72;
+const FEED_FATIGUE_SCORE_REFRESH = 0.34;
+const FEED_FATIGUE_SCORE_INITIAL = 0.26;
+const FEED_NOVELTY_PREFERENCE = 0.82;
+
+// FlatList virtualization caps for the vertical pager. The home feed pages by
+// full screens, so we only need a tiny ring of mounted cards around the
+// active index. Mounting more cards burns memory and image cache for nothing.
+const FEED_INITIAL_NUM_TO_RENDER = 2;
+const FEED_MAX_TO_RENDER_PER_BATCH = 2;
+const FEED_WINDOW_SIZE = 3;
+
+const FEED_CONTENT_CONTAINER_STYLE = { paddingTop: 0, paddingBottom: 0 } as const;
+
 export default function HomeScreen() {
 	const { actorId, user } = useAuth();
 	const { t } = useI18n();
@@ -167,7 +189,6 @@ export default function HomeScreen() {
 	const [refreshing, setRefreshing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [planInfo, setPlanInfo] = useState<PlanInfo | null>(null);
-	const [tokenBalance, setTokenBalance] = useState<TokenBalance | null>(null);
 	const [homeFeedCards, setHomeFeedCards] = useState<HomeFeedCard[]>([]);
 	const sessionDepthRef = useRef(0);
 	const listRef = useRef<FlatList<HomeFeedCard> | null>(null);
@@ -182,9 +203,9 @@ export default function HomeScreen() {
 			if (mode === 'initial') setLoading(true); else setRefreshing(true);
 			setError(null);
 			const nextSessionDepth = requestedSessionDepth ?? sessionDepthRef.current;
-			const nextInteractionScore = mode === 'refresh' ? 0.78 : 0.72;
-			const nextFatigueScore = mode === 'refresh' ? 0.34 : 0.26;
-			const nextNoveltyPreference = 0.82;
+			const nextInteractionScore = mode === 'refresh' ? FEED_INTERACTION_SCORE_REFRESH : FEED_INTERACTION_SCORE_INITIAL;
+			const nextFatigueScore = mode === 'refresh' ? FEED_FATIGUE_SCORE_REFRESH : FEED_FATIGUE_SCORE_INITIAL;
+			const nextNoveltyPreference = FEED_NOVELTY_PREFERENCE;
 
 			const [planResult, tokenResult, homeFeedResult] = await Promise.allSettled([
 				// Auth context currently does not type optional locale fields.
@@ -210,11 +231,10 @@ export default function HomeScreen() {
 				setPlanInfo(null);
 			}
 
-			if (tokenResult.status === 'fulfilled') {
-				setTokenBalance(tokenResult.value);
-			} else {
-				setTokenBalance(null);
-			}
+			// tokenResult is fetched to warm the billing cache and surface auth
+			// failures alongside the plan/feed lookups, but Home no longer renders
+			// the balance directly (Wallet owns that surface).
+			void tokenResult;
 
 			if (homeFeedResult.status !== 'fulfilled') {
 				throw homeFeedResult.reason;
@@ -282,6 +302,24 @@ export default function HomeScreen() {
 		);
 	}, [feedBottomInset, feedTopInset, mapCardTypeLabel, pageHeight, palette, t]);
 
+	const handleMomentumScrollEnd = useCallback((event: { nativeEvent: { contentOffset: { y: number } } }) => {
+		const y = Math.max(0, event.nativeEvent.contentOffset.y);
+		const rawIndex = Math.round(y / Math.max(1, pageHeight));
+		const maxIndex = Math.max(0, homeFeedCards.length - 1);
+		const clampedRaw = Math.max(0, Math.min(maxIndex, rawIndex));
+		const prev = settledIndexRef.current;
+		const next = Math.max(prev - 1, Math.min(prev + 1, clampedRaw));
+
+		if (next !== clampedRaw && listRef.current) {
+			listRef.current.scrollToOffset({
+				offset: next * pageHeight,
+				animated: true,
+			});
+		}
+
+		settledIndexRef.current = next;
+	}, [pageHeight, homeFeedCards.length]);
+
 	return (
 		<TabScreen respectLayerSpacing={false}>
 			<ContentTransition loading={loading} style={styles.list}>
@@ -305,24 +343,12 @@ export default function HomeScreen() {
 						disableIntervalMomentum
 						decelerationRate="fast"
 						showsVerticalScrollIndicator={false}
-						contentContainerStyle={{ paddingTop: 0, paddingBottom: 0 }}
-						onMomentumScrollEnd={(event) => {
-							const y = Math.max(0, event.nativeEvent.contentOffset.y);
-							const rawIndex = Math.round(y / Math.max(1, pageHeight));
-							const maxIndex = Math.max(0, homeFeedCards.length - 1);
-							const clampedRaw = Math.max(0, Math.min(maxIndex, rawIndex));
-							const prev = settledIndexRef.current;
-							const next = Math.max(prev - 1, Math.min(prev + 1, clampedRaw));
-
-							if (next !== clampedRaw && listRef.current) {
-								listRef.current.scrollToOffset({
-									offset: next * pageHeight,
-									animated: true,
-								});
-							}
-
-							settledIndexRef.current = next;
-						}}
+						contentContainerStyle={FEED_CONTENT_CONTAINER_STYLE}
+						initialNumToRender={FEED_INITIAL_NUM_TO_RENDER}
+						maxToRenderPerBatch={FEED_MAX_TO_RENDER_PER_BATCH}
+						windowSize={FEED_WINDOW_SIZE}
+						removeClippedSubviews
+						onMomentumScrollEnd={handleMomentumScrollEnd}
 						refreshControl={
 							<RefreshControl
 								refreshing={refreshing}
