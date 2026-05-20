@@ -14,6 +14,7 @@
 // =============================================================================
 
 import { withAlpha } from '@/constants/globals';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { Ionicons } from '@expo/vector-icons';
 import { Image, StyleSheet, Text, View } from 'react-native';
@@ -72,7 +73,7 @@ export function OwnerLine({
         ]}
       >
         {avatarUrl ? (
-          <Image
+          <CachedImage
             source={{ uri: avatarUrl }}
             style={{ width: size, height: size, borderRadius: size / 2 }}
             resizeMode="cover"

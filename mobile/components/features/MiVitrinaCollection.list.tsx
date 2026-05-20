@@ -2,6 +2,7 @@ import { buildListMarkerMetrics, getDefaultBrushColors, ListBrushMarker } from '
 import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -102,7 +103,7 @@ export function MiVitrinaCollectionList({
       <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaWidth }]}>
         <View style={[styles.mediaColumn, { width: mediaWidth, height: mediaWidth }]}>
           {imageUrl ? (
-            <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+            <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
           ) : (
             <View style={[styles.imageFallback, { backgroundColor: withAlpha(palette.uiListHover, 0.4) }]}>
               <Text style={[styles.imageFallbackText, { color: palette.textSecondary }]}>IMG</Text>

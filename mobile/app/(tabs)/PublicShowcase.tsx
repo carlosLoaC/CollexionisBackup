@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { CollectionCard } from '@/components/features/Collection.card';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { MiVitrinaCollectionList } from '@/components/features/MiVitrinaCollection.list';
 import { CollectionShowcaseCard } from '@/components/features/CollectionShowcase.card';
 import { ItemCard } from '@/components/features/Item.card';
@@ -1157,7 +1158,7 @@ export default function PublicShowcaseScreen() {
           <Text style={[styles.sponsoredBody, { color: palette.textSecondary }]}>{adCard.payload.body}</Text>
         ) : null}
         {adCard.payload.imageUrl ? (
-          <Image source={{ uri: adCard.payload.imageUrl }} style={styles.sponsoredImage} resizeMode="cover" />
+          <CachedImage source={{ uri: adCard.payload.imageUrl }} style={styles.sponsoredImage} resizeMode="cover" />
         ) : null}
         {adCard.payload.ctaUrl ? (
           <TouchableOpacity
@@ -1540,7 +1541,7 @@ export default function PublicShowcaseScreen() {
                       >
                         <View style={[styles.sheetIconBox, { overflow: 'visible' }]}>
                           {opt.imageUrl ? (
-                            <Image
+                            <CachedImage
                               source={{ uri: opt.imageUrl }}
                               style={{ width: '100%', height: '100%', borderRadius: 8 }}
                               resizeMode="cover"

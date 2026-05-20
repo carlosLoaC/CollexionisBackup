@@ -3,6 +3,7 @@ import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { ShowcaseAura, getStatusAccent } from '@/components/features/_shared/showcase-aura';
 import { OwnerLine } from '@/components/features/_shared/OwnerLine';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { useI18n } from '@/contexts/I18nContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
@@ -365,7 +366,7 @@ export function CollectionShowcaseCard({
         {/* IMAGE — protected, no overlays. */}
         <View style={[styles.imageContainer, { height: imageHeight }]}>
           {imageUrl ? (
-            <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+            <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
           ) : (
             <View style={[styles.imagePlaceholder, { backgroundColor: withAlpha(palette.uiCardOverlay, 0.55) }]}>
               <Text

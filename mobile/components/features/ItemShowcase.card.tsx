@@ -2,6 +2,7 @@ import { formatPublisherYearLine, getFeatureCardMetrics } from '@/components/fea
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { ShowcaseAura, getStatusAccent } from '@/components/features/_shared/showcase-aura';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { ConditionIcon, RarityIcon, StatusIcon } from '@/constants/iconography';
 import { useI18n } from '@/contexts/I18nContext';
@@ -628,7 +629,7 @@ export function ItemShowcaseCard({
               the content area. */}
           <View style={[styles.imageContainer, { height: imageHeight }]}>
             {imageUrl ? (
-              <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+              <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
             ) : (
               <View style={[styles.imagePlaceholder, { backgroundColor: withAlpha(palette.uiCardOverlay, 0.55) }]}>
                 <Text
@@ -964,7 +965,7 @@ export function ItemShowcaseCard({
                     ]}
                   >
                     {ownerAvatarUrl ? (
-                      <Image source={{ uri: ownerAvatarUrl }} style={styles.ownerAvatarImage} resizeMode="cover" />
+                      <CachedImage source={{ uri: ownerAvatarUrl }} style={styles.ownerAvatarImage} resizeMode="cover" />
                     ) : (
                       <Text style={[styles.ownerAvatarInitial, { color: palette.uiBadgeAccentText, fontFamily: sansFont }]}>
                         {ownerInitial}
