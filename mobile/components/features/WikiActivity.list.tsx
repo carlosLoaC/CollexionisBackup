@@ -1,11 +1,31 @@
 import { getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
-import { BrandImage } from '@/components/ui/BrandImage';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { GovernanceAuditFeedEntry } from '@collexionis/lib';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { GestureResponderEvent, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+
+// Same gray palette used by Item.list when an entity has no usable image.
+// Wiki rows reuse it so the visual contract is identical: a flat gray
+// square + "IMG" label, never a brand mark inside a list cell.
+const ITEM_LIST_GRAY = {
+  imageBg: '#888888',
+  imageBorder: '#626262',
+  secondary: '#E0E0E0',
+};
+
+// Reject SVG/brand-asset URLs the same way BrandImage does — a list row
+// must never render the wordmark or brand mark cropped square.
+const BRAND_ASSET_HINT = /(wordmark|collexionis-logo|brand-banner|logo-cx|cx-logo|logotype)/i;
+const SVG_URI = /\.svg(\?.*)?$/i;
+function isUsableMediaUrl(uri: string): boolean {
+  if (!uri) return false;
+  if (SVG_URI.test(uri)) return false;
+  if (BRAND_ASSET_HINT.test(uri)) return false;
+  return true;
+}
 
 function safeText(value: unknown): string {
   const text = String(value ?? '').trim();
@@ -136,17 +156,17 @@ export function WikiActivityList({
   const density = getFeatureDensity(screenWidth);
   const metrics = getFeatureListMetrics(screenWidth, density);
 
-  // Square media. Smaller than the legacy mediaWidth (which was meant for
-  // tall list rows). 72-86 keeps the row compact and gives the watermark
-  // breathing room.
-  const mediaSize = Math.round((metrics.isXs ? 64 : metrics.isSm ? 72 : 80) * 1);
+  // Canonical Item.list contract: square media of `metrics.mediaWidth`,
+  // flush to the rounded container corner. No custom mini-thumbnails.
+  const mediaSize = metrics.mediaWidth;
 
   const titleSize = Math.max(13, Math.round(metrics.titleSize * 0.96));
   const titleLineHeight = Math.round(titleSize * 1.2);
   const tagSize = Math.max(10, Math.round(metrics.tagSize * 0.88));
   const metaSize = Math.max(10, Math.round(metrics.metaSize * 0.96));
 
-  const mediaUrl = String(entry.Suggestion?.EntityImageUrl || '').trim();
+  const rawMediaUrl = String(entry.Suggestion?.EntityImageUrl || '').trim();
+  const mediaUrl = isUsableMediaUrl(rawMediaUrl) ? rawMediaUrl : '';
   const title = normalizeTitleWithThreeDigits(safeText(entry.Suggestion?.EntityName || entry.Suggestion?.EntityId));
   const entityKind = resolveEntityKind(entry);
   const event = resolveEventDescriptor(entry);
@@ -174,6 +194,9 @@ export function WikiActivityList({
           borderColor: withAlpha(palette.uiListBorder, 0.85),
           backgroundColor: withAlpha(palette.uiListBg, 0.9),
           shadowColor: palette.collectorShadow,
+          paddingLeft: 0,
+          paddingRight: metrics.containerPadRight,
+          marginHorizontal: metrics.horizontalMargin,
         },
       ]}
     >
@@ -184,25 +207,39 @@ export function WikiActivityList({
         style={StyleSheet.absoluteFillObject}
       />
 
-      <View style={[styles.contentRow, { gap: 12, minHeight: mediaSize }]}>
-        {/* Square media — same montage as Item.list / Collection.list:
-            mediaColumn is the direct square holder, image fills it edge to
-            edge, no extra inner radius/border around the image itself. */}
+      <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaSize }]}>
+        {/* Square media — replicates Item.list exactly: flush to the
+            rounded container corner, no inner border, gray "IMG" fallback
+            when the entity has no usable image. Brand marks are reserved
+            for hero/card surfaces, never list rows. */}
         <View
           style={[
             styles.mediaColumn,
             {
               width: mediaSize,
               height: mediaSize,
-              borderWidth: 1,
-              borderColor: withAlpha(palette.uiListBorder, 0.6),
             },
           ]}
         >
-          <BrandImage uri={mediaUrl} variant="thumbnail" style={StyleSheet.absoluteFillObject} />
+          {mediaUrl ? (
+            <CachedImage source={{ uri: mediaUrl }} style={styles.image} resizeMode="cover" />
+          ) : (
+            <View style={[styles.imageFallback, { backgroundColor: ITEM_LIST_GRAY.imageBg }]}>
+              <Text style={[styles.imageFallbackText, { color: ITEM_LIST_GRAY.secondary }]}>IMG</Text>
+            </View>
+          )}
         </View>
 
-        <View style={[styles.infoColumn, { minHeight: mediaSize }]}>
+        <View
+          style={[
+            styles.infoColumn,
+            {
+              minHeight: mediaSize,
+              paddingLeft: metrics.infoPadLeft,
+              paddingRight: metrics.infoPadRight,
+            },
+          ]}
+        >
           <View style={styles.headerRow}>
             <View
               style={[
@@ -295,6 +332,20 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     position: 'relative',
     overflow: 'hidden',
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+  imageFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  imageFallbackText: {
+    fontSize: 9,
+    fontWeight: '600',
+    letterSpacing: 0.4,
   },
   infoColumn: {
     flex: 1,
