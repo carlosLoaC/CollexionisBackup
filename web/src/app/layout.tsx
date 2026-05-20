@@ -9,8 +9,9 @@ import { buildThemeTokensCss } from './theme-tokens';
 
 const siteUrl = 'https://www.collexionis.com';
 const themeTokensCss = buildThemeTokensCss();
+const seoTitle = 'Collexionis | Plataforma profesional para coleccionistas';
 const seoDescription =
-	'Collexionis es una plataforma profesional para coleccionistas y mercados especializados. Centraliza inventario, trazabilidad y reputación verificable para proteger valor real y habilitar transacciones de alto nivel con confianza.';
+	'Collexionis es la plataforma profesional para coleccionistas: inventario verificable, trazabilidad de piezas, comunidad y mercado de intercambio con reputación. Ideal para fanáticos de estampitas, cartas y coleccionables.';
 
 const structuredData = {
 	'@context': 'https://schema.org',
@@ -19,6 +20,7 @@ const structuredData = {
 			'@type': 'Organization',
 			'@id': `${siteUrl}/#organization`,
 			name: 'Collexionis',
+			alternateName: ['Collexionis App', 'CollexionisApp'],
 			url: siteUrl,
 			logo: {
 				'@type': 'ImageObject',
@@ -64,7 +66,7 @@ const structuredData = {
 export const metadata: Metadata = {
 	metadataBase: new URL(siteUrl),
 	title: {
-		default: 'Collexionis',
+		default: seoTitle,
 		template: '%s | Collexionis',
 	},
 	description: seoDescription,
@@ -114,7 +116,7 @@ export const metadata: Metadata = {
 	],
 	category: 'collectibles',
 	openGraph: {
-		title: 'Collexionis',
+		title: seoTitle,
 		description: seoDescription,
 		url: siteUrl,
 		siteName: 'Collexionis',
@@ -131,7 +133,7 @@ export const metadata: Metadata = {
 	},
 	twitter: {
 		card: 'summary_large_image',
-		title: 'Collexionis',
+		title: seoTitle,
 		description: seoDescription,
 		images: [`${siteUrl}/og-image.png`],
 	},

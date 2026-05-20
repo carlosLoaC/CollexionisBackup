@@ -1,8 +1,10 @@
 import AppHomeSection from '@/components/sections/AppHome.section';
 import ComingSoonSection from '@/components/sections/ComingSoon.section';
-import { unstable_noStore as noStore } from 'next/cache';
 
-export const dynamic = 'force-dynamic';
+// Cache-friendly for SEO: regenerate every 5 min instead of marking dynamic.
+// Coming-soon flag is read at build/regeneration time from env, which is fine
+// because we control deploys; if the flag flips we trigger a new deploy.
+export const revalidate = 300;
 
 function parseBooleanFlag(value: string | undefined): boolean | null {
 	if (value == null) return null;
@@ -14,8 +16,6 @@ function parseBooleanFlag(value: string | undefined): boolean | null {
 }
 
 export default function HomePage() {
-	noStore();
-
 	const comingSoonMode = parseBooleanFlag(process.env.COMING_SOON_MODE);
 	const nextPublicComingSoon = parseBooleanFlag(process.env.NEXT_PUBLIC_COMING_SOON);
 
