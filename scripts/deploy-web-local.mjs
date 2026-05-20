@@ -236,13 +236,15 @@ if (!fs.existsSync(webDir)) {
 }
 
 const envCandidates = [
+  path.join(repoRoot, '.env.dictionary'),
+  path.join(repoRoot, '.env'),
   path.join(webDir, '.env'),
   path.join(webDir, 'vercel.production.vars'),
 ];
 const envPath = envCandidates.find((candidate) => fs.existsSync(candidate));
 
 if (!envPath) {
-  logger.error('No web env source found. Expected one of: web/.env, web/vercel.production.vars');
+  logger.error('No web env source found. Expected one of: .env.dictionary, .env, web/.env, web/vercel.production.vars');
   process.exit(1);
 }
 
@@ -273,75 +275,38 @@ if (pairs.length === 0) {
   process.exit(1);
 }
 
-const envPairsToSync = pairs.filter(([key]) => !['VERCEL_TOKEN', 'EXPO_TOKEN', 'EAS_TOKEN'].includes(key));
+const envPairsToSync = pairs.filter(([key, value]) => {
+  if (['VERCEL_TOKEN', 'EXPO_TOKEN', 'EAS_TOKEN'].includes(key)) return false;
+  // Empty values can make `vercel env add` prompt interactively and hang this script.
+  const isNonEmpty = String(value ?? '').trim().length > 0;
+  if (!isNonEmpty) {
+    logger.debug(`Skipping empty var: ${key}`);
+  }
+  return isNonEmpty;
+});
 
 if (envPairsToSync.length === 0) {
-  logger.error('No deployable web env vars to sync (only CLI auth tokens found).');
+  logger.error('No deployable non-empty web env vars to sync (only CLI auth tokens or empty values found).');
   process.exit(1);
 }
+
+logger.log(`Writing ${envPairsToSync.length} env vars to .env.production.local (vercel deploy will use these)...`);
+
+// Write variables directly to .env.production.local
+// Vercel CLI will load these during build/deploy without needing server-side sync
+const envProdLocalPath = path.join(webDir, '.env.production.local');
+const envContent = envPairsToSync
+  .map(([key, value]) => `${key}=${value}`)
+  .join('\n');
+
+fs.writeFileSync(envProdLocalPath, envContent, 'utf8');
+logger.log(`✓ Wrote ${envPairsToSync.length} vars to ${envProdLocalPath}`);
 
 const previousProductionUrl = findCurrentProductionDeployment(token);
 
 if (previousProductionUrl) {
   logger.log(`Current production deployment: ${previousProductionUrl}`);
 }
-
-for (const [key, value] of envPairsToSync) {
-  const rm = spawnSync('npx', ['-y', 'vercel', 'env', 'rm', key, 'production', '--yes', '--cwd', webDir, '--token', token], {
-    cwd: webDir,
-    env: {
-      ...process.env,
-      CI: '1',
-    },
-    stdio: 'pipe',
-    encoding: 'utf8',
-  });
-
-  const rmOut = `${rm.stdout || ''}\n${rm.stderr || ''}`;
-  if (rm.status !== 0 && !/not found/i.test(rmOut)) {
-    process.stdout.write(rm.stdout || '');
-    process.stderr.write(rm.stderr || '');
-    logger.error(`Failed removing existing ${key}`);
-    process.exit(rm.status ?? 1);
-  }
-
-  const add = spawnSync(
-    'npx',
-    ['-y', 'vercel', 'env', 'add', key, 'production', '--cwd', webDir, '--token', token],
-    {
-      cwd: webDir,
-      env: {
-        ...process.env,
-        CI: '1',
-      },
-      // Use pipes so we can feed prompts (value + "add another? no") without manual interaction.
-      stdio: 'pipe',
-      encoding: 'utf8',
-      // Only send the env value. In CI mode the CLI does not require a second
-      // confirmation prompt and extra input can be persisted into the value.
-      input: `${value}\n`,
-      timeout: COMMAND_TIMEOUT_MS,
-    },
-  );
-
-  if (add.error?.name === 'ETIMEDOUT') {
-    logger.error(`Timeout while adding env var '${key}' to Vercel production.`);
-    process.exit(1);
-  }
-
-  if (add.status !== 0) {
-    process.stdout.write(add.stdout || '');
-    process.stderr.write(add.stderr || '');
-    logger.error(`Failed adding env var '${key}' to Vercel production.`);
-    process.exit(add.status ?? 1);
-  }
-}
-
-logger.log(`Synced ${envPairsToSync.length} env vars to Vercel production.`);
-
-run('npx', ['-y', 'vercel', 'pull', '--yes', '--environment=production', '--cwd', webDir, '--token', token], {
-  cwd: webDir,
-});
 
 buildPrebuiltOutput(token, linkedProject);
 

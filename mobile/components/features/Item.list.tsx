@@ -49,12 +49,8 @@ export interface ItemListProps {
   variantsCount?: number;
   isNew?: boolean;
   newCount?: number;
-  statusLabel?: string;
-  actionLabel?: string;
-  actionDisabled?: boolean;
   isTransitioning?: boolean;
   onSelect?: () => void;
-  onAction?: () => void;
   onLongPress?: (event: GestureResponderEvent) => void;
   delayLongPress?: number;
   density?: 'xs' | 'sm' | 'md' | 'lg';
@@ -81,11 +77,7 @@ export function ItemList({
   isNew = false,
   newCount = 0,
   density = 'md',
-  statusLabel,
-  actionLabel,
-  actionDisabled = false,
   isTransitioning = false,
-  onAction,
   onSelect,
   onLongPress,
   delayLongPress,
@@ -151,11 +143,6 @@ export function ItemList({
   const variantsLabel = `${variantsValue}v`;
   const isFresh = isOwned && isNew;
   const freshLabel = newCount > 1 ? `NEW x${newCount}` : 'NEW';
-
-  void statusLabel;
-  void actionLabel;
-  void actionDisabled;
-  void onAction;
 
   return (
     <TouchableOpacity

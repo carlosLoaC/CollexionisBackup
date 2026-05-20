@@ -15,11 +15,12 @@ import {
   Mail,
   MessageCircle,
   Phone,
+  Search,
   Sparkles,
   User,
   UserCircle,
 } from "lucide-react";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import {
   AUTH_ERROR_CLASS,
@@ -159,8 +160,49 @@ export function PioneerForm({
   const [showConfirm, setShowConfirm] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [dialCountry, setDialCountry] = useState<DialCountryOption>(getBrowserDialCountry);
+  const [isCountryMenuOpen, setIsCountryMenuOpen] = useState(false);
+  const [countryQuery, setCountryQuery] = useState("");
+  const countryMenuRef = useRef<HTMLDivElement | null>(null);
+  const countrySearchInputRef = useRef<HTMLInputElement | null>(null);
+  const countryOptionsListRef = useRef<HTMLDivElement | null>(null);
   const { track } = useColdStart();
   const { t } = useI18n();
+
+  useEffect(() => {
+    if (!isCountryMenuOpen) return undefined;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!countryMenuRef.current?.contains(event.target as Node)) {
+        setIsCountryMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsCountryMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isCountryMenuOpen]);
+
+  useEffect(() => {
+    if (!isCountryMenuOpen) return;
+
+    setCountryQuery("");
+
+    requestAnimationFrame(() => {
+      countrySearchInputRef.current?.focus();
+      const selectedOption = countryOptionsListRef.current?.querySelector<HTMLButtonElement>(`[data-country-option="${dialCountry.isoCode}"]`);
+      selectedOption?.scrollIntoView({ block: "center" });
+    });
+  }, [dialCountry.isoCode, isCountryMenuOpen]);
 
   const passwordChecks = [
     {
@@ -292,6 +334,18 @@ export function PioneerForm({
     isPasswordStrong &&
     form.password === form.confirmPassword &&
     form.acceptedTerms;
+
+  const isWhatsappFieldActive = focused === "whatsappPhone" || isCountryMenuOpen;
+  const normalizedCountryQuery = countryQuery.trim().toLowerCase();
+  const filteredDialCountries = DIAL_COUNTRY_OPTIONS.filter((country) => {
+    if (!normalizedCountryQuery) return true;
+
+    const haystack = [country.name, country.isoCode, country.dialCode]
+      .join(" ")
+      .toLowerCase();
+
+    return haystack.includes(normalizedCountryQuery);
+  });
 
   if (success) {
     const showWhatsAppCta = form.whatsappConsent && Boolean(whatsappGroupUrl);
@@ -481,8 +535,8 @@ export function PioneerForm({
       {/* WHATSAPP — pioneer extra */}
       <div
         className={[
-          "relative flex h-11 items-center overflow-hidden rounded-xl border bg-[hsl(var(--cx-card)/0.55)] transition-colors",
-          focused === "whatsappPhone"
+          "relative flex h-11 items-center overflow-visible rounded-xl border bg-[hsl(var(--cx-card)/0.55)] backdrop-blur-sm transition-colors",
+          isWhatsappFieldActive
             ? "border-[hsl(var(--cx-accent))]"
             : "border-[hsl(var(--cx-text-primary)/0.24)]",
         ].join(" ")}
@@ -491,33 +545,98 @@ export function PioneerForm({
         <Phone
           className={[
             "absolute left-3 h-4 w-4 shrink-0 pointer-events-none",
-            focused === "whatsappPhone"
+            isWhatsappFieldActive
               ? "text-[hsl(var(--cx-accent))]"
               : "text-[hsl(var(--cx-text-muted)/0.7)]",
           ].join(" ")}
         />
 
-        {/* Country selector: native <select> hidden under a styled overlay */}
-        <div className="relative flex h-full shrink-0 cursor-pointer items-center gap-0.5 border-r border-[hsl(var(--cx-text-primary)/0.15)] pl-9 pr-2">
-          <span className="pointer-events-none select-none text-sm leading-none">{dialCountry.flag}</span>
-          <span className="pointer-events-none select-none text-xs font-semibold text-foreground">{dialCountry.dialCode}</span>
-          <ChevronDown className="pointer-events-none h-3 w-3 text-foreground/50" />
-          {/* Transparent native select sits on top; browser handles the searchable list on mobile */}
-          <select
-            value={dialCountry.isoCode}
-            onChange={(e) => {
-              const found = DIAL_COUNTRY_OPTIONS.find((c) => c.isoCode === e.target.value);
-              if (found) setDialCountry(found);
-            }}
+        <div ref={countryMenuRef} className="relative h-full shrink-0">
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={isCountryMenuOpen}
             aria-label={t("auth.register.fields.whatsappCountryPlaceholder")}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            onClick={() => setIsCountryMenuOpen((open) => !open)}
+            onFocus={() => setFocused("whatsappPhone")}
+            className={[
+              "flex h-full items-center gap-1 rounded-l-[calc(theme(borderRadius.xl)-1px)] border-r border-[hsl(var(--cx-text-primary)/0.15)] pl-9 pr-2.5 text-left outline-none transition-colors focus:outline-none focus-visible:outline-none focus-visible:ring-0",
+              isCountryMenuOpen ? "bg-[hsl(var(--cx-accent)/0.06)] text-accent" : "bg-transparent",
+            ].join(" ")}
           >
-            {DIAL_COUNTRY_OPTIONS.map((c) => (
-              <option key={c.isoCode} value={c.isoCode}>
-                {c.flag} {c.name} ({c.dialCode})
-              </option>
-            ))}
-          </select>
+            <span className="pointer-events-none select-none text-[13px] leading-none">{dialCountry.flag}</span>
+            <span className="pointer-events-none select-none text-[11px] font-semibold text-foreground">{dialCountry.dialCode}</span>
+            <ChevronDown
+              className={[
+                "pointer-events-none h-3 w-3 transition-transform duration-200",
+                isCountryMenuOpen ? "rotate-180 text-accent" : "text-foreground/50",
+              ].join(" ")}
+            />
+          </button>
+
+          {isCountryMenuOpen && (
+            <div
+              role="listbox"
+              aria-label={t("auth.register.fields.whatsappCountryPlaceholder")}
+              className="absolute bottom-[calc(100%+0.4rem)] left-0 z-40 max-h-56 w-[min(18rem,calc(100vw-2.5rem))] overflow-y-auto rounded-xl border border-[hsl(var(--cx-text-primary)/0.22)] bg-[hsl(var(--cx-card)/0.985)] p-1 shadow-[0_18px_40px_-22px_rgba(0,0,0,0.75)] backdrop-blur-md"
+            >
+              <div className="sticky top-0 z-10 mb-1 bg-transparent pb-1">
+                <label className="flex h-9 items-center gap-2 rounded-xl border border-[hsl(var(--cx-text-primary)/0.14)] bg-[hsl(var(--cx-card)/0.99)] px-2.5 shadow-sm transition-colors focus-within:border-[hsl(var(--cx-accent)/0.55)]">
+                  <Search className="h-3.5 w-3.5 shrink-0 text-foreground/52" />
+                  <input
+                    ref={countrySearchInputRef}
+                    type="text"
+                    value={countryQuery}
+                    onChange={(event) => setCountryQuery(event.target.value)}
+                    placeholder={t("auth.register.fields.whatsappCountrySearchPlaceholder")}
+                    className="h-full w-full appearance-none border-0 bg-transparent px-0 py-0 text-[11px] text-foreground shadow-none outline-none ring-0 placeholder:text-foreground/42 focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0"
+                  />
+                </label>
+              </div>
+
+              <div ref={countryOptionsListRef} className="space-y-0.5">
+              {filteredDialCountries.map((country) => {
+                const isSelected = country.isoCode === dialCountry.isoCode;
+
+                return (
+                  <button
+                    key={country.isoCode}
+                    data-country-option={country.isoCode}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      setDialCountry(country);
+                      setIsCountryMenuOpen(false);
+                    }}
+                    className={[
+                      "flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                      isSelected
+                        ? "bg-[hsl(var(--cx-accent)/0.16)] text-foreground"
+                        : "text-foreground/88 hover:bg-[hsl(var(--cx-text-primary)/0.06)]",
+                    ].join(" ")}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="text-sm leading-none">{country.flag}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[12px] font-medium leading-tight">{country.name}</span>
+                        <span className="block text-[10px] text-foreground/60">{country.dialCode}</span>
+                      </span>
+                    </span>
+                    <span className={isSelected ? "text-[10px] font-semibold text-accent" : "text-[10px] text-foreground/52"}>
+                      {country.isoCode}
+                    </span>
+                  </button>
+                );
+              })}
+              {filteredDialCountries.length === 0 && (
+                <div className="px-2.5 py-3 text-[11px] text-foreground/58">
+                  {t("auth.register.fields.whatsappCountrySearchEmpty")}
+                </div>
+              )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Local number input */}
@@ -529,7 +648,11 @@ export function PioneerForm({
           value={form.whatsappPhone}
           placeholder={t("auth.register.fields.whatsappNumberPlaceholder")}
           onFocus={() => setFocused("whatsappPhone")}
-          onBlur={() => setFocused(null)}
+          onBlur={() => {
+            if (!isCountryMenuOpen) {
+              setFocused(null);
+            }
+          }}
           onChange={(e) => {
             const localNumber = e.target.value.replace(/[^\d\s\-()]/g, "");
             setForm({ ...form, whatsappPhone: localNumber });

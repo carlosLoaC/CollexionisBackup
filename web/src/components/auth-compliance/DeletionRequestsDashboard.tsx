@@ -34,9 +34,8 @@ export const DeletionRequestsDashboard: React.FC = () => {
 
   useEffect(() => {
     fetchDeletionRequests();
-    // Refresh every minute to update grace period countdown
-    const interval = setInterval(fetchDeletionRequests, 60000);
-    return () => clearInterval(interval);
+    // No auto-poll. Per no-anti-sleep policy (2026-05-19): use the manual
+    // refresh button or reload the page to update grace period countdown.
   }, []);
 
   const fetchDeletionRequests = async () => {

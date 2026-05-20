@@ -38,8 +38,8 @@ export default function SystemMetricsPage() {
     };
 
     void load();
-    const interval = setInterval(() => void load(), 20000);
-    return () => clearInterval(interval);
+    // No auto-poll. Per no-anti-sleep policy (2026-05-19): reload the page
+    // to refresh metrics.
   }, []);
 
   const totals = useMemo(() => {

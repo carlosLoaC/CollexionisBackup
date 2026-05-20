@@ -416,7 +416,7 @@ function PanelAcceso({ t }: { t: (k: string) => string }) {
                   </DialogTrigger>
                   <DialogContent
                     className={[
-                      'w-[min(94vw,560px)] max-w-[560px] max-h-[92svh] overflow-hidden sm:overflow-hidden',
+                      'w-[min(94vw,560px)] max-w-[560px] max-h-[92svh] overflow-visible sm:overflow-visible',
                       'max-sm:top-[max(env(safe-area-inset-top),0.5rem)] max-sm:translate-y-0 max-sm:max-h-[calc(100dvh-1rem)] max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:[-webkit-overflow-scrolling:touch]',
                       'rounded-2xl border-border/50 bg-card p-0 shadow-[0_20px_60px_-20px_hsl(var(--cx-background)/0.8)]',
                     ].join(' ')}
@@ -429,7 +429,7 @@ function PanelAcceso({ t }: { t: (k: string) => string }) {
                         {t('landing.finalCta.subtitle')}
                       </DialogDescription>
                     </div>
-                    <div className="overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] max-sm:max-h-[calc(100dvh-11.5rem)] sm:pb-5">
+                    <div className="overflow-visible px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] max-sm:max-h-[calc(100dvh-11.5rem)] max-sm:overflow-y-auto sm:pb-5">
                       <PioneerForm />
                     </div>
                   </DialogContent>

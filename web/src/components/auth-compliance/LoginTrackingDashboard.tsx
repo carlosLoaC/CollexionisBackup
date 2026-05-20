@@ -44,9 +44,8 @@ export const LoginTrackingDashboard: React.FC = () => {
 
   useEffect(() => {
     fetchDashboardData();
-    // Poll every 30 seconds
-    const interval = setInterval(fetchDashboardData, 30000);
-    return () => clearInterval(interval);
+    // No auto-poll. Per no-anti-sleep policy (2026-05-19): use the manual
+    // refresh button or reload the page to re-check.
   }, []);
 
   const fetchDashboardData = async () => {

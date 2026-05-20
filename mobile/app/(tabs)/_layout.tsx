@@ -2,7 +2,6 @@ import { LoadingOverlayProvider } from '@/contexts/LoadingOverlayContext';
 import { CollectionItemsViewModeProvider } from '@/contexts/CollectionItemsViewModeContext';
 import { LibraryViewModeProvider } from '@/contexts/LibraryViewModeContext';
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
-import { ShowcaseViewModeProvider } from '@/contexts/ShowcaseViewModeContext';
 import { TabLayerProvider } from '@/contexts/TabLayerContext';
 import { WikiProvider } from '@/contexts/WikiContext';
 import { WishlistViewModeProvider } from '@/contexts/WishlistViewModeContext';
@@ -25,15 +24,13 @@ export default function TabsLayout() {
       <LibraryViewModeProvider>
         <WishlistViewModeProvider>
           <CollectionItemsViewModeProvider>
-            <ShowcaseViewModeProvider>
-              <WikiProvider>
-                <NotificationsProvider>
-                  <LoadingOverlayProvider>
-                    <TabsLayoutInner />
-                  </LoadingOverlayProvider>
-                </NotificationsProvider>
-              </WikiProvider>
-            </ShowcaseViewModeProvider>
+            <WikiProvider>
+              <NotificationsProvider>
+                <LoadingOverlayProvider>
+                  <TabsLayoutInner />
+                </LoadingOverlayProvider>
+              </NotificationsProvider>
+            </WikiProvider>
           </CollectionItemsViewModeProvider>
         </WishlistViewModeProvider>
       </LibraryViewModeProvider>

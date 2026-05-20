@@ -118,7 +118,7 @@ export const QRGenerator: React.FC<QRGeneratorProps> = ({
         // Ignore transient errors; user can regenerate manually.
       }
     };
-    const id = setInterval(poll, 3000);
+    const id = setInterval(poll, 5000);
     return () => {
       cancelled = true;
       clearInterval(id);

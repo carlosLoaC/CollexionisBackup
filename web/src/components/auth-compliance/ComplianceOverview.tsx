@@ -27,9 +27,8 @@ export const ComplianceOverview: React.FC = () => {
 
   useEffect(() => {
     fetchComplianceMetrics();
-    // Refresh every 5 minutes
-    const interval = setInterval(fetchComplianceMetrics, 300000);
-    return () => clearInterval(interval);
+    // No auto-poll. Per no-anti-sleep policy (2026-05-19): use the manual
+    // refresh button or reload the page to re-fetch metrics.
   }, []);
 
   const fetchComplianceMetrics = async () => {

@@ -256,7 +256,7 @@ export const TransferFlowSheet: React.FC<TransferFlowSheetProps> = ({
         // Keep polling; user can regenerate.
       }
     };
-    const id = setInterval(poll, 3000);
+    const id = setInterval(poll, 5000);
     return () => {
       cancelled = true;
       clearInterval(id);

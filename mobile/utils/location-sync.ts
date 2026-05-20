@@ -22,7 +22,7 @@ const LOCATION_MODE_KEY = '@collexionis.location.mode';
 const LOCATION_LAST_SYNC_KEY = '@collexionis.location.lastSync';
 const MIN_UPLOAD_INTERVAL_MS = 30_000;
 const MIN_MOVEMENT_METERS = 60;
-const HEARTBEAT_SYNC_MS = 90_000;
+const HEARTBEAT_SYNC_MS = 10 * 60_000; // 10 min (kept as safety net only; watcher is the primary signal)
 
 const profileCache = new Map<string, ProfileCacheEntry>();
 

@@ -437,8 +437,7 @@ export default function MyShowcaseScreen() {
 						year={entry.year}
 						rarity={entry.rarity}
 					condition={entry.condition}
-					estimatedValue={convertedEstimatedValue}
-					currency={preferredCurrency}
+
 					offersCount={offers.length}
 					onToggle={() => toggleExpanded(key, offers.length)}
 					onRemove={() => void removeFromShowcase('collection', recordId)}

@@ -38,7 +38,6 @@ export function ItemVersionList({
       name={resolvedName}
       number={resolvedNumber}
       nickname={undefined}
-      statusLabel={undefined}
       infoLeadingRows={1}
     />
   );

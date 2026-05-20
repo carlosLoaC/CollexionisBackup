@@ -383,7 +383,6 @@ export default function Screen() {
             imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
             containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
             nickname={undefined}
-            statusLabel={undefined}
             onSelect={() => {
               if (!collectionId) return;
               router.push({
@@ -477,7 +476,6 @@ export default function Screen() {
           imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
           containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
           nickname={undefined}
-          statusLabel={undefined}
           owned={false}
           onSelect={() => {
             if (!collectionId) return;
@@ -612,7 +610,6 @@ export default function Screen() {
           rarity={details.rarity}
           density={density}
           nickname={undefined}
-          statusLabel={undefined}
           userStatus="WISHLISTED"
           onSelect={() => {
             if (!collectionId) return;

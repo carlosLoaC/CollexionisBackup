@@ -17,8 +17,6 @@ export interface MyShowcaseCollectionListProps {
   year?: number;
   rarity?: string;
   condition?: string;
-  estimatedValue?: number;
-  currency?: string;
   offersCount: number;
   onToggle?: () => void;
   onRemove?: () => void;
@@ -34,8 +32,6 @@ export function MyShowcaseCollectionList({
   year,
   rarity,
   condition,
-  estimatedValue,
-  currency,
   offersCount,
   onToggle,
   onRemove,
@@ -58,8 +54,6 @@ export function MyShowcaseCollectionList({
   const markerColors = getDefaultBrushColors(palette.card, palette.uiBadgeAccentText);
   const markerLabel = String(nickname || tagName || '').slice(0, 10);
   const rightBlockWidth = Math.round((isXs ? 84 : isSm ? 90 : 98) * scale);
-  void estimatedValue;
-  void currency;
 
   return (
     <View
