@@ -385,6 +385,13 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				openFailed: 'No fue posible abrir la notificación.',
 			},
 		},
+		library: {
+			chip: { collections: 'Colecciones' },
+		},
+		myShowcase: {
+			error: { noActor: 'No se detectó actor autenticado para cargar tu vitrina.' },
+			offer: { accept: 'Aceptar', accepting: 'Aceptando...' },
+		},
 		menu: {
 			items: {
 				Library: 'Biblioteca',
@@ -629,8 +636,9 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			notAvailable: 'N/D',
 		},
 		welcome: {
+			missionLabel: 'Misión',
+			focusLine: 'Foco: {{label}}',
 			library: {
-				title: 'Tu base de coleccion activa',
 				mission: 'Ordena progreso, detecta faltantes y prepara piezas para tu vitrina.',
 				explanation: 'Administra cada coleccion con criterio operativo: avance real, huecos criticos y decision clara antes de publicar en mercado.',
 				actions: {
@@ -1312,6 +1320,13 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				openFailed: "We couldn't open the notification.",
 			},
 		},
+		library: {
+			chip: { collections: 'Collections' },
+		},
+		myShowcase: {
+			error: { noActor: 'No authenticated actor detected to load your showcase.' },
+			offer: { accept: 'Accept', accepting: 'Accepting...' },
+		},
 		menu: {
 			items: {
 				Library: 'Library',
@@ -1528,6 +1543,8 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			notAvailable: 'N/A',
 		},
 		welcome: {
+			missionLabel: 'Mission',
+			focusLine: 'Focus: {{label}}',
 			library: {
 				title: 'Your active collection base',
 				mission: 'Organize progress, detect gaps, and prepare assets for your showcase.',
@@ -2211,6 +2228,13 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				openFailed: 'Não foi possível abrir a notificação.',
 			},
 		},
+		library: {
+			chip: { collections: 'Coleções' },
+		},
+		myShowcase: {
+			error: { noActor: 'Nenhum ator autenticado detectado para carregar sua vitrine.' },
+			offer: { accept: 'Aceitar', accepting: 'Aceitando...' },
+		},
 		menu: {
 			items: {
 				Library: 'Biblioteca',
@@ -2427,6 +2451,8 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			notAvailable: 'N/D',
 		},
 		welcome: {
+			missionLabel: 'Missão',
+			focusLine: 'Foco: {{label}}',
 			library: {
 				title: 'Sua base ativa de colecoes',
 				mission: 'Organize progresso, detecte lacunas e prepare ativos para sua vitrine.',

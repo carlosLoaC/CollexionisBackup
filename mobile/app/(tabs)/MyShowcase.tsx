@@ -76,7 +76,7 @@ const getOfferCurrency = (offer: any, fallback = 'USD') => String(offer?.currenc
 
 export default function MyShowcaseScreen() {
 	const palette = useThemePalette();
-	const { locale } = useI18n();
+	const { locale, t } = useI18n();
 	const { width, height } = useWindowDimensions();
 	const { user, actorId, authUserId } = useAuth();
 	const userId = useMemo(() => actorId || user?.actorId || null, [actorId, user?.actorId]);
@@ -208,7 +208,7 @@ export default function MyShowcaseScreen() {
 			setCollections([]);
 			setItems([]);
 			setReceivedOffers([]);
-			setError('No se detecto actor autenticado para cargar tu vitrina.');
+			setError(t('myShowcase.error.noActor'));
 			setLoading(false);
 			return;
 		}
@@ -362,7 +362,7 @@ export default function MyShowcaseScreen() {
 						]}
 					>
 						<Text style={[styles.acceptButtonText, { color: palette.uiBadgeAccentText }]}>
-							{busyAcceptOfferId === offerId ? 'Aceptando...' : 'Aceptar'}
+							{busyAcceptOfferId === offerId ? t('myShowcase.offer.accepting') : t('myShowcase.offer.accept')}
 						</Text>
 					</Pressable>
 				</View>

@@ -1,5 +1,6 @@
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { Fonts, withAlpha } from '@/constants/globals';
+import { useI18n } from '@/contexts/I18nContext';
 import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '../ui/themed-text';
 import { WelcomeContent } from './welcome.types';
@@ -10,10 +11,11 @@ type Props = {
 
 export function WelcomeCard({ content }: Props) {
   const palette = useThemePalette();
+  const { t } = useI18n();
 
   return (
     <View style={[styles.scene, { borderColor: withAlpha(palette.ivoryWhite, 0.16), backgroundColor: withAlpha(palette.ivoryWhite, 0.03) }]}>
-      <ThemedText style={[styles.missionLabel, { color: palette.textSecondary }]}>Mision</ThemedText>
+      <ThemedText style={[styles.missionLabel, { color: palette.textSecondary }]}>{t('welcome.missionLabel')}</ThemedText>
       <ThemedText style={[styles.missionText, { color: palette.ivoryWhite }]}>{content.mission}</ThemedText>
 
       <ThemedText style={[styles.explainer, { color: palette.textSecondary }]}>{content.explanation}</ThemedText>
@@ -30,7 +32,7 @@ export function WelcomeCard({ content }: Props) {
         ))}
       </View>
 
-      <ThemedText style={[styles.focus, { color: palette.accentGold }]}>Foco: {content.focusLabel}</ThemedText>
+      <ThemedText style={[styles.focus, { color: palette.accentGold }]}>{t('welcome.focusLine', { label: content.focusLabel })}</ThemedText>
     </View>
   );
 }

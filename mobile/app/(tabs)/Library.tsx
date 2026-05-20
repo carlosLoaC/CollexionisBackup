@@ -16,6 +16,7 @@ import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ViewModeTransition } from '@/components/ui/ViewModeTransition';
 import { useAuth } from '@/contexts/AuthContext';
+import { useI18n } from '@/contexts/I18nContext';
 import { useRouter } from 'expo-router';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { useEffect, useMemo, useState } from 'react';
@@ -51,6 +52,7 @@ function compareCollections(left: DisplayCollection, right: DisplayCollection) {
 export default function LibraryScreen() {
   const router = useRouter();
   const { user, actorId } = useAuth();
+  const { t } = useI18n();
   const ui = useCollectorResponsive();
   const { contentTopInset, menuCollapsedVisualHeight, screenHeight } = useTabLayer();
   const isFocused = useIsFocused();
@@ -111,12 +113,12 @@ export default function LibraryScreen() {
       {
         key: 'count',
         icon: 'library' as const,
-        label: 'Colecciones',
+        label: t('library.chip.collections'),
         value: collections.length,
         tone: 'info' as const,
       },
     ],
-    [collections.length],
+    [collections.length, t],
   );
 
   const collectionsHeaderOverlay = useMemo(

@@ -1,5 +1,6 @@
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { Fonts, withAlpha } from '@/constants/globals';
+import { useI18n } from '@/contexts/I18nContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ThemedText } from '../ui/themed-text';
@@ -18,6 +19,7 @@ type Props = {
 
 function NativeWelcomeContent({ content, expanded = false }: { content: WelcomeContent; expanded?: boolean }) {
   const palette = useThemePalette();
+  const { t } = useI18n();
 
   return (
     <View style={[styles.nativeContainer, expanded ? styles.nativeExpandedContainer : null]}>
@@ -72,7 +74,7 @@ function NativeWelcomeContent({ content, expanded = false }: { content: WelcomeC
           </View>
 
           <ThemedText style={[styles.nativeFocus, { color: palette.accentGold }]}>
-            Foco: {content.focusLabel}
+            {t('welcome.focusLine', { label: content.focusLabel })}
           </ThemedText>
         </View>
       ) : null}
