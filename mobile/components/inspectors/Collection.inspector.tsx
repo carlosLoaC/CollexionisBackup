@@ -284,12 +284,21 @@ export function CollectionInspector({
         useNativeDriver: true,
       }),
     ]).start(() => {
-      setIsRendered(false);
-      setIsClosing(false);
-      // Defer parent unmount until after the close animation completes, so the
-      // modal content stays visually stable for the full 260ms (no ghost
-      // flicker from `collection`/`origin` being nulled mid-animation).
-      onClose();
+      // Snap the animated values to their final state and give the GPU
+      // one frame to commit the empty (opacity=0, scale=0) layout BEFORE
+      // unmounting the Modal. On Android, unmounting a Modal while its
+      // last frame still shows a non-trivial backdrop opacity causes a
+      // single-frame full-screen flash of the brand background color.
+      // Deferring the unmount by one rAF tick eliminates that artifact.
+      opacity.setValue(0);
+      requestAnimationFrame(() => {
+        setIsRendered(false);
+        setIsClosing(false);
+        // Defer parent unmount until after the close animation completes, so the
+        // modal content stays visually stable for the full 260ms (no ghost
+        // flicker from `collection`/`origin` being nulled mid-animation).
+        onClose();
+      });
     });
   }, [getOriginTransform, isClosing, opacity, scale, translateX, translateY, imageExpanded, onClose]);
 
@@ -1360,7 +1369,7 @@ export function CollectionInspector({
   );
 
   return (
-    <Modal visible={isRendered} transparent animationType="none" statusBarTranslucent hardwareAccelerated onRequestClose={requestClose}>
+    <Modal visible={isRendered} transparent animationType="none" hardwareAccelerated onRequestClose={requestClose}>
       <View style={styles.overlay} pointerEvents="box-none">
         <Animated.View style={[styles.backdrop, { opacity }]} pointerEvents="box-none">
           <TouchableOpacity

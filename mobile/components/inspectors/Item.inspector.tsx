@@ -739,7 +739,7 @@ export function ItemInspector({
   if (!isRendered) return null;
 
   return (
-    <Modal visible={isRendered} transparent onRequestClose={requestClose} animationType="none" statusBarTranslucent hardwareAccelerated>
+    <Modal visible={isRendered} transparent onRequestClose={requestClose} animationType="none" hardwareAccelerated>
       <View style={styles.overlay} pointerEvents="box-none">
         <Animated.View style={[styles.backdrop, { opacity }]} pointerEvents="box-none">
           <TouchableOpacity
