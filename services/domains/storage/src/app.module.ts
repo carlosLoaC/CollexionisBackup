@@ -3,6 +3,7 @@ import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { HealthController } from './health.controller';
 import { MetricsController } from './metrics.controller';
+import { RateLimitMiddleware } from './rate-limit.middleware';
 import { StorageModule } from './storage.module';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -22,6 +23,9 @@ const isProduction = process.env.NODE_ENV === 'production';
 })
 export class AppModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(ExtractUserIdMiddleware).forRoutes('*');
+    // Storage rate-limit is stricter than billing/auth because uploads
+    // dominate Render egress + Supabase storage write quota. 60 req/min
+    // per actor (or IP fallback) keeps free-tier safe even under burst.
+    consumer.apply(ExtractUserIdMiddleware, RateLimitMiddleware).forRoutes('*');
   }
 }
