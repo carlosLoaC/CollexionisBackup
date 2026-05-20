@@ -300,9 +300,14 @@ export const httpClient = {
             }, timeoutMs)
           : null;
 
+        // CRITICAL: Do NOT pass `cache: 'no-store'` to fetch().
+        // On React Native, OkHttp implements that directive by appending
+        // a cache-buster query parameter `_=<timestamp>` to every GET, which
+        // breaks strict API contracts (Nest `forbidNonWhitelisted: true`).
+        // Cache freshness is owned by React Query (staleTime/gcTime) at the
+        // application layer, in line with the local-first consumption policy.
         const response = await fetch(url, {
           ...options,
-          cache: 'no-store',
           credentials: 'include',
           headers: baseHeaders,
           signal: controller?.signal ?? options?.signal,

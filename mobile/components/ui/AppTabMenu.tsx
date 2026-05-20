@@ -8,9 +8,10 @@ import { useNotifications } from '@/contexts/NotificationsContext';
 import { usePathname, useRouter } from 'expo-router';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { Ionicons } from '@expo/vector-icons';
+import { tradingApi } from '@collexionis/lib';
 import { MOTION } from '../../common/motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Animated, Easing, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from './AppLinearGradient';
@@ -58,12 +59,35 @@ export function AppTabMenu() {
   } = useTabLayer();
   const [expanded, setExpanded] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [pendingChatCount, setPendingChatCount] = useState(0);
   const dragStartProgressRef = useRef(0);
   const liveProgressRef = useRef(0);
   const snapProgressRef = useRef<(toValue: number) => void>(() => {});
   const [baseRowMeasuredHeight, setBaseRowMeasuredHeight] = useState(56);
   const homeGlow = useRef(new Animated.Value(0)).current;
   const homeShimmer = useRef(new Animated.Value(-1)).current;
+
+  const tradingUserId = user?.actorId || user?.authUserId || user?.id || null;
+
+  const refreshPendingChatCount = useCallback(async () => {
+    if (!tradingUserId) {
+      setPendingChatCount(0);
+      return;
+    }
+
+    try {
+      const rows = await tradingApi.getMyTransactionsModel(tradingUserId).catch(() => []);
+      const nextCount = Array.isArray(rows)
+        ? rows.filter((tx: any) => {
+            const status = String(tx?.status || '').toUpperCase();
+            return status === 'PENDING_CONFIRMATION' || status === 'DISPUTED';
+          }).length
+        : 0;
+      setPendingChatCount(nextCount);
+    } catch {
+      setPendingChatCount(0);
+    }
+  }, [tradingUserId]);
 
   const role = user?.role ?? Role.COLLECTOR;
   const activeTab = useMemo(() => {
@@ -136,6 +160,32 @@ export function AppTabMenu() {
       homeShimmer.setValue(-1);
     };
   }, [homeShimmer]);
+
+  useEffect(() => {
+    if (!tradingUserId) {
+      setPendingChatCount(0);
+      return;
+    }
+
+    void refreshPendingChatCount();
+
+    const intervalId = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        void refreshPendingChatCount();
+      }
+    }, 120000);
+
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void refreshPendingChatCount();
+      }
+    });
+
+    return () => {
+      clearInterval(intervalId);
+      subscription.remove();
+    };
+  }, [refreshPendingChatCount, tradingUserId]);
 
   const resolveMenuLabel = useCallback((key: string, fallbackLabel: string) => {
     const translated = t(`menu.items.${key}`);
@@ -301,7 +351,9 @@ export function AppTabMenu() {
               style={[
                 styles.notificationBadge,
                 {
-                  backgroundColor: palette.destructive,
+                  backgroundColor: withAlpha(palette.destructive, 0.14),
+                  borderColor: palette.destructive,
+                  borderWidth: StyleSheet.hairlineWidth,
                   top: notificationBadgeOffsetTop,
                   right: notificationBadgeOffsetRight,
                   minWidth: notificationBadgeMin,
@@ -309,7 +361,33 @@ export function AppTabMenu() {
                 },
               ]}
             >
-              <Text style={[styles.notificationBadgeText, { fontSize: notificationBadgeTextSize }]}>{unreadCount > 99 ? '99+' : String(unreadCount)}</Text>
+              <Text style={[styles.notificationBadgeText, { fontSize: notificationBadgeTextSize, color: palette.destructive }]}>{unreadCount > 99 ? '99+' : String(unreadCount)}</Text>
+            </View>
+          ) : null}
+        </View>
+      );
+    }
+
+    if (item.key === 'Conversations') {
+      return (
+        <View style={[styles.notificationIconWrap, { width: notificationWrapSize, height: notificationWrapSize }]}>
+          <Ionicons name={resolvedIcon} size={resolvedSize} color={tint} />
+          {pendingChatCount > 0 ? (
+            <View
+              style={[
+                styles.notificationBadge,
+                {
+                  backgroundColor: withAlpha(palette.accentGold, 0.14),
+                  borderColor: palette.accentGold,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  top: notificationBadgeOffsetTop,
+                  right: notificationBadgeOffsetRight,
+                  minWidth: notificationBadgeMin,
+                  height: notificationBadgeHeight,
+                },
+              ]}
+            >
+              <Text style={[styles.notificationBadgeText, { fontSize: notificationBadgeTextSize, color: palette.accentGold }]}>{pendingChatCount > 99 ? '99+' : String(pendingChatCount)}</Text>
             </View>
           ) : null}
         </View>
@@ -686,8 +764,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   notificationBadgeText: {
-    color: '#ffffff',
     fontSize: 9,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

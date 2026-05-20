@@ -9,7 +9,7 @@
  * sync worker is achieved with a `syncing` flag and per-mutation `attempts`.
  */
 
-import { inventoryApi, mapInventoryItemContractToDisplay, wikiApi } from '@collexionis/lib';
+import { inventoryApi, wikiApi } from '@collexionis/lib';
 import type { DisplayItem } from '@collexionis/lib/models';
 
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
@@ -105,7 +105,7 @@ async function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
 }
 
 function mapInventoryCopy(copy: any): DisplayItem {
-  return mapInventoryItemContractToDisplay(copy);
+  return copy as DisplayItem;
 }
 
 function ensureCollectionSlice(
@@ -302,7 +302,7 @@ export async function hydrateCollection(
 
       if (ownedCopies.length > 0) {
         ownedSet.add(itemId);
-        if (ownedCopies.some((c: { status?: string }) => c.status === 'New' || c.status === 'Unclassified')) {
+        if (ownedCopies.some((c: { Status?: string }) => c.Status === 'New' || c.Status === 'Unclassified')) {
           newSet.add(itemId);
         }
       } else if (wishlistCopies.length > 0) {
@@ -400,8 +400,8 @@ export function enqueueAddCopy(input: EnqueueAddCopyInput): EnqueueAddCopyResult
   // Optimistic apply.
   const existing = slice.copiesByItemId.get(input.itemId) || [];
   const optimisticCopy: DisplayItem = {
-    id: tempCopyId,
-    status: (input.status as DisplayItem['status']) || 'Active',
+    Id: tempCopyId,
+    Status: (input.status as DisplayItem['Status']) || 'Active',
   } as DisplayItem;
   slice.copiesByItemId.set(input.itemId, [...existing, optimisticCopy]);
   slice.ownedItemIds.add(input.itemId);
@@ -438,19 +438,52 @@ export function enqueueActivateNewCopy(
   itemId: string,
   copyId: string,
 ): void {
-  const slice = ensureCollectionSlice(
-    String(scope.collectionId),
-    scope.userCollectionId ? String(scope.userCollectionId) : null,
-  );
+  const collectionIdStr = String(scope.collectionId);
+  const targetUcId = scope.userCollectionId ? String(scope.userCollectionId) : null;
+  const slice = ensureCollectionSlice(collectionIdStr, targetUcId);
 
+  // 1) Local-first apply on the tapped scope: flip Status, bind UC, drop
+  //    NEW marker only if no remaining copy is still New/Unclassified.
   const copies = slice.copiesByItemId.get(itemId) || [];
   const updated = copies.map((c) =>
-    c.id === copyId ? ({ ...c, status: 'Active' } as DisplayItem) : c,
+    c.Id === copyId
+      ? ({
+          ...c,
+          Status: 'Active',
+          UserCollectionId: targetUcId ?? (c as any).UserCollectionId ?? null,
+        } as DisplayItem)
+      : c,
   );
   slice.copiesByItemId.set(itemId, updated);
   slice.ownedItemIds.add(itemId);
-  slice.newItemIds.delete(itemId);
+  const stillNewHere = updated.some(
+    (c) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+  );
+  if (!stillNewHere) slice.newItemIds.delete(itemId);
   bumpCollectionRevision(slice);
+
+  // 2) Propagate to sibling slices of the SAME catalog collection but a
+  //    DIFFERENT user_collection. NEW copies float across siblings while
+  //    unbound; once bound, they must disappear from siblings instantly so
+  //    the user does not see a phantom NEW badge there. We never re-fetch
+  //    server state for this — purely local reconciliation.
+  for (const [, sib] of state.collections) {
+    if (sib === slice) continue;
+    if (sib.collectionId !== collectionIdStr) continue;
+    if ((sib.userCollectionId ?? null) === targetUcId) continue;
+    const sibCopies = sib.copiesByItemId.get(itemId);
+    if (!sibCopies || sibCopies.length === 0) continue;
+    const filtered = sibCopies.filter((c) => c.Id !== copyId);
+    if (filtered.length === sibCopies.length) continue;
+    sib.copiesByItemId.set(itemId, filtered);
+    const sibStillOwned = filtered.some((c) => c.Status !== 'InWishlist');
+    const sibStillNew = filtered.some(
+      (c) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+    );
+    if (!sibStillOwned) sib.ownedItemIds.delete(itemId);
+    if (!sibStillNew) sib.newItemIds.delete(itemId);
+    bumpCollectionRevision(sib);
+  }
 
   const mutation: ActivateNewCopyMutation = {
     id: genId('mut'),
@@ -460,6 +493,7 @@ export function enqueueActivateNewCopy(
     attempts: 0,
     itemId,
     copyId,
+    userCollectionId: targetUcId,
   };
   state.queue.push(mutation);
   schedulePersist();
@@ -478,15 +512,9 @@ export function enqueueUpdateCopy(
     scope.userCollectionId ? String(scope.userCollectionId) : null,
   );
   const copies = slice.copiesByItemId.get(itemId) || [];
-  // Patch field names in the contract are PascalCase; we translate to
-  // local display field names when applicable.
-  const displayPatch: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(patch)) {
-    const localKey = key.charAt(0).toLowerCase() + key.slice(1);
-    displayPatch[localKey] = value;
-  }
+  // Patch field names are PascalCase end-to-end; apply verbatim.
   const updated = copies.map((c) =>
-    c.id === copyId ? ({ ...c, ...displayPatch } as DisplayItem) : c,
+    c.Id === copyId ? ({ ...c, ...patch } as DisplayItem) : c,
   );
   slice.copiesByItemId.set(itemId, updated);
   bumpCollectionRevision(slice);
@@ -516,9 +544,9 @@ export function enqueueRemoveCopy(
     scope.userCollectionId ? String(scope.userCollectionId) : null,
   );
   const copies = slice.copiesByItemId.get(itemId) || [];
-  const remaining = copies.filter((c) => c.id !== copyId);
+  const remaining = copies.filter((c) => c.Id !== copyId);
   slice.copiesByItemId.set(itemId, remaining);
-  const stillOwned = remaining.some((c) => c.status !== 'InWishlist');
+  const stillOwned = remaining.some((c) => c.Status !== 'InWishlist');
   if (!stillOwned) {
     slice.ownedItemIds.delete(itemId);
     slice.newItemIds.delete(itemId);
@@ -572,12 +600,7 @@ export function enqueueUpdateUserCollection(
     String(scope.userCollectionId),
   );
   if (slice.userCollectionSnapshot) {
-    const local: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(patch)) {
-      const localKey = key.charAt(0).toLowerCase() + key.slice(1);
-      local[localKey] = value;
-    }
-    slice.userCollectionSnapshot = { ...slice.userCollectionSnapshot, ...local };
+    slice.userCollectionSnapshot = { ...slice.userCollectionSnapshot, ...patch };
     bumpCollectionRevision(slice);
   }
 
@@ -612,17 +635,25 @@ function reapplyQueuedMutationsForScope(scopeKey: CollectionScopeKey): void {
     if (mutation.inFlight) continue;
     if (mutation.kind === 'addCopy') {
       const existing = slice.copiesByItemId.get(mutation.itemId) || [];
-      if (existing.some((c) => c.id === mutation.tempCopyId)) continue;
+      if (existing.some((c) => c.Id === mutation.tempCopyId)) continue;
       slice.copiesByItemId.set(mutation.itemId, [
         ...existing,
-        { id: mutation.tempCopyId, status: mutation.status as DisplayItem['status'] } as DisplayItem,
+        { Id: mutation.tempCopyId, Status: mutation.status as DisplayItem['Status'] } as DisplayItem,
       ]);
       slice.ownedItemIds.add(mutation.itemId);
       slice.wishlistItemIds.delete(mutation.itemId);
     } else if (mutation.kind === 'activateNewCopy') {
       const copies = slice.copiesByItemId.get(mutation.itemId) || [];
       const updated = copies.map((c) =>
-        c.id === mutation.copyId ? ({ ...c, status: 'Active' } as DisplayItem) : c,
+        c.Id === mutation.copyId
+          ? ({
+              ...c,
+              Status: 'Active',
+              UserCollectionId: mutation.userCollectionId
+                ?? (c as any).UserCollectionId
+                ?? null,
+            } as DisplayItem)
+          : c,
       );
       slice.copiesByItemId.set(mutation.itemId, updated);
       slice.ownedItemIds.add(mutation.itemId);
@@ -637,7 +668,7 @@ function reapplyQueuedMutationsForScope(scopeKey: CollectionScopeKey): void {
       for (const [itemId, copies] of slice.copiesByItemId.entries()) {
         let touched = false;
         const updated = copies.map((c) => {
-          if (c.id !== mutation.copyId) return c;
+          if (c.Id !== mutation.copyId) return c;
           touched = true;
           return { ...c, ...displayPatch } as DisplayItem;
         });
@@ -645,11 +676,11 @@ function reapplyQueuedMutationsForScope(scopeKey: CollectionScopeKey): void {
       }
     } else if (mutation.kind === 'removeCopy') {
       const copies = slice.copiesByItemId.get(mutation.itemId) || [];
-      const filtered = copies.filter((c) => c.id !== mutation.copyId);
+      const filtered = copies.filter((c) => c.Id !== mutation.copyId);
       slice.copiesByItemId.set(mutation.itemId, filtered);
-      const stillOwned = filtered.some((c) => c.status !== 'InWishlist');
+      const stillOwned = filtered.some((c) => c.Status !== 'InWishlist');
       const stillNew = filtered.some(
-        (c) => c.status === 'New' || c.status === 'Unclassified',
+        (c) => c.Status === 'New' || c.Status === 'Unclassified',
       );
       if (!stillOwned) slice.ownedItemIds.delete(mutation.itemId);
       if (!stillNew) slice.newItemIds.delete(mutation.itemId);
@@ -811,13 +842,13 @@ async function reconcileScopeAfterAdd(
         : [];
       // Preserve still-pending placeholders that have not been confirmed.
       const localCopies = slice.copiesByItemId.get(itemId) || [];
-      const stillPending = localCopies.filter((c) => pendingTempIds.has(String(c.id)));
+      const stillPending = localCopies.filter((c) => pendingTempIds.has(String(c.Id)));
       slice.copiesByItemId.set(itemId, [...ownedCopies, ...wishlistCopies, ...stillPending]);
       if (ownedCopies.length > 0) {
         slice.ownedItemIds.add(itemId);
       }
       const hasNew = ownedCopies.some(
-        (c: { status?: string }) => c.status === 'New' || c.status === 'Unclassified',
+        (c: { Status?: string }) => c.Status === 'New' || c.Status === 'Unclassified',
       );
       if (hasNew) slice.newItemIds.add(itemId);
     }
@@ -830,7 +861,14 @@ async function reconcileScopeAfterAdd(
 
 async function applySingleMutation(mutation: Mutation): Promise<void> {
   if (mutation.kind === 'activateNewCopy') {
-    await inventoryApi.updateInventoryItem(mutation.copyId, { Status: 'Active' });
+    await inventoryApi.updateInventoryItem(mutation.copyId, {
+      Status: 'Active',
+      // When the activation happens inside a specific UserCollection, also
+      // bind the copy server-side so it stops floating across siblings.
+      ...(mutation.userCollectionId
+        ? { UserCollectionId: mutation.userCollectionId }
+        : {}),
+    });
     return;
   }
   if (mutation.kind === 'updateCopy') {
@@ -851,9 +889,9 @@ function rollbackAddCopy(mutation: AddCopyMutation): void {
   const slice = state.collections.get(mutation.scopeKey);
   if (!slice) return;
   const copies = slice.copiesByItemId.get(mutation.itemId) || [];
-  const remaining = copies.filter((c) => c.id !== mutation.tempCopyId);
+  const remaining = copies.filter((c) => c.Id !== mutation.tempCopyId);
   slice.copiesByItemId.set(mutation.itemId, remaining);
-  if (!remaining.some((c) => c.status !== 'InWishlist')) {
+  if (!remaining.some((c) => c.Status !== 'InWishlist')) {
     slice.ownedItemIds.delete(mutation.itemId);
   }
   bumpCollectionRevision(slice);
@@ -913,14 +951,14 @@ export function applyServerConfirmedRemoval(
   );
   let mutated = false;
   for (const [itemId, copies] of Array.from(slice.copiesByItemId.entries())) {
-    const filtered = copies.filter((c) => String(c.id) !== copyId);
+    const filtered = copies.filter((c) => String(c.Id) !== copyId);
     if (filtered.length === copies.length) continue;
     mutated = true;
     if (filtered.length === 0) slice.copiesByItemId.delete(itemId);
     else slice.copiesByItemId.set(itemId, filtered);
-    const stillOwned = filtered.some((c) => c.status !== 'InWishlist');
+    const stillOwned = filtered.some((c) => c.Status !== 'InWishlist');
     const stillNew = filtered.some(
-      (c) => c.status === 'New' || c.status === 'Unclassified',
+      (c) => c.Status === 'New' || c.Status === 'Unclassified',
     );
     if (!stillOwned) slice.ownedItemIds.delete(itemId);
     if (!stillNew) slice.newItemIds.delete(itemId);
@@ -936,6 +974,68 @@ export function applyServerConfirmedRemoval(
     emitInventoryRefresh('items');
     emitInventoryRefresh('collections');
   }
+}
+
+/**
+ * Reconciles the store after a NEW-copy activation that was performed
+ * OUTSIDE the queued mutation pipeline (e.g. Variants screen, which has to
+ * await the PATCH response synchronously to learn the chosen ItemVersionId).
+ *
+ * Updates the bound scope (Status='Active', UserCollectionId) and removes
+ * the copy from every sibling slice (same catalog collection, different
+ * user_collection) so the floating NEW badge disappears instantly across
+ * the whole app — without re-hydrating from the server.
+ */
+export function applyExternalActivation(
+  scope: { collectionId: string; userCollectionId?: string | null },
+  itemId: string,
+  copyId: string,
+): void {
+  if (!itemId || !copyId) return;
+  const collectionIdStr = String(scope.collectionId);
+  const targetUcId = scope.userCollectionId ? String(scope.userCollectionId) : null;
+
+  // Update the scope where the copy now lives (create the slice if absent;
+  // the Variants screen may activate without ever opening CollectionItems).
+  const target = ensureCollectionSlice(collectionIdStr, targetUcId);
+  const copies = target.copiesByItemId.get(itemId) || [];
+  const updated = copies.map((c) =>
+    c.Id === copyId
+      ? ({
+          ...c,
+          Status: 'Active',
+          UserCollectionId: targetUcId ?? (c as any).UserCollectionId ?? null,
+        } as DisplayItem)
+      : c,
+  );
+  target.copiesByItemId.set(itemId, updated);
+  target.ownedItemIds.add(itemId);
+  const stillNewHere = updated.some(
+    (c) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+  );
+  if (!stillNewHere) target.newItemIds.delete(itemId);
+  bumpCollectionRevision(target);
+
+  // Sweep sibling slices.
+  for (const [, sib] of state.collections) {
+    if (sib === target) continue;
+    if (sib.collectionId !== collectionIdStr) continue;
+    if ((sib.userCollectionId ?? null) === targetUcId) continue;
+    const sibCopies = sib.copiesByItemId.get(itemId);
+    if (!sibCopies || sibCopies.length === 0) continue;
+    const filtered = sibCopies.filter((c) => c.Id !== copyId);
+    if (filtered.length === sibCopies.length) continue;
+    sib.copiesByItemId.set(itemId, filtered);
+    const sibStillOwned = filtered.some((c) => c.Status !== 'InWishlist');
+    const sibStillNew = filtered.some(
+      (c) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+    );
+    if (!sibStillOwned) sib.ownedItemIds.delete(itemId);
+    if (!sibStillNew) sib.newItemIds.delete(itemId);
+    bumpCollectionRevision(sib);
+  }
+
+  notify();
 }
 
 export function forceFlush(): Promise<void> {

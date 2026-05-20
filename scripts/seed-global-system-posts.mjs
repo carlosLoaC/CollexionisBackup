@@ -72,7 +72,18 @@ function createPrismaClient() {
 const prisma = createPrismaClient();
 
 // Global announcements — bucket = exploration so they never crowd out
-// personalized content.
+// personalized content. Authored by Collexionis (the home feed renderer
+// resolves the avatar + display name locally for any SYSTEM_EVENT card,
+// so we don't need to attach an authorName/avatarUrl in the payload).
+//
+// imageUrl is intentionally null: the mobile renderer paints a branded
+// editorial halo using the wordmark when no hero is provided. Operators can
+// later attach a hero URL by editing the row directly without code changes.
+//
+// NOTE: the previous launch cohort included a `global.announce.football_cup_2026`
+// post, but that announcement is now driven by the real Panini 2026 World
+// Cup Collection in `seed-collexionis-campaign-posts.mjs`. It is pruned
+// there so the same album is not announced twice.
 const GLOBAL_POSTS = [
   {
     templateKey: 'global.announce.launch',
@@ -82,17 +93,6 @@ const GLOBAL_POSTS = [
     templateData: {
       distributionBucket: 'exploration',
       rankingSeedScore: 0.5,
-      language: 'es',
-    },
-  },
-  {
-    templateKey: 'global.announce.football_cup_2026',
-    title: 'Mundial 2026 · momento histórico para coleccionar',
-    renderedBody:
-      'Prepara tu inventario y tu red de intercambios. Collexionis acompaña cada partido, cada cromo y cada hallazgo.',
-    templateData: {
-      distributionBucket: 'exploration',
-      rankingSeedScore: 0.58,
       language: 'es',
     },
   },
@@ -112,6 +112,14 @@ const GLOBAL_POSTS = [
 async function main() {
   let created = 0;
   let skipped = 0;
+  let updated = 0;
+
+  // Drop the obsolete world-cup announcement now driven by the real
+  // Collection-backed campaign seeder.
+  const obsoleteKeys = ['global.announce.football_cup_2026'];
+  const pruned = await prisma.systemPost.deleteMany({
+    where: { templateKey: { in: obsoleteKeys }, targetActorId: null },
+  });
 
   for (const entry of GLOBAL_POSTS) {
     const existing = await prisma.systemPost.findFirst({
@@ -122,6 +130,18 @@ async function main() {
       select: { id: true },
     });
     if (existing) {
+      // Re-apply the canonical templateData so older rows pick up the new
+      // shape (e.g., updated ranking scores) without manual SQL.
+      await prisma.systemPost.update({
+        where: { id: existing.id },
+        data: {
+          title: entry.title,
+          renderedBody: entry.renderedBody,
+          templateData: entry.templateData,
+          imageUrl: null,
+        },
+      });
+      updated++;
       skipped++;
       continue;
     }
@@ -133,13 +153,14 @@ async function main() {
         targetActorId: null,
         title: entry.title,
         renderedBody: entry.renderedBody,
+        imageUrl: null,
       },
     });
     created++;
   }
 
   console.log(
-    `[seed-global-system-posts] created=${created} skipped=${skipped} total=${GLOBAL_POSTS.length}`,
+    `[seed-global-system-posts] pruned=${pruned.count} created=${created} updated=${updated} total=${GLOBAL_POSTS.length}`,
   );
 }
 

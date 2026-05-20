@@ -82,6 +82,16 @@ const asArray = <T = unknown>(raw: unknown): T[] => {
   return [];
 };
 
+const normalizeMarketplaceResponse = (raw: unknown): MarketplaceResponse => {
+  const record = asRecord(raw);
+  const items = asArray<MarketplaceItem>(record.Items ?? record.items);
+  const totalRaw = record.Total ?? record.total;
+  const total = typeof totalRaw === 'number' ? totalRaw : Number(totalRaw) || items.length;
+  const statsRaw = record.Stats ?? record.stats;
+  const stats = statsRaw && typeof statsRaw === 'object' ? (statsRaw as MarketplaceStats) : undefined;
+  return stats ? { items, total, stats } : { items, total };
+};
+
 const toTradingAssetDetail = (raw: unknown): TradingAssetDetailModel | null => {
   if (!raw || typeof raw !== 'object') return null;
 
@@ -581,7 +591,7 @@ export const tradingApi = {
       // but it's now superceded by x-actor-id header injection
     }
 
-    return httpClient.get(`${base()}/match/trading?${params.toString()}`);
+    return httpClient.get(`${base()}/match/trading?${params.toString()}`).then(normalizeMarketplaceResponse);
   },
 
   /**
@@ -606,7 +616,7 @@ export const tradingApi = {
       // but it's now superceded by x-actor-id header injection
     }
 
-    return httpClient.get(`${base()}/match/recommendations?${params.toString()}`);
+    return httpClient.get(`${base()}/match/recommendations?${params.toString()}`).then(normalizeMarketplaceResponse);
   },
 
   /**

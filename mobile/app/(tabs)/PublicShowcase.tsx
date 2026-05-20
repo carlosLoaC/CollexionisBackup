@@ -10,6 +10,7 @@ import { ItemShowcaseCard } from '@/components/features/ItemShowcase.card';
 import { ListBrushMarker, buildListMarkerMetrics, getDefaultBrushColors } from '@/components/features/ListBrushMarker';
 import { CollectionInspector } from '@/components/inspectors/Collection.inspector';
 import { ItemInspector } from '@/components/inspectors/Item.inspector';
+import type { TemplateItem } from '@/common/hooks/useItemInspector';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useLibraryViewMode } from '@/contexts/LibraryViewModeContext';
 import { useCurrencyRates } from '@/hooks/use-currency-rates';
@@ -20,7 +21,7 @@ import { useI18n } from '@/contexts/I18nContext';
 import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { socialApi, tradingApi, type HomeFeedCard, type MarketplaceItem } from '@collexionis/lib';
-import type { DisplayItem } from '@collexionis/lib/models';
+import type { DisplayCollection, DisplayItem } from '@collexionis/lib/models';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
@@ -78,7 +79,7 @@ type ShowcaseDeckCard =
 export default function PublicShowcaseScreen() {
   const palette = useThemePalette();
   const { user, loading: authLoading, actorId, authUserId } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { width, height } = useWindowDimensions();
   const { contentTopInset, menuHeight, screenHeight } = useTabLayer();
   const globalTopInset = getGlobalTabPreContentInset(contentTopInset, screenHeight);
@@ -91,12 +92,13 @@ export default function PublicShowcaseScreen() {
   const [sponsoredCards, setSponsoredCards] = useState<SponsoredHomeCard[]>([]);
   const [adInsertionHints, setAdInsertionHints] = useState<number[]>([]);
   const showcaseSessionDepthRef = useRef(0);
+  const lastFetchedAtRef = useRef<number>(0);
   const [showcaseMode, setShowcaseMode] = useState<'public' | 'mine'>('public');
   const [loading, setLoading] = useState(true);
   const [deckIndex, setDeckIndex] = useState(0);
   const [auraReady, setAuraReady] = useState(true);
-  const [collectionInspector, setCollectionInspector] = useState<any | null>(null);
-  const [itemInspector, setItemInspector] = useState<any | null>(null);
+  const [collectionInspector, setCollectionInspector] = useState<DisplayCollection | null>(null);
+  const [itemInspector, setItemInspector] = useState<TemplateItem | null>(null);
   const [inspectorCopies, setInspectorCopies] = useState<DisplayItem[]>([]);
   const [inspectorCopyId, setInspectorCopyId] = useState<string | null>(null);
   const [inspectorOrigin, setInspectorOrigin] = useState<InspectorOrigin>(null);
@@ -239,23 +241,22 @@ export default function PublicShowcaseScreen() {
       const [response, myResponse, composedFeed] = await Promise.all([
         tradingApi.getMarketplace({
           scope: 'public',
-          limit: 200,
+          limit: 100,
           offset: 0,
         }),
         tradingApi
           .getMarketplace({
             scope: 'mine',
-            limit: 200,
+            limit: 100,
             offset: 0,
           })
-          .catch(() => ({ Items: [], Total: 0 } as any)),
+          .catch(() => ({ items: [], total: 0 })),
         socialApi
           .getComposedHomeFeed({
             page: 1,
             limit: 24,
             placement: 'WEB_PUBLIC_SHOWCASE',
-            countryCode: ((user as any)?.countryCode as string | undefined) || undefined,
-            language: ((user as any)?.language as string | undefined) || 'es',
+            language: locale,
             sessionDepth: showcaseSessionDepthRef.current,
             interactionScore: 0.66,
             fatigueScore: 0.27,
@@ -264,12 +265,8 @@ export default function PublicShowcaseScreen() {
           .catch(() => null),
       ]);
 
-      const responseItems = Array.isArray((response as any)?.Items)
-        ? (response as any).Items
-        : Array.isArray((response as any)?.items)
-          ? (response as any).items
-          : [];
-      const visibleItems = responseItems.filter((entry: MarketplaceItem) => ALLOWED_MARKET_STATUSES.includes(entry.status));
+      const responseItems = Array.isArray(response?.items) ? response.items : [];
+      const visibleItems = responseItems.filter((entry) => ALLOWED_MARKET_STATUSES.includes(entry.status));
       const rankByMatch = (entry: MarketplaceItem) => {
         if (entry.matchTier === 'FM' || entry.perfectMatch) return 0;
         if (entry.matchTier === 'M' || entry.mutualMatch || entry.needsItem) return 1;
@@ -285,12 +282,8 @@ export default function PublicShowcaseScreen() {
       });
       setItems(sortedItems);
 
-      const myResponseItems = Array.isArray((myResponse as any)?.Items)
-        ? (myResponse as any).Items
-        : Array.isArray((myResponse as any)?.items)
-          ? (myResponse as any).items
-          : [];
-      const myVisibleItems = myResponseItems.filter((entry: MarketplaceItem) => ALLOWED_MARKET_STATUSES.includes(entry.status));
+      const myResponseItems = Array.isArray(myResponse?.items) ? myResponse.items : [];
+      const myVisibleItems = myResponseItems.filter((entry) => ALLOWED_MARKET_STATUSES.includes(entry.status));
       const sortedMyItems = [...myVisibleItems].sort((left, right) => {
         const leftCreated = String(left.updatedAt || left.createdAt || '');
         const rightCreated = String(right.updatedAt || right.createdAt || '');
@@ -305,6 +298,7 @@ export default function PublicShowcaseScreen() {
       setSponsoredCards(sponsored);
       setAdInsertionHints((composedFeed?.meta?.adInsertions || []).map((insertion) => insertion.position));
       showcaseSessionDepthRef.current += composedFeed?.data?.length || 0;
+      lastFetchedAtRef.current = Date.now();
     } catch (err) {
       const message = err instanceof Error ? err.message : t('publicShowcase.errorLoad');
       setError(message);
@@ -315,7 +309,7 @@ export default function PublicShowcaseScreen() {
     } finally {
       setLoading(false);
     }
-  }, [authLoading, t, tradingUserId, user]);
+  }, [authLoading, locale, t, tradingUserId]);
 
   const loadCommittedOfferedItemIds = useCallback(async () => {
     if (!tradingUserId) {
@@ -346,9 +340,15 @@ export default function PublicShowcaseScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void fetchMarketplace();
+      // Stale window: avoid hammering Render free tier on every focus. Only
+      // re-fetch if the cache is older than 60s or has never been loaded.
+      const FRESH_WINDOW_MS = 60_000;
+      const isStale = Date.now() - lastFetchedAtRef.current > FRESH_WINDOW_MS;
+      if (isStale) {
+        void fetchMarketplace();
+        void loadCommittedOfferedItemIds();
+      }
       void refreshCurrencyContext();
-      void loadCommittedOfferedItemIds();
     }, [fetchMarketplace, loadCommittedOfferedItemIds, refreshCurrencyContext]),
   );
 
@@ -361,6 +361,7 @@ export default function PublicShowcaseScreen() {
   useEffect(() => {
     return subscribeInventoryRefresh((topic) => {
       if (!shouldRefreshForTopic(topic, ['items'])) return;
+      lastFetchedAtRef.current = 0;
       void fetchMarketplace();
       void loadCommittedOfferedItemIds();
     });
@@ -696,7 +697,7 @@ export default function PublicShowcaseScreen() {
     }
   }, [actionEntry, offerAmount, preferredCurrency, removeItemWithAbsorbTransition, selectedOptionIds, tradingUserId]);
 
-  const handleStageLayout = useCallback((event: any) => {
+  const handleStageLayout = useCallback((event: import('react-native').LayoutChangeEvent) => {
     const { width: layoutWidth, height: layoutHeight } = event.nativeEvent.layout;
     setStageDimensions((prev) => {
       if (prev.width === layoutWidth && prev.height === layoutHeight) return prev;
@@ -868,65 +869,51 @@ export default function PublicShowcaseScreen() {
   // hydration → no transitional "wishlist / not owned" flash.
 
   const buildDisplayItemFromMarketplace = useCallback((item: MarketplaceItem): DisplayItem => {
-    const createdAt = item.createdAt ? new Date(item.createdAt) : new Date();
-    const updatedAt = item.updatedAt ? new Date(item.updatedAt) : new Date();
+    const createdAt = item.createdAt ? new Date(item.createdAt).toISOString() : new Date().toISOString();
+    const updatedAt = item.updatedAt ? new Date(item.updatedAt).toISOString() : new Date().toISOString();
     return {
-      id: item.id,
-      userId: item.userId,
-      itemId: item.entityId || item.id,
-      itemVersionId: item.type === 'itemVersion' ? (item.entityId || item.id) : undefined,
-      status: item.status, // 'ForSale' | 'ForTrade' | 'ForAuction' | 'Trading' → never 'InWishlist' here
-      condition: item.condition,
-      acquisitionType: item.acquisitionType || 'Unknown',
-      pricePaid: item.pricePaid,
-      currency: item.currency,
-      currentEstimatedValue: item.currentEstimatedValue ?? item.inventoryValue,
-      location: item.location,
-      nickname: item.nickname,
-      notes: item.notes,
-      specialCharacteristics: item.specialCharacteristics,
-      createdAt,
-      updatedAt,
-      item: {
-        id: item.entityId || item.id,
-        number: item.itemNumber,
-        year: item.collectionYear,
-        name: item.name,
-        imageUrl: item.imageUrl,
-        description: item.description,
-        rarity: item.rarity,
-        marketPriceMin: item.marketMinPrice ?? null,
-        marketPriceMax: item.marketMaxPrice ?? null,
-        marketPriceAvg: item.marketAvgPrice ?? null,
-        marketPriceCurrency: item.currency,
-        collectionId: item.collectionId || '',
-        collection: item.collectionName
+      Id: item.id,
+      UserId: item.userId,
+      ItemId: item.entityId || item.id,
+      ItemVersionId: item.type === 'itemVersion' ? (item.entityId || item.id) : undefined,
+      Status: item.status as DisplayItem['Status'],
+      Condition: item.condition as DisplayItem['Condition'],
+      AcquisitionType: (item.acquisitionType || 'Unknown') as DisplayItem['AcquisitionType'],
+      PricePaid: item.pricePaid,
+      Currency: item.currency,
+      CurrentEstimatedValue: item.currentEstimatedValue ?? item.inventoryValue,
+      Location: item.location,
+      Nickname: item.nickname,
+      Notes: item.notes,
+      SpecialCharacteristics: item.specialCharacteristics,
+      CreatedAt: createdAt,
+      UpdatedAt: updatedAt,
+      Item: {
+        Id: item.entityId || item.id,
+        Number: item.itemNumber,
+        Year: item.collectionYear,
+        Name: item.name,
+        ImageUrl: item.imageUrl,
+        Description: item.description,
+        Rarity: item.rarity,
+        MarketPriceMin: item.marketMinPrice ?? null,
+        MarketPriceMax: item.marketMaxPrice ?? null,
+        MarketPriceAvg: item.marketAvgPrice ?? null,
+        MarketPriceCurrency: item.currency,
+        CollectionId: item.collectionId || '',
+        Collection: item.collectionName
           ? {
-              id: item.collectionId || '',
-              name: item.collectionName,
-              year: item.collectionYear,
-              publisherName: item.publisherName,
-              collectionTagName: item.collectionTagName,
-              tagName: item.collectionTagName,
+              Id: item.collectionId || '',
+              Name: item.collectionName,
+              Year: item.collectionYear,
+              PublisherName: item.publisherName,
+              CollectionTagName: item.collectionTagName,
+              TagName: item.collectionTagName,
             }
           : undefined,
       },
-      number: item.itemNumber,
-      name: item.name,
-      imageUrl: item.imageUrl,
-      year: item.collectionYear,
-      rarity: item.rarity,
-      collectionName: item.collectionName,
-      publisherName: item.publisherName,
-      collectionTagName: item.collectionTagName,
-      tagName: item.collectionTagName,
-      displayName: item.nickname || item.name,
-      isEditable: true,
-      isNew: false,
-      isWishlisted: false,
-      primaryImageUrl: item.imageUrl,
-      inventoryPrimaryImageUrl: item.imageUrl,
-    };
+      InventoryPrimaryImageUrl: item.imageUrl,
+    } as DisplayItem;
   }, []);
 
   const handleOpenInspector = useCallback((item: MarketplaceItem, origin: InspectorOrigin) => {
@@ -934,43 +921,40 @@ export default function PublicShowcaseScreen() {
     if (item.type === 'collection') {
       // Build a DisplayCollection-shaped object so CollectionInspector behaves
       // the same as in Biblioteca. In Vitrina the copy IS this collection.
-      const userCollection: any = {
-        id: item.id,
-        userId: item.userId,
-        collectionId: item.collectionId || item.entityId,
-        status: item.status,
-        acquisitionType: item.acquisitionType || 'Unknown',
-        condition: item.condition,
-        nickname: item.nickname,
-        name: item.name,
-        imageUrl: item.imageUrl,
-        year: item.collectionYear,
-        rarity: item.rarity,
-        publisherName: item.publisherName,
-        collectionTagName: item.collectionTagName,
-        tagName: item.collectionTagName,
-        pricePaid: item.pricePaid,
-        currency: item.currency,
-        currentEstimatedValue: item.currentEstimatedValue,
-        location: item.location,
-        notes: item.notes,
-        specialCharacteristics: item.specialCharacteristics,
-        createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
-        updatedAt: item.updatedAt ? new Date(item.updatedAt) : new Date(),
-        collection: {
-          id: item.collectionId || item.entityId,
-          name: item.collectionName || item.name,
-          year: item.collectionYear,
-          publisherName: item.publisherName,
-          collectionTagName: item.collectionTagName,
-          tagName: item.collectionTagName,
+      const userCollection: DisplayCollection = {
+        Id: item.id,
+        UserId: item.userId,
+        CollectionId: item.collectionId || item.entityId,
+        Status: item.status,
+        AcquisitionType: item.acquisitionType || 'Unknown',
+        Condition: item.condition || 'NearMint',
+        Nickname: item.nickname,
+        PublisherName: item.publisherName,
+        CollectionTagName: item.collectionTagName,
+        TagName: item.collectionTagName,
+        PricePaid: item.pricePaid,
+        Currency: item.currency,
+        CurrentEstimatedValue: item.currentEstimatedValue,
+        Location: item.location,
+        Notes: item.notes,
+        SpecialCharacteristics: item.specialCharacteristics,
+        CreatedAt: item.createdAt ? new Date(item.createdAt).toISOString() : new Date().toISOString(),
+        UpdatedAt: item.updatedAt ? new Date(item.updatedAt).toISOString() : new Date().toISOString(),
+        InventoryPrimaryImageUrl: item.imageUrl,
+        OwnedItemsCount: item.ownedItemsCount,
+        TotalItemsCount: item.itemsCount,
+        CompletionPercentage: item.collectionCompletion,
+        Collection: {
+          Id: item.collectionId || item.entityId,
+          Name: item.collectionName || item.name,
+          Year: item.collectionYear,
+          Rarity: item.rarity,
+          PrimaryImageUrl: item.imageUrl,
+          ImageUrl: item.imageUrl,
+          PublisherName: item.publisherName,
+          CollectionTagName: item.collectionTagName,
+          TagName: item.collectionTagName,
         },
-        displayName: item.nickname || item.name,
-        isEditable: true,
-        completionPercentage: item.collectionCompletion,
-        ownedItemsCount: item.ownedItemsCount,
-        totalItemsCount: item.itemsCount,
-        primaryImageUrl: item.imageUrl,
       };
       setCollectionInspector(userCollection);
       setItemInspector(null);
@@ -980,7 +964,7 @@ export default function PublicShowcaseScreen() {
     }
 
     // Build TemplateItem (catalog reference) from MarketplaceItem.
-    const template: any = {
+    const template: TemplateItem = {
       id: item.entityId || item.id,
       name: item.name,
       number: item.itemNumber,
@@ -1011,7 +995,7 @@ export default function PublicShowcaseScreen() {
       // already sees `copies.length === 1` and never hits the empty/wishlist
       // fallback branch.
       setInspectorCopies([synthesized]);
-      setInspectorCopyId(synthesized.id);
+      setInspectorCopyId(synthesized.Id);
     } else {
       setInspectorCopies([]);
       setInspectorCopyId(null);
@@ -1020,7 +1004,7 @@ export default function PublicShowcaseScreen() {
   }, [buildDisplayItemFromMarketplace, showcaseMode]);
 
   const handleLongPressCard = useCallback(
-    (item: MarketplaceItem, event: any) => {
+    (item: MarketplaceItem, event: GestureResponderEvent) => {
       Animated.sequence([
         Animated.timing(pressScale, {
           toValue: 0.96,
@@ -1214,7 +1198,7 @@ export default function PublicShowcaseScreen() {
   );
   const showcaseWelcomeTabKey = showcaseMode === 'public' ? 'PublicShowcase' : 'MyShowcase';
 
-  useHeaderOverlay({ ownerId: headerOwnerId, content: showcaseHeaderOverlay, priority: 20 });
+  useHeaderOverlay({ ownerId: headerOwnerId, content: showcaseHeaderOverlay, priority: 10 });
 
   const gridGutter = 14;
   const gridGap = 10;
@@ -1678,7 +1662,7 @@ export default function PublicShowcaseScreen() {
         item={itemInspector}
         copies={inspectorCopies}
         selectedCopyId={inspectorCopyId}
-        collectionName={itemInspector?.collectionName}
+        collectionName={itemInspector?.collectionName ?? undefined}
         onClose={() => {
           setItemInspector(null);
           setInspectorOrigin(null);

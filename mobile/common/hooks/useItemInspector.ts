@@ -532,7 +532,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       const db = ts(b);
       if (da !== db) return da - db;
       // Stable secondary key so equal timestamps don't shuffle between renders.
-      return String(a?.id || '').localeCompare(String(b?.id || ''));
+      return String(a?.Id || '').localeCompare(String(b?.Id || ''));
     });
   }, [copies]);
 
@@ -541,9 +541,9 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   const isOwned = resolvedCopies.length > 0;
 
   // ── display derivations ───────────────────────────────────────────────────
-  const templateItem = activeCopy?.item ?? null;
-  const numberText = String(templateItem?.number ?? item?.number ?? '').trim();
-  const resolvedName = String(templateItem?.name ?? item?.name ?? '').trim();
+  const templateItem = activeCopy?.Item ?? null;
+  const numberText = String(templateItem?.Number ?? item?.number ?? '').trim();
+  const resolvedName = String(templateItem?.Name ?? item?.name ?? '').trim();
   const name = resolvedName || (numberText ? `Item ${numberText}` : 'Item');
   const imageUrl =
     localImageUrl ||
@@ -552,29 +552,29 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     inventoryImages[0] ||
     (activeCopy as any)?.Item?.ImageUrl ||
     item?.imageUrl;
-  const nickname = inventoryDrafts.nickname || activeCopy?.nickname || '';
+  const nickname = inventoryDrafts.nickname || activeCopy?.Nickname || '';
   const collectionName =
     collectionNameProp ||
-    (templateItem?.collection?.name as string | undefined) ||
+    (templateItem?.Collection?.Name as string | undefined) ||
     (item?.collection?.name as string | undefined) ||
     '';
-  const effectiveStatus = statusOverride || activeCopy?.status || 'Active';
+  const effectiveStatus = statusOverride || activeCopy?.Status || 'Active';
 
   // ── template metadata (for governance suggestions) ────────────────────────
   const templateEntityVersionId = item?.itemVersionId ?? null;
   const templateEntityType = templateEntityVersionId ? 'ITEM_VERSION' : 'ITEM';
   const templateTableName = templateEntityVersionId ? 'ItemVersion' : 'Item';
-  const templateEntityId = String(templateEntityVersionId || activeCopy?.itemId || item?.id || '');
+  const templateEntityId = String(templateEntityVersionId || activeCopy?.ItemId || item?.id || '');
 
   // ── action gates ──────────────────────────────────────────────────────────
-  const effectiveCondition = inventoryDrafts.condition || activeCopy?.condition || '';
+  const effectiveCondition = inventoryDrafts.condition || activeCopy?.Condition || '';
   const normalizedCondition = String(effectiveCondition || '').trim();
   const hasCondition = Boolean(normalizedCondition && normalizedCondition !== 'None');
-  const effectiveAcquisitionType = inventoryDrafts.acquisitionType || activeCopy?.acquisitionType || '';
-  const effectiveLocation = (inventoryDrafts.location || activeCopy?.location || '').toString().trim();
-  const effectiveCurrency = (inventoryDrafts.currency || activeCopy?.currency || '').toString().trim();
-  const effectivePricePaid = toPositiveNumber(inventoryDrafts.pricePaid !== '' ? inventoryDrafts.pricePaid : activeCopy?.pricePaid);
-  const effectiveEstimatedValue = toPositiveNumber(inventoryDrafts.currentEstimatedValue !== '' ? inventoryDrafts.currentEstimatedValue : activeCopy?.currentEstimatedValue);
+  const effectiveAcquisitionType = inventoryDrafts.acquisitionType || activeCopy?.AcquisitionType || '';
+  const effectiveLocation = (inventoryDrafts.location || activeCopy?.Location || '').toString().trim();
+  const effectiveCurrency = (inventoryDrafts.currency || activeCopy?.Currency || '').toString().trim();
+  const effectivePricePaid = toPositiveNumber(inventoryDrafts.pricePaid !== '' ? inventoryDrafts.pricePaid : activeCopy?.PricePaid);
+  const effectiveEstimatedValue = toPositiveNumber(inventoryDrafts.currentEstimatedValue !== '' ? inventoryDrafts.currentEstimatedValue : activeCopy?.CurrentEstimatedValue);
   const hasBasicInventory = hasCondition;
   const hasValuation = Boolean(effectivePricePaid || effectiveEstimatedValue);
   const hasInventoryImage = inventoryImages.length > 0;
@@ -596,7 +596,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   const canForTrade = isMarketReady;
   const canForSale = isMarketReady;
   const canForAuction = isMarketReady;
-  const isHydratingCopy = Boolean(hydratingCopy && isOwned && !activeCopy?.id);
+  const isHydratingCopy = Boolean(hydratingCopy && isOwned && !activeCopy?.Id);
   const isWishlistMode = !isOwned && Boolean(wishlistEntryIdState || wishlistEntryIdProp);
 
   // ── copy navigation ───────────────────────────────────────────────────────
@@ -617,7 +617,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       return;
     }
     if (selectedCopyId) {
-      const idx = resolvedCopies.findIndex((c) => c.id === String(selectedCopyId));
+      const idx = resolvedCopies.findIndex((c) => c.Id === String(selectedCopyId));
       setCopyIndex(idx >= 0 ? idx : 0);
     } else {
       setCopyIndex(0);
@@ -701,7 +701,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
 
   // ── init image state ──────────────────────────────────────────────────────
   useEffect(() => {
-    const copyId = String(activeCopy?.id || '');
+    const copyId = String(activeCopy?.Id || '');
     const resolved =
       (activeCopy as any)?.inventoryPrimaryImageUrl ||
       (activeCopy as any)?.InventoryPrimaryImageUrl ||
@@ -716,7 +716,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     // Keep freshly uploaded local image visible until server state catches up.
     setLocalImageUrl((prev) => prev || resolved);
   }, [
-    activeCopy?.id,
+    activeCopy?.Id,
     (activeCopy as any)?.inventoryPrimaryImageUrl,
     (activeCopy as any)?.InventoryPrimaryImageUrl,
     (activeCopy as any)?.Item?.ImageUrl,
@@ -724,7 +724,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   ]);
 
   useEffect(() => {
-    const copyId = String(activeCopy?.id || '');
+    const copyId = String(activeCopy?.Id || '');
     const imgs = Array.from(new Set([
       ...extractImageUrls((activeCopy as any)?.inventoryImages),
       ...extractImageUrls((activeCopy as any)?.InventoryImages),
@@ -742,7 +742,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       return imgs;
     });
   }, [
-    activeCopy?.id,
+    activeCopy?.Id,
     (activeCopy as any)?.inventoryImages,
     (activeCopy as any)?.InventoryImages,
     (activeCopy as any)?.inventoryPrimaryImageUrl,
@@ -751,7 +751,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
 
   // ── init inventory drafts ─────────────────────────────────────────────────
   useEffect(() => {
-    const newCopyId = String(activeCopy?.id || '');
+    const newCopyId = String(activeCopy?.Id || '');
     const snapshot = latestDraftSnapshotRef.current;
     const isNewCopy = snapshot.copyId !== '' && snapshot.copyId !== newCopyId;
 
@@ -769,16 +769,16 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
 
     const asDraft = (v: unknown) => String(v ?? '').trim();
     const nextDrafts: Record<string, string> = {
-      acquisitionType: asDraft(activeCopy?.acquisitionType),
-      condition: asDraft(activeCopy?.condition),
-      nickname: asDraft(activeCopy?.nickname),
-      pricePaid: activeCopy?.pricePaid != null ? String(activeCopy.pricePaid) : '',
-      currency: asDraft(activeCopy?.currency),
-      currentEstimatedValue: activeCopy?.currentEstimatedValue != null ? String(activeCopy.currentEstimatedValue) : '',
-      location: asDraft(activeCopy?.location),
-      storageReference: asDraft(activeCopy?.storageReference as unknown as string),
-      notes: asDraft(activeCopy?.notes),
-      specialCharacteristics: asDraft(activeCopy?.specialCharacteristics),
+      acquisitionType: asDraft(activeCopy?.AcquisitionType),
+      condition: asDraft(activeCopy?.Condition),
+      nickname: asDraft(activeCopy?.Nickname),
+      pricePaid: activeCopy?.PricePaid != null ? String(activeCopy.PricePaid) : '',
+      currency: asDraft(activeCopy?.Currency),
+      currentEstimatedValue: activeCopy?.CurrentEstimatedValue != null ? String(activeCopy.CurrentEstimatedValue) : '',
+      location: asDraft(activeCopy?.Location),
+      storageReference: asDraft(activeCopy?.StorageReference as unknown as string),
+      notes: asDraft(activeCopy?.Notes),
+      specialCharacteristics: asDraft(activeCopy?.SpecialCharacteristics),
     };
 
     // If we previously flushed this copy locally, keep those drafts as
@@ -814,11 +814,11 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
 
   // Keep latestDraftSnapshotRef in sync with user edits between copy-switch events.
   useEffect(() => {
-    const copyId = String(activeCopy?.id || '');
+    const copyId = String(activeCopy?.Id || '');
     if (latestDraftSnapshotRef.current.copyId === copyId) {
       latestDraftSnapshotRef.current = { ...latestDraftSnapshotRef.current, drafts: inventoryDrafts };
     }
-  }, [inventoryDrafts, activeCopy?.id]);
+  }, [inventoryDrafts, activeCopy?.Id]);
 
   // Drain any queued inventory patches from previous sessions (offline resilience).
   useEffect(() => {
@@ -828,7 +828,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   useEffect(() => {
     // Whenever server state changes, drop any temporary optimistic status.
     setStatusOverride(null);
-  }, [activeCopy?.id, activeCopy?.status]);
+  }, [activeCopy?.Id, activeCopy?.Status]);
 
   // ── init template drafts ──────────────────────────────────────────────────
   useEffect(() => {
@@ -921,7 +921,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     const run = async () => {
       isFlushingRef.current = true;
       try {
-        const copyId = activeCopy?.id;
+        const copyId = activeCopy?.Id;
         if (!copyId) return;
         // Prefer the override, then the synchronously-mirrored snapshot
         // (which captures any blur-committed value the closure missed), then
@@ -957,7 +957,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     const chained = flushQueueRef.current.catch(() => undefined).then(run);
     flushQueueRef.current = chained.catch(() => undefined);
     return chained;
-  }, [activeCopy?.id, inventoryDrafts]);
+  }, [activeCopy?.Id, inventoryDrafts]);
 
   // ── flush pending template suggestions ───────────────────────────────────
   const flushTemplateSuggestions = useCallback(async () => {
@@ -1073,7 +1073,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       setActionError(t('inspectorMisc.marketSaleAuctionRequirements'));
       return;
     }
-    const copyId = activeCopy?.id;
+    const copyId = activeCopy?.Id;
     if (!copyId) {
       setActionError(t('inspectorMisc.copyResolutionFailed'));
       return;
@@ -1096,7 +1096,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       setIsLoading(false);
       isFlushingRef.current = false;
     }
-  }, [activeCopy?.id, canForTrade, canForSale]);
+  }, [activeCopy?.Id, canForTrade, canForSale]);
 
   // ── inventory draft editing ───────────────────────────────────────────────
   const startEdit = useCallback((field: string, current: unknown) => {
@@ -1104,7 +1104,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     setEditValue(String(current ?? ''));
   }, []);
 
-  const activeCopyId = String(activeCopy?.id || '');
+  const activeCopyId = String(activeCopy?.Id || '');
 
   // Local-first commit: apply overlay so every list/banner that observes
   // this entity re-renders with the new value INSTANTLY. The network PATCH
@@ -1292,13 +1292,13 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
 
   useEffect(() => {
     if (!visible) return;
-    const rootItemId = String(item?.id || activeCopy?.itemId || '').trim();
+    const rootItemId = String(item?.id || activeCopy?.ItemId || '').trim();
     if (!rootItemId) {
       setSiblingVersions([]);
       return;
     }
     void loadSiblingVersions(rootItemId);
-  }, [visible, item?.id, activeCopy?.itemId, loadSiblingVersions]);
+  }, [visible, item?.id, activeCopy?.ItemId, loadSiblingVersions]);
 
   const toggleSiblingVersionWishlist = useCallback(async (versionId: string) => {
     const vid = String(versionId || '').trim();
@@ -1338,9 +1338,9 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
 
   // ── image upload ──────────────────────────────────────────────────────────
   const pickAndUploadInventoryImage = useCallback(async (source: 'library' | 'camera') => {
-    const copyId = activeCopy?.id;
+    const copyId = activeCopy?.Id;
     if (!copyId) { setActionError(t('inspectorMisc.inventoryCopyNotFound')); return; }
-    const itemId = activeCopy?.itemId || item?.id;
+    const itemId = activeCopy?.ItemId || item?.id;
     if (!itemId) { setActionError(t('inspectorMisc.itemNotFoundForImage')); return; }
     setActionError(null);
     try {
@@ -1403,8 +1403,8 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       setUploadingInventoryImage(false);
     }
   }, [
-    activeCopy?.id,
-    activeCopy?.itemId,
+    activeCopy?.Id,
+    activeCopy?.ItemId,
     item?.id,
     item?.imageUrl,
     inventoryImages,
@@ -1418,7 +1418,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   // via the standard PATCH update — the backend sync deletes & recreates rows
   // with new IsPrimary/SortOrder values.
   const setInventoryPrimary = useCallback(async (url: string) => {
-    const copyId = activeCopy?.id;
+    const copyId = activeCopy?.Id;
     if (!copyId) return;
     if (!url || !inventoryImages.includes(url)) return;
     if (inventoryImages[0] === url) return; // already primary
@@ -1438,10 +1438,10 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       setInventoryImages(inventoryImages);
       setActionError(err instanceof Error ? err.message : t('inspectorMisc.imagePrimaryChangeFailed'));
     }
-  }, [activeCopy?.id, inventoryImages]);
+  }, [activeCopy?.Id, inventoryImages]);
 
   const removeInventoryImage = useCallback(async (url: string) => {
-    const copyId = activeCopy?.id;
+    const copyId = activeCopy?.Id;
     if (!copyId) return;
     const nextImages = inventoryImages.filter((u) => u !== url);
     if (nextImages.length === inventoryImages.length) return;
@@ -1459,7 +1459,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       setInventoryImages(previous);
       setActionError(err instanceof Error ? err.message : t('inspectorMisc.imageRemoveFailed'));
     }
-  }, [activeCopy?.id, inventoryImages, localImageUrl]);
+  }, [activeCopy?.Id, inventoryImages, localImageUrl]);
 
   const pickAndUploadSuggestedImage = useCallback(async (source: 'library' | 'camera') => {
     if (!templateEntityId) { setActionError(t('inspectorMisc.itemNotFoundForSuggestImage')); return; }
@@ -1545,7 +1545,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
 
   // ── delete ────────────────────────────────────────────────────────────────
   const deleteItem = useCallback(async () => {
-    const copyId = activeCopy?.id;
+    const copyId = activeCopy?.Id;
     if (!copyId || isDeleting) return;
     // Optimistic-first UX: remove locally and close immediately.
     try { onCopyDeleted?.(String(copyId)); } catch { /* swallow */ }
@@ -1567,7 +1567,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     } finally {
       setIsDeleting(false);
     }
-  }, [activeCopy?.id, isDeleting, onClose, onCopyDeleted]);
+  }, [activeCopy?.Id, isDeleting, onClose, onCopyDeleted]);
 
   // ── return ────────────────────────────────────────────────────────────────
   const _toNum = (v: unknown): number | null => {

@@ -212,7 +212,7 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
         const da = ts(a);
         const db = ts(b);
         if (da !== db) return da - db;
-        return String(a?.id || '').localeCompare(String(b?.id || ''));
+        return String(a?.Id || '').localeCompare(String(b?.Id || ''));
       });
     };
     const next = sortByCreatedAt(raw);
@@ -231,12 +231,12 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
       return data ? [data] : [];
     }
 
-    if (!data?.id) return resolvedCopies;
+    if (!data?.Id) return resolvedCopies;
 
-    const dataId = String(data.id);
+    const dataId = String(data.Id);
     let replaced = false;
     const hydrated = resolvedCopies.map((copy) => {
-      if (String(copy?.id || '') !== dataId) return copy;
+      if (String(copy?.Id || '') !== dataId) return copy;
       replaced = true;
       return { ...copy, ...data } as DisplayCollection;
     });
@@ -256,8 +256,8 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
     const current = copiesList[Math.max(0, Math.min(copyIndex, copiesList.length - 1))] || null;
     if (
       current &&
-      data?.id &&
-      String(current.id || '') === String(data.id)
+      data?.Id &&
+      String(current.Id || '') === String(data.Id)
     ) {
       return { ...current, ...data } as DisplayCollection;
     }
@@ -276,7 +276,7 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
     if (copyIndexInitializedRef.current) return;
     if (!copiesList.length) return;
     if (selectedCopyId) {
-      const idx = copiesList.findIndex((c) => String(c?.id || '') === String(selectedCopyId));
+      const idx = copiesList.findIndex((c) => String(c?.Id || '') === String(selectedCopyId));
       if (idx >= 0) setCopyIndex(idx);
       else setCopyIndex(0);
     } else {
@@ -286,7 +286,7 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
   }, [visible, selectedCopyId, copiesList]);
 
   useEffect(() => {
-    const status = toText(activeCopy?.status) || 'Active';
+    const status = toText(activeCopy?.Status) || 'Active';
     setActiveStatus(status);
     setMarketStatus({
       exchange: status === 'ForTrade',
@@ -296,18 +296,18 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
     // Clean init — never spread previous copy's drafts to avoid bleed across copies.
     setInventoryDrafts({
       status,
-      acquisitionType: toText(activeCopy?.acquisitionType),
-      condition: toText(activeCopy?.condition),
-      nickname: toText(activeCopy?.nickname),
-      pricePaid: toText(activeCopy?.pricePaid),
-      currency: toText(activeCopy?.currency),
-      currentEstimatedValue: toText(activeCopy?.currentEstimatedValue),
-      location: toText(activeCopy?.location),
+      acquisitionType: toText(activeCopy?.AcquisitionType),
+      condition: toText(activeCopy?.Condition),
+      nickname: toText(activeCopy?.Nickname),
+      pricePaid: toText(activeCopy?.PricePaid),
+      currency: toText(activeCopy?.Currency),
+      currentEstimatedValue: toText(activeCopy?.CurrentEstimatedValue),
+      location: toText(activeCopy?.Location),
       storageReference: toText((activeCopy as any)?.storageReference),
-      notes: toText(activeCopy?.notes),
-      specialCharacteristics: toText(activeCopy?.specialCharacteristics),
+      notes: toText(activeCopy?.Notes),
+      specialCharacteristics: toText(activeCopy?.SpecialCharacteristics),
     });
-  }, [activeCopy?.id]);
+  }, [activeCopy?.Id]);
 
   const isAcquisitionTypeUnset = useMemo(() => {
     const raw = String(inventoryDrafts.acquisitionType || '').trim();
@@ -327,7 +327,7 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
   const inventoryImageCopyIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const copyId = String(activeCopy?.id || '');
+    const copyId = String(activeCopy?.Id || '');
     const extracted = deriveInventoryImagesFromCopy(activeCopy);
     setInventoryImages((prev) => {
       if (inventoryImageCopyIdRef.current !== copyId) {
@@ -339,7 +339,7 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
       return extracted;
     });
   }, [
-    activeCopy?.id,
+    activeCopy?.Id,
     (activeCopy as any)?.inventoryImages,
     (activeCopy as any)?.InventoryImages,
     (activeCopy as any)?.inventoryPrimaryImageUrl,
@@ -402,7 +402,7 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
   const [isDistributing, setIsDistributing] = useState(false);
 
   const distributeBundlePrice = useCallback(async (force = false) => {
-    const id = String(activeCopy?.id || userCollectionId || '').trim();
+    const id = String(activeCopy?.Id || userCollectionId || '').trim();
     if (!id || isDistributing) return;
     setActionError(null);
     setIsDistributing(true);
@@ -417,16 +417,16 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
     } finally {
       setIsDistributing(false);
     }
-  }, [activeCopy?.id, userCollectionId, isDistributing]);
+  }, [activeCopy?.Id, userCollectionId, isDistributing]);
 
   const resolvedCollectionId = String(
     collectionId ||
-    activeCopy?.collectionId ||
-    data?.collectionId ||
+    activeCopy?.CollectionId ||
+    data?.CollectionId ||
     '',
   );
 
-  const resolvedUserCollectionId = String(activeCopy?.id || userCollectionId || '');
+  const resolvedUserCollectionId = String(activeCopy?.Id || userCollectionId || '');
 
   const setInventoryDraft = useCallback((key: string, value: string) => {
     if (isAcquisitionTypeUnset && key !== 'acquisitionType') return;
@@ -435,14 +435,14 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
     // before the network round-trip. The consolidated PATCH is sent on
     // inspector close / copy switch via flushPendingChanges — NOT per-field —
     // to avoid "consumo hormiga" (one request per edit).
-    const targetId = String(activeCopy?.id || resolvedUserCollectionId || '');
+    const targetId = String(activeCopy?.Id || resolvedUserCollectionId || '');
     if (!targetId) return;
     const isNumeric = key === 'pricePaid' || key === 'currentEstimatedValue';
     const overlayValue: unknown = isNumeric
       ? (value === '' ? undefined : Number(value))
       : (value === '' ? undefined : value);
     applyOverlay('user_collection', targetId, { [key]: overlayValue });
-  }, [isAcquisitionTypeUnset, activeCopy?.id, resolvedUserCollectionId]);
+  }, [isAcquisitionTypeUnset, activeCopy?.Id, resolvedUserCollectionId]);
 
   const refreshActiveCopy = useCallback(async () => {
     const id = String(resolvedUserCollectionId || '').trim();
@@ -536,7 +536,7 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
         payload[contractKey] = undefined;
         return;
       }
-      if (sourceKey === 'pricePaid' || sourceKey === 'currentEstimatedValue') {
+      if (sourceKey === 'PricePaid' || sourceKey === 'CurrentEstimatedValue') {
         const numeric = Number(nextValue);
         if (Number.isFinite(numeric)) {
           payload[contractKey] = numeric;
@@ -546,16 +546,16 @@ export function useCollectionInspector(input: CollectionInspectorInput): Collect
       payload[contractKey] = nextValue;
     };
 
-    setIfChanged('AcquisitionType', 'acquisitionType', 'acquisitionType');
-    setIfChanged('Condition', 'condition', 'condition');
-    setIfChanged('Nickname', 'nickname', 'nickname');
-    setIfChanged('PricePaid', 'pricePaid', 'pricePaid');
-    setIfChanged('Currency', 'currency', 'currency');
-    setIfChanged('CurrentEstimatedValue', 'currentEstimatedValue', 'currentEstimatedValue');
-    setIfChanged('Location', 'location', 'location');
-    setIfChanged('StorageReference', 'storageReference', 'storageReference');
-    setIfChanged('Notes', 'notes', 'notes');
-    setIfChanged('SpecialCharacteristics', 'specialCharacteristics', 'specialCharacteristics');
+    setIfChanged('AcquisitionType', 'acquisitionType', 'AcquisitionType');
+    setIfChanged('Condition', 'condition', 'Condition');
+    setIfChanged('Nickname', 'nickname', 'Nickname');
+    setIfChanged('PricePaid', 'pricePaid', 'PricePaid');
+    setIfChanged('Currency', 'currency', 'Currency');
+    setIfChanged('CurrentEstimatedValue', 'currentEstimatedValue', 'CurrentEstimatedValue');
+    setIfChanged('Location', 'location', 'Location');
+    setIfChanged('StorageReference', 'storageReference', 'StorageReference');
+    setIfChanged('Notes', 'notes', 'Notes');
+    setIfChanged('SpecialCharacteristics', 'specialCharacteristics', 'SpecialCharacteristics');
 
     if (Object.keys(payload).length === 0) return;
 

@@ -32,7 +32,6 @@ export interface CollectionListProps {
   totalItemsCount?: number;
   completionPercentage?: number;
   isNew?: boolean;
-  newCount?: number;
   isCollectionNew?: boolean;
   onSelect?: () => void;
   onLongPress?: (event: GestureResponderEvent) => void;
@@ -53,7 +52,6 @@ export function CollectionList({
   totalItemsCount = 0,
   completionPercentage = 0,
   isNew = false,
-  newCount = 0,
   isCollectionNew = false,
   onSelect,
   onLongPress,
@@ -126,6 +124,31 @@ export function CollectionList({
     prevCopiesRef.current = safeCopies;
   }, [safeOwnedItems, safeCopies, pulseAnim]);
 
+  // Pulso vivo del borde mientras la colección esté marcada como NEW.
+  const isFreshCollection = isCollectionNew || isNew;
+  const freshPulseAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!isFreshCollection) {
+      freshPulseAnim.stopAnimation();
+      freshPulseAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(freshPulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(freshPulseAnim, { toValue: 0, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isFreshCollection, freshPulseAnim]);
+
+  const freshBorderOpacity = freshPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.55, 1],
+  });
+
   const isXs = metrics.isXs;
   const isSm = metrics.isSm;
   const scale = metrics.scale;
@@ -154,7 +177,6 @@ export function CollectionList({
   const progressBarWidth = Math.max(28, Math.round(rightBlockWidth * 0.72));
   const percentLabel = `${Math.round(displayProgress)}%`;
   const markerLabel = markerTextValue;
-  const freshLabel = newCount > 1 ? `NEW x${newCount}` : 'NEW';
 
   return (
     <TouchableOpacity
@@ -168,7 +190,7 @@ export function CollectionList({
         },
         {
           backgroundColor: withAlpha(palette.uiListBg, 0.88),
-          borderColor: isNew ? withAlpha(palette.collectorAccent, 0.9) : withAlpha(palette.uiListBorder, 0.9),
+          borderColor: isFreshCollection ? 'transparent' : withAlpha(palette.uiListBorder, 0.9),
           shadowColor: palette.collectorShadow,
         },
       ]}
@@ -196,12 +218,6 @@ export function CollectionList({
               <Text style={[styles.imageFallbackText, { color: palette.textSecondary }]}>IMG</Text>
             </View>
           )}
-
-          {isNew ? (
-            <View style={[styles.newBadge, { backgroundColor: withAlpha(palette.collectorAccent, 0.92) }]}>
-              <Text style={[styles.newBadgeText, { color: palette.card }]}>{freshLabel}</Text>
-            </View>
-          ) : null}
 
           {markerLabel ? (
             <View style={[styles.markerAnchor, { top: markerTop, left: markerLeft }]}>
@@ -359,6 +375,20 @@ export function CollectionList({
           />
         </Animated.View>
       </View>
+      {isFreshCollection ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFillObject,
+            {
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: palette.collectorAccent,
+              opacity: freshBorderOpacity,
+            },
+          ]}
+        />
+      ) : null}
     </TouchableOpacity>
   );
 }
@@ -389,19 +419,6 @@ const styles = StyleSheet.create({
   },
   mediaOverlay: {
     ...StyleSheet.absoluteFillObject,
-  },
-  newBadge: {
-    position: 'absolute',
-    left: 6,
-    top: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  newBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.45,
   },
   markerAnchor: {
     position: 'absolute',

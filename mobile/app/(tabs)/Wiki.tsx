@@ -65,7 +65,11 @@ export default function WikiScreen() {
 
 			const nextItems: GovernanceAuditFeedEntry[] = Array.isArray((response as any)?.Items)
 				? (response as any).Items
-				: [];
+				: Array.isArray((response as any)?.items)
+					? (response as any).items
+					: Array.isArray((response as any)?.data)
+						? (response as any).data
+						: [];
 			if (mode === 'more') {
 				let appendedCount = 0;
 				setFeedRows((prev) => {

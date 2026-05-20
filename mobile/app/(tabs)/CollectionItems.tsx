@@ -20,7 +20,7 @@ import {
 } from '@/stores/inventory';
 import { mergeWithOverlay, subscribeOverlay } from '@/utils/entity-overlay';
 import { UxTiming } from '@/constants/globals';
-import { inventoryApi, mapInventoryItemContractToDisplay, wikiApi } from '@collexionis/lib';
+import { inventoryApi, wikiApi } from '@collexionis/lib';
 import type { DisplayItem } from '@collexionis/lib/models';
 import { useIsFocused } from '@react-navigation/native';
 import { TabScreen } from '@/components/ui/TabScreen';
@@ -92,7 +92,7 @@ const PRIMARY_COLLECTION_ACQUISITION_OPTIONS = [
 ] as const;
 const PRICE_REQUIRED_ACQUISITIONS = new Set<string>(['Purchase', 'PackOpening']);
 
-const mapInventoryCopy = (copy: any): DisplayItem => mapInventoryItemContractToDisplay(copy);
+const mapInventoryCopy = (copy: any): DisplayItem => copy as DisplayItem;
 
 async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
 	let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -281,6 +281,9 @@ export default function CollectionItemsScreen() {
 		return false;
 	}, []);
 	const shouldFocusNewOnOpenRef = useRef(String(params?.focusNew || '') === '1');
+	// Tracks the routeProgressKey for which we have already auto-scrolled to
+	// the first NEW item, so we do it exactly once per opened collection.
+	const autoFocusedKeyRef = useRef<string>('');
 	const starCollectionInitKeyRef = useRef('');
 	const density = ui.isLg ? 'md' : ui.density;
 	const isXs = ui.isXs;
@@ -311,8 +314,8 @@ export default function CollectionItemsScreen() {
 	// both `total` and `owned` so the header reflects the real "things to
 	// collect" universe and the missing math stays coherent.
 	const hasContainer = useMemo(
-		() => Boolean(userCollectionSnapshot?.id || userCollectionId),
-		[userCollectionId, userCollectionSnapshot?.id],
+		() => Boolean(userCollectionSnapshot?.Id || userCollectionId),
+		[userCollectionId, userCollectionSnapshot?.Id],
 	);
 	// Container double-count guard:
 	// Some collections expose the album/binder as a real inventory item in
@@ -540,7 +543,7 @@ export default function CollectionItemsScreen() {
 		}
 	}, [hasResolvedCollectionSetupState, unappraisedOnly, unappraisedCountForHeader, exitUnappraisedMode]);
 	const isCollectionAcquisitionTypeUnset = useMemo(() => {
-		const raw = String((userCollectionSnapshot as any)?.acquisitionType || '').trim();
+		const raw = String(userCollectionSnapshot?.AcquisitionType || '').trim();
 		return !raw || raw === 'None';
 	}, [userCollectionSnapshot]);
 	const shouldRenderStarCollection = useMemo(
@@ -581,7 +584,7 @@ export default function CollectionItemsScreen() {
 			return;
 		}
 
-		const initKey = `${routeProgressKey}::${String((userCollectionSnapshot as any)?.id || userCollectionId || '')}`;
+		const initKey = `${routeProgressKey}::${String(userCollectionSnapshot?.Id || userCollectionId || '')}`;
 		if (starCollectionInitKeyRef.current === initKey) return;
 
 		starCollectionInitKeyRef.current = initKey;
@@ -832,7 +835,7 @@ export default function CollectionItemsScreen() {
 	useHeaderOverlay({
 		ownerId: headerOwnerId,
 		content: headerOverlayReady ? collectionHeaderOverlay : null,
-		priority: 20,
+		priority: 10,
 	});
 	const { onPinchStateChange: rawOnPinchStateChange } = usePinchViewMode({
 		currentMode: viewMode,
@@ -912,10 +915,20 @@ export default function CollectionItemsScreen() {
 	const refreshFromServer = useCallback(() => inventoryView.refresh(), [inventoryView]);
 
 	useEffect(() => {
-		if (!isFocused || loading || !sortedItems.length || !shouldFocusNewOnOpenRef.current) return;
+		if (!isFocused || loading || !sortedItems.length) return;
+
+		// Two triggers, mutually exclusive:
+		//   (1) Explicit deep-link with ?focusNew=1 (one-shot ref).
+		//   (2) Auto-focus when the collection has any NEW item and we have
+		//       not already auto-focused this scope (per routeProgressKey).
+		const hasNew = newItemIds.size > 0;
+		const explicit = shouldFocusNewOnOpenRef.current;
+		const autoEligible = hasNew && autoFocusedKeyRef.current !== routeProgressKey;
+		if (!explicit && !autoEligible) return;
 
 		const firstNewIndex = sortedItems.findIndex((entry) => newItemIds.has(itemIdFromAny(entry)));
-		shouldFocusNewOnOpenRef.current = false;
+		if (explicit) shouldFocusNewOnOpenRef.current = false;
+		if (autoEligible) autoFocusedKeyRef.current = routeProgressKey;
 
 		if (firstNewIndex < 0) return;
 
@@ -926,7 +939,7 @@ export default function CollectionItemsScreen() {
 				viewPosition: 0.25,
 			});
 		});
-	}, [isFocused, itemIdFromAny, loading, newItemIds, sortedItems]);
+	}, [isFocused, itemIdFromAny, loading, newItemIds, routeProgressKey, sortedItems]);
 
 	const inspectorItemId = inspectorItem
 		? String(inspectorItem.id || '')
@@ -978,16 +991,16 @@ export default function CollectionItemsScreen() {
 	const getPrimaryCopy = (itemId: string): DisplayItem | undefined => {
 		const copies = userItemsMap.get(itemId) || [];
 		if (!copies.length) return undefined;
-		const preferred = copies.find((c) => c.status !== 'InWishlist') || copies[0];
-		return mergeWithOverlay('user_item', String(preferred?.id || ''), preferred);
+		const preferred = copies.find((c) => c.Status !== 'InWishlist') || copies[0];
+		return mergeWithOverlay('user_item', String(preferred?.Id || ''), preferred);
 	};
 
 	const getPrimaryCondition = (itemId: string): string | undefined => {
-		return getPrimaryCopy(itemId)?.condition;
+		return getPrimaryCopy(itemId)?.Condition;
 	};
 
 	const getPrimaryNickname = (itemId: string): string | undefined => {
-		const value = getPrimaryCopy(itemId)?.nickname;
+		const value = getPrimaryCopy(itemId)?.Nickname;
 		return value ? String(value) : undefined;
 	};
 
@@ -1078,13 +1091,21 @@ export default function CollectionItemsScreen() {
 			};
 
 			// Branch 1 — Activating an existing "New" copy (received via transfer).
-			// The store applies the local status flip and enqueues a single
-			// updateInventoryItem call. We add a short visual transition flag
-			// for the receiving-card animation.
+			// Single source of truth: `newItemIds` is the same set the UI uses
+			// to render the pulsing border and the NEW badge. If the badge is
+			// visible, this branch MUST fire — never inspect Status here, the
+			// store may classify a fresh arrival as 'New' or 'Unclassified'
+			// depending on the backend snapshot. We pick the first copy that
+			// matches either marker; if the set is stale, we just fall through
+			// to Branch 2 instead of getting stuck.
 			const currentCopies = userItemsMap.get(itemId) || [];
-			const existingNewCopy = currentCopies.find((c: DisplayItem) => c.status === 'New');
+			const existingNewCopy = newItemIds.has(itemId)
+				? currentCopies.find(
+					(c: DisplayItem) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+				)
+				: undefined;
 			if (existingNewCopy) {
-				const copyId = String(existingNewCopy.id || '');
+				const copyId = String(existingNewCopy.Id || '');
 				if (!copyId) return;
 				setTransitioningItemIds((prev) => {
 					const next = new Set(prev);
@@ -1117,14 +1138,13 @@ export default function CollectionItemsScreen() {
 		// `userItemsMap` is a Map identity from the store and only changes on
 		// store revisions; it's safe to include without triggering callback
 		// re-creation on unrelated taps.
-		[collectionId, preferredCurrency, resolvedActorId, userCollectionId, userItemsMap],
+		[collectionId, newItemIds, preferredCurrency, resolvedActorId, userCollectionId, userItemsMap],
 	);
 
 	const renderChecklistItem = ({ item }: { item: any }) => {
 		const itemId = String(item.id || '');
 		const stagedInStarCollection = isStarCollectionSelectionActive && starCollectionSelectedItemIds.has(itemId);
 		const copiesCount = stagedInStarCollection ? Math.max(1, getVisualCopiesCount(itemId)) : getVisualCopiesCount(itemId);
-		const isFresh = newItemIds.has(itemId);
 		const isTransitioning = transitioningItemIds.has(itemId);
 		return (
 			<View style={[styles.checkCell, { width: `${100 / checklistColumns}%` }]}>
@@ -1132,8 +1152,6 @@ export default function CollectionItemsScreen() {
 					id={itemId}
 					number={item.number || '—'}
 					copiesCount={copiesCount}
-					isNew={isFresh}
-					newCount={isFresh ? 1 : 0}
 					isTransitioning={isTransitioning}
 					onAdd={() => {
 						if (isStarCollectionSelectionActive) {
@@ -1506,7 +1524,7 @@ export default function CollectionItemsScreen() {
 						const next = prev.filter((c: any) => String(c?.id || c?.Id || '') !== id);
 						setInspectorCopyId((prevSelected) => {
 							if (prevSelected && String(prevSelected) !== id) return prevSelected;
-							const fallback = String(next[0]?.id || (next[0] as any)?.Id || '').trim();
+							const fallback = String(next[0]?.Id || (next[0] as any)?.Id || '').trim();
 							return fallback || null;
 						});
 						return next;

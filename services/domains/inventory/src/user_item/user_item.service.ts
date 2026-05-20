@@ -646,6 +646,7 @@ export class UserItemService {
     const updateNotes = getField<unknown>('Notes', 'notes');
     const updateSpecialCharacteristics = getField<unknown>('SpecialCharacteristics', 'specialCharacteristics');
     const updateItemVersionId = getField<unknown>('ItemVersionId', 'itemVersionId');
+    const updateUserCollectionId = getField<unknown>('UserCollectionId', 'userCollectionId');
 
     const existingAcquisitionType = String(existing.AcquisitionType || '').trim();
     const nextAcquisitionType = updateAcquisitionType !== undefined
@@ -693,6 +694,36 @@ export class UserItemService {
       updateData.ItemVersionId = nextVersionId;
     }
 
+    if (updateUserCollectionId !== undefined) {
+      const nextUcId = updateUserCollectionId === null || updateUserCollectionId === ''
+        ? null
+        : String(updateUserCollectionId);
+      if (nextUcId) {
+        // Ownership + template consistency: the target UserCollection must
+        // belong to the same user AND wrap the same Collection as the item's
+        // template. This is what activates a floating NEW copy into a specific
+        // UserCollection of the same template.
+        const targetUc = await this.prismaService.userCollection.findUnique({
+          where: { Id: nextUcId },
+          select: { Id: true, UserId: true, CollectionId: true },
+        });
+        if (!targetUc) {
+          throw new BadRequestException(`UserCollection ${nextUcId} not found`);
+        }
+        if (String(targetUc.UserId) !== String((existing as any).UserId)) {
+          throw new ForbiddenException('UserCollection does not belong to this user');
+        }
+        const item = await this.prismaService.item.findUnique({
+          where: { id: String((existing as any).ItemId) },
+          select: { collectionId: true },
+        });
+        if (!item || String(item.collectionId) !== String(targetUc.CollectionId)) {
+          throw new BadRequestException('UserCollection wraps a different template Collection');
+        }
+      }
+      updateData.UserCollectionId = nextUcId;
+    }
+
     // Keep a sane default: when only PricePaid is provided and the item still
     // has no positive estimate, mirror PricePaid into CurrentEstimatedValue.
     const explicitEstimatedProvided = updateCurrentEstimatedValue !== undefined;
@@ -735,6 +766,12 @@ export class UserItemService {
     const parentUserCollectionId = String((userItem as any)?.UserCollectionId || (existing as any)?.UserCollectionId || '');
     if (parentUserCollectionId) {
       void this.catalogStats.recalculateUserCollectionTotals(parentUserCollectionId);
+    }
+    // If the UserCollection binding changed (NEW copy activated into a sibling
+    // UC), also recalc the previous parent so its rollup drops the old copy.
+    const previousUserCollectionId = String((existing as any)?.UserCollectionId || '');
+    if (previousUserCollectionId && previousUserCollectionId !== parentUserCollectionId) {
+      void this.catalogStats.recalculateUserCollectionTotals(previousUserCollectionId);
     }
   return this.mapToExpandedResponse(userItem);
   }
@@ -1150,17 +1187,14 @@ export class UserItemService {
       orderBy: { number: 'asc' },
     });
 
-    const candidateUserCollections = await this.prismaService.userCollection.findMany({
-      where: {
-        UserId: userId,
-        CollectionId: collectionId,
-      },
-      select: {
-        Id: true,
-      },
-    });
-    const candidateUserCollectionIds = candidateUserCollections.map((row) => row.Id);
-
+    // Visibility rule for NEW (floating) copies:
+    //   A UserItem with Status='New' is shared across all UserCollections of
+    //   the same template owned by this user. It MUST appear in every sibling
+    //   UC until activated in one — at which point it binds to that UC.
+    //   Therefore, when scoping by `userCollectionId`, we include:
+    //     - items already bound to this UC (any status), AND
+    //     - items with Status='New' regardless of UserCollectionId (null,
+    //       this UC, or any sibling UC of the same template).
     // Obtener items del usuario filtrados por colección
     const userItems = await this.prismaService.userItem.findMany({
       where: {
@@ -1170,19 +1204,7 @@ export class UserItemService {
           ? {
               OR: [
                 { UserCollectionId: userCollectionId },
-                {
-                  AND: [
-                    { Status: 'New' },
-                    {
-                      OR: [
-                        { UserCollectionId: null },
-                        ...(candidateUserCollectionIds.length
-                          ? [{ UserCollectionId: { notIn: candidateUserCollectionIds } }]
-                          : []),
-                      ],
-                    },
-                  ],
-                },
+                { Status: 'New' },
               ],
             }
           : {}),

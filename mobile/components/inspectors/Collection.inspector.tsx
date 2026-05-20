@@ -439,33 +439,29 @@ export function CollectionInspector({
     '',
   ).trim();
   const containerText = String(
-    (activeCollection as any)?.collection?.containerType ||
+    (activeCollection?.Collection as { ContainerType?: string } | undefined)?.ContainerType ||
     (collectionRecord as any)?.ContainerType ||
-    (collectionRecord as any)?.containerType ||
     '',
   ).trim();
-  const publisherText = String(activeCollection?.publisherName || (collectionRecord as any)?.PublisherName || '').trim();
+  const publisherText = String(activeCollection?.PublisherName || activeCollection?.Collection?.PublisherName || (collectionRecord as any)?.PublisherName || '').trim();
   const templateCollectionName =
     (collectionRecord?.Name && String(collectionRecord.Name).trim()) ||
-    (activeCollection?.collection?.name && String(activeCollection.collection.name).trim()) ||
-    (activeCollection?.displayName && String(activeCollection.displayName).trim()) ||
-    (activeCollection?.name && String(activeCollection.name).trim()) ||
+    (activeCollection?.Collection?.Name && String(activeCollection.Collection.Name).trim()) ||
+    (activeCollection?.Nickname && String(activeCollection.Nickname).trim()) ||
     t('inspectorMisc.collectionSection');
-  const description = String(collectionRecord?.Description || activeCollection?.collection?.description || '').trim();
-  const rarity = String((collectionRecord?.Rarity as string | undefined) || activeCollection?.rarity || '').trim();
+  const description = String(collectionRecord?.Description || activeCollection?.Collection?.Description || '').trim();
+  const rarity = String((collectionRecord?.Rarity as string | undefined) || activeCollection?.Collection?.Rarity || '').trim();
   const rarityLabel = rarity ? tEnum(t, 'rarity', rarity) : '';
-  const slug = String((collectionRecord?.Slug as string | undefined) || (activeCollection as any)?.slug || activeCollection?.collection?.slug || '').trim();
-  const itemsOwned = Number((activeCollection as any)?.ownedItemsCount ?? 0);
+  const slug = String((collectionRecord?.Slug as string | undefined) || activeCollection?.Collection?.Slug || '').trim();
+  const itemsOwned = Number(activeCollection?.OwnedItemsCount ?? 0);
   const itemsTotal = Number(
-    (activeCollection as any)?.totalItemsCount ??
-    (activeCollection as any)?.totalItems ??
-    (activeCollection as any)?.itemsCount ??
-    (activeCollection as any)?.totalCount ??
+    activeCollection?.TotalItemsCount ??
+    activeCollection?.Collection?.TotalItems ??
     (collectionRecord?.TotalItems ?? 0),
   );
-  const completion = Number((activeCollection as any)?.completionPercentage ?? 0);
-  const hasRelation = (activeCollection?.ownedItemsCount != null && activeCollection.ownedItemsCount > 0)
-    || (activeCollection?.completionPercentage != null && activeCollection.completionPercentage > 0);
+  const completion = Number(activeCollection?.CompletionPercentage ?? 0);
+  const hasRelation = (activeCollection?.OwnedItemsCount != null && activeCollection.OwnedItemsCount > 0)
+    || (activeCollection?.CompletionPercentage != null && activeCollection.CompletionPercentage > 0);
   const shouldBlockInspectorContent = hook.isLoading && hook.activeCopy == null;
 
   // ── wishlist hydration (catalog mode) ────────────────────────────────────
@@ -1152,16 +1148,8 @@ export function CollectionInspector({
         })()}
         {(() => {
           // Repetidas = filas de UserItem por encima de la primera por cada item.
-          // Backend lo entrega como `copiesCount`; mantenemos fallbacks legacy.
-          const repeated = Number(
-            (activeCollection as any)?.copiesCount ??
-            (activeCollection as any)?.duplicateItemsCount ??
-            (activeCollection as any)?.repeatedItemsCount ??
-            (() => {
-              const totalCopies = Number((activeCollection as any)?.totalCopiesCount ?? 0);
-              return totalCopies > itemsOwned ? totalCopies - itemsOwned : 0;
-            })(),
-          );
+          // Contrato inventory (PascalCase): `CopiesCount`. Fuente única de verdad.
+          const repeated = Number(activeCollection?.CopiesCount ?? 0);
           const value = Number.isFinite(repeated) && repeated >= 0 ? repeated : 0;
           return (
             <View style={styles.fieldRow}>
@@ -1359,10 +1347,10 @@ export function CollectionInspector({
         <View style={[styles.bodyBlock, styles.bodyBlockTop, { borderTopColor: withAlpha(palette.collectorBorderSoft, 0.22) }]}>
           <Text style={[styles.sectionTitle, { color: palette.collectorTextHeading, fontFamily: Fonts.serif }]}>{t('inspectorMisc.myRelation')}</Text>
           <View style={[styles.sectionDivider, { backgroundColor: withAlpha(palette.collectorBorderSoft, 0.24) }]} />
-          {activeCollection?.copiesCount != null ? <View style={styles.fieldRow}><Text style={[styles.fieldLabel, { color: palette.collectorTextMeta }]}>{t('inspectorMisc.copies')}</Text><Text style={[styles.fieldValue, { color: palette.collectorTextHeading }]}>{String(activeCollection.copiesCount)}</Text></View> : null}
-          {activeCollection?.ownedItemsCount != null ? <View style={styles.fieldRow}><Text style={[styles.fieldLabel, { color: palette.collectorTextMeta }]}>{t('inspectorMisc.ownedItems')}</Text><Text style={[styles.fieldValue, { color: palette.collectorTextHeading }]}>{String(activeCollection.ownedItemsCount)}</Text></View> : null}
-          {activeCollection?.missingItemsCount != null ? <View style={styles.fieldRow}><Text style={[styles.fieldLabel, { color: palette.collectorTextMeta }]}>{tField(t, 'missing')}</Text><Text style={[styles.fieldValue, { color: withAlpha(palette.pastelGold, 0.85) }]}>{String(activeCollection.missingItemsCount)}</Text></View> : null}
-          {activeCollection?.completionPercentage != null ? <View style={styles.fieldRow}><Text style={[styles.fieldLabel, { color: palette.collectorTextMeta }]}>{tField(t, 'completed')}</Text><Text style={[styles.fieldValue, { color: palette.pastelGold }]}>{String(activeCollection.completionPercentage)}%</Text></View> : null}
+          {activeCollection?.CopiesCount != null ? <View style={styles.fieldRow}><Text style={[styles.fieldLabel, { color: palette.collectorTextMeta }]}>{t('inspectorMisc.copies')}</Text><Text style={[styles.fieldValue, { color: palette.collectorTextHeading }]}>{String(activeCollection.CopiesCount)}</Text></View> : null}
+          {activeCollection?.OwnedItemsCount != null ? <View style={styles.fieldRow}><Text style={[styles.fieldLabel, { color: palette.collectorTextMeta }]}>{t('inspectorMisc.ownedItems')}</Text><Text style={[styles.fieldValue, { color: palette.collectorTextHeading }]}>{String(activeCollection.OwnedItemsCount)}</Text></View> : null}
+          {activeCollection?.MissingItemsCount != null ? <View style={styles.fieldRow}><Text style={[styles.fieldLabel, { color: palette.collectorTextMeta }]}>{tField(t, 'missing')}</Text><Text style={[styles.fieldValue, { color: withAlpha(palette.pastelGold, 0.85) }]}>{String(activeCollection.MissingItemsCount)}</Text></View> : null}
+          {activeCollection?.CompletionPercentage != null ? <View style={styles.fieldRow}><Text style={[styles.fieldLabel, { color: palette.collectorTextMeta }]}>{tField(t, 'completed')}</Text><Text style={[styles.fieldValue, { color: palette.pastelGold }]}>{String(activeCollection.CompletionPercentage)}%</Text></View> : null}
         </View>
       ) : null}
     </>

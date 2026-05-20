@@ -600,6 +600,14 @@ export class UpdateUserItemDto {
   ItemVersionId?: string | null;
 
   @ApiPropertyOptional({
+    example: 'uuid-user-collection-id',
+    description: 'Bind the UserItem to a specific UserCollection. Used when activating a floating NEW copy across multiple UserCollections of the same template. Use null to unbind.',
+    nullable: true,
+  })
+  @IsOptional()
+  UserCollectionId?: string | null;
+
+  @ApiPropertyOptional({
     enum: AcquisitionType,
     example: AcquisitionType.Purchase,
   })

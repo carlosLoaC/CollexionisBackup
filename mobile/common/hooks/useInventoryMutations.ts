@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { inventoryApi } from '@collexionis/lib/api';
 import type { DisplayCollection, DisplayItem } from '@collexionis/lib/models';
+import type { UpdateUserCollectionRequest, UpdateUserItemRequest } from '@collexionis/lib/contracts';
 import { toAppError } from '@collexionis/lib/utils';
 
 const collectionsKey = ['inventory', 'my-collections'] as const;
@@ -28,16 +29,14 @@ export function useInventoryMutations() {
 
       queryClient.setQueriesData<DisplayCollection[]>({ queryKey: collectionsKey }, (old) => {
         const optimistic: DisplayCollection = {
-          id: `optimistic-${Date.now()}`,
-          userId: '',
-          collectionId: payload.collectionId,
-          status: payload.status ?? 'Active',
-          acquisitionType: payload.acquisitionType ?? 'ManualEntry',
-          condition: payload.condition ?? 'NearMint',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          displayName: 'Nueva colección',
-          isEditable: true,
+          Id: `optimistic-${Date.now()}`,
+          UserId: '',
+          CollectionId: payload.collectionId,
+          Status: payload.status ?? 'Active',
+          AcquisitionType: payload.acquisitionType ?? 'ManualEntry',
+          Condition: payload.condition ?? 'NearMint',
+          CreatedAt: new Date().toISOString(),
+          UpdatedAt: new Date().toISOString(),
         };
         return [optimistic, ...(old ?? [])];
       });
@@ -55,7 +54,7 @@ export function useInventoryMutations() {
   });
 
   const updateCollection = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<DisplayCollection> }) => {
+    mutationFn: async ({ id, data }: { id: string; data: Partial<UpdateUserCollectionRequest> & { Images?: string[] } }) => {
       try {
         return await inventoryApi.updateUserCollection(id, data);
       } catch (err) {
@@ -67,7 +66,7 @@ export function useInventoryMutations() {
       const previous = queryClient.getQueriesData<DisplayCollection[]>({ queryKey: collectionsKey });
 
       queryClient.setQueriesData<DisplayCollection[]>({ queryKey: collectionsKey }, (old) =>
-        (old ?? []).map((entry) => (entry.id === id ? { ...entry, ...data, updatedAt: new Date() } : entry))
+        (old ?? []).map((entry) => (entry.Id === id ? { ...entry, ...data, UpdatedAt: new Date().toISOString() } : entry))
       );
 
       return { previous };
@@ -95,7 +94,7 @@ export function useInventoryMutations() {
       const previous = queryClient.getQueriesData<DisplayCollection[]>({ queryKey: collectionsKey });
 
       queryClient.setQueriesData<DisplayCollection[]>({ queryKey: collectionsKey }, (old) =>
-        (old ?? []).filter((entry) => entry.id !== id)
+        (old ?? []).filter((entry) => entry.Id !== id)
       );
 
       return { previous };
@@ -132,7 +131,7 @@ export function useInventoryMutations() {
   });
 
   const updateItem = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<DisplayItem> }) => {
+    mutationFn: async ({ id, data }: { id: string; data: Partial<UpdateUserItemRequest> & { Images?: string[] } }) => {
       try {
         return await inventoryApi.updateInventoryItem(id, data);
       } catch (err) {
@@ -144,7 +143,7 @@ export function useInventoryMutations() {
       const previous = queryClient.getQueriesData<DisplayItem[]>({ queryKey: itemsKey });
 
       queryClient.setQueriesData<DisplayItem[]>({ queryKey: itemsKey }, (old) =>
-        (old ?? []).map((entry) => (entry.id === id ? { ...entry, ...data, updatedAt: new Date() } : entry))
+        (old ?? []).map((entry) => (entry.Id === id ? { ...entry, ...data, UpdatedAt: new Date().toISOString() } : entry))
       );
 
       return { previous };
@@ -172,7 +171,7 @@ export function useInventoryMutations() {
       const previous = queryClient.getQueriesData<DisplayItem[]>({ queryKey: itemsKey });
 
       queryClient.setQueriesData<DisplayItem[]>({ queryKey: itemsKey }, (old) =>
-        (old ?? []).filter((entry) => entry.id !== id)
+        (old ?? []).filter((entry) => entry.Id !== id)
       );
 
       return { previous };

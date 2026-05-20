@@ -163,7 +163,7 @@ describe('GovernanceSuggestionController', () => {
     });
 
     it('returns audit feed using actor header and rejects missing actor ids', async () => {
-      mockGovernanceService.getAuditFeedForActor.mockResolvedValueOnce({ items: [], page: 1, limit: 20, hasMore: false });
+      mockGovernanceService.getAuditFeedForActor.mockResolvedValueOnce({ Items: [], Page: 1, Limit: 20, HasMore: false });
 
       await expect(controller.getMyAuditFeed(ACTOR_2, makeBearerJwt({ activeActorId: ACTOR_2 }), '2', '10', 'false')).resolves.toEqual(
         expect.objectContaining({ hasMore: false }),
@@ -185,7 +185,7 @@ describe('GovernanceSuggestionController', () => {
     it('returns system queue, expert queue and suggestion audit', async () => {
       mockGovernanceService.getSystemReviewQueue.mockResolvedValueOnce([{ id: 'sys-1' }]);
       mockGovernanceService.getExpertReviewQueue.mockResolvedValueOnce([{ id: 'exp-1' }]);
-      mockGovernanceService.getSuggestionAuditTrail.mockResolvedValueOnce({ items: [{ id: 'a1' }], page: 1, limit: 50, hasMore: false });
+      mockGovernanceService.getSuggestionAuditTrail.mockResolvedValueOnce({ Items: [{ Id: 'a1' }], Page: 1, Limit: 50, HasMore: false });
 
       await expect(controller.getSystemQueue('2', '5')).resolves.toEqual([{ id: 'sys-1' }]);
       expect(mockGovernanceService.getSystemReviewQueue).toHaveBeenCalledWith({ page: 2, limit: 5 });

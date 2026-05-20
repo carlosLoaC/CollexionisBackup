@@ -207,7 +207,7 @@ export default function SearchScreen() {
 		<CollectorLayerHeader title="menu.items.Search" />
 	), []);
 
-	useHeaderOverlay({ ownerId: headerOwnerId, content: headerOverlay, priority: 20 });
+	useHeaderOverlay({ ownerId: headerOwnerId, content: headerOverlay, priority: 10 });
 
 	// Auto-focus on mount; this triggers keyboard show and keeps the bar visible.
 	useEffect(() => {

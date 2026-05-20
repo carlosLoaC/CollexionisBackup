@@ -37,37 +37,49 @@ export function ContextualHeader({ chips, rightSlot }: ContextualHeaderProps) {
 					{chips!.map((chip) => {
 						const tone = chip.tone ?? 'info';
 						const tones = resolveTone(tone, palette);
-						const Wrapper: any = chip.onPress ? Pressable : View;
 						const hasValue = chip.value !== undefined && chip.value !== null && chip.value !== '';
-						return (
-							<Wrapper
-								key={chip.key}
-								onPress={chip.onPress}
-								style={({ pressed }: { pressed?: boolean }) => [
-									styles.chip,
-									{
-										backgroundColor: tones.bg,
-										borderColor: tones.border,
-										opacity: pressed ? 0.85 : 1,
-									},
-								]}
-							>
+						const content = (
+							<>
 								{chip.icon ? (
-									<Ionicons name={chip.icon} size={12} color={tones.fg} style={styles.chipIcon} />
+									<Ionicons name={chip.icon} size={12} color={chip.onPress ? tones.fg : tones.fgStrong} style={styles.chipIcon} />
 								) : null}
-								<ThemedText style={[styles.chipLabel, { color: tones.fg }]} numberOfLines={1}>
+								<ThemedText
+									style={[chip.onPress ? styles.chipLabel : styles.plainLabel, { color: chip.onPress ? tones.fg : tones.fgStrong }]}
+									numberOfLines={1}
+								>
 									{chip.label.toUpperCase()}
 								</ThemedText>
 								{hasValue ? (
 									<>
-										<View style={[styles.chipDivider, { backgroundColor: tones.border }]} />
-										<ThemedText style={[styles.chipValue, { color: tones.fgStrong }]} numberOfLines={1}>
+										{chip.onPress ? <View style={[styles.chipDivider, { backgroundColor: tones.border }]} /> : <View style={styles.plainDivider} />}
+										<ThemedText style={[chip.onPress ? styles.chipValue : styles.plainValue, { color: chip.onPress ? tones.fgStrong : tones.fgStrong }]} numberOfLines={1}>
 											{String(chip.value)}
 										</ThemedText>
 									</>
 								) : null}
-							</Wrapper>
+							</>
 						);
+
+						if (chip.onPress) {
+							return (
+								<Pressable
+									key={chip.key}
+									onPress={chip.onPress}
+									style={({ pressed }: { pressed?: boolean }) => [
+										styles.chip,
+										{
+											backgroundColor: tones.bg,
+											borderColor: tones.border,
+											opacity: pressed ? 0.85 : 1,
+										},
+									]}
+								>
+									{content}
+								</Pressable>
+							);
+						}
+
+						return <View key={chip.key} style={styles.plainChip}>{content}</View>;
 					})}
 				</View>
 			) : (
@@ -133,6 +145,12 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 11,
 		paddingVertical: 6,
 	},
+	plainChip: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		paddingHorizontal: 0,
+		paddingVertical: 0,
+	},
 	chipIcon: {
 		marginRight: 6,
 	},
@@ -141,13 +159,27 @@ const styles = StyleSheet.create({
 		fontWeight: '600',
 		letterSpacing: 1.1,
 	},
+	plainLabel: {
+		fontSize: 10,
+		fontWeight: '600',
+		letterSpacing: 0.9,
+	},
 	chipDivider: {
 		width: StyleSheet.hairlineWidth,
 		height: 12,
 		marginHorizontal: 8,
 		opacity: 0.85,
 	},
+	plainDivider: {
+		width: 6,
+	},
 	chipValue: {
+		fontSize: 12.5,
+		fontWeight: '700',
+		letterSpacing: 0.2,
+		fontVariant: ['tabular-nums'],
+	},
+	plainValue: {
 		fontSize: 12.5,
 		fontWeight: '700',
 		letterSpacing: 0.2,

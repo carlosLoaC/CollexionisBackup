@@ -319,7 +319,7 @@ export function ItemInspector({
   const templateImageUrl = String(rawTemplateImageUrl === 'none' ? '' : rawTemplateImageUrl).trim();
   const displayImageUrl = localImageUrl || imageUrl || inventoryImages[0] || templateImageUrl;
   const currencyValue = String(inventoryDrafts.currency || '').trim().toUpperCase();
-  const itemIdValue = String(item?.id || activeCopy?.itemId || (activeCopy as any)?.item?.id || '').trim();
+  const itemIdValue = String(item?.id || activeCopy?.ItemId || (activeCopy as any)?.item?.id || '').trim();
   const rawSlug = templateDrafts.slug || item?.slug || (activeCopy as any)?.item?.slug || '';
   const itemSlugValue = String(rawSlug === 'none' ? '' : rawSlug).trim();
   const collectionIdValue = String(
@@ -469,7 +469,7 @@ export function ItemInspector({
       // (changing status mid-deal corrupts pending offers). Replace the row
       // with: cancel negotiation (back to Active) + view current deals.
       if (effectiveStatus === 'Trading') {
-        const canActOnTrade = Boolean(activeCopy?.id) && !isLoading;
+        const canActOnTrade = Boolean(activeCopy?.Id) && !isLoading;
         return (
           <View style={styles.actionRow}>
             <TouchableOpacity
@@ -1094,27 +1094,27 @@ export function ItemInspector({
                   {collectionIdValue || '—'}
                 </Text>
               </View>
-              {(activeCopy?.publisherName || activeCopy?.item?.collection?.publisherName) ? (
+              {activeCopy?.Item?.Collection?.PublisherName ? (
                 <View style={styles.fieldRow}>
                   <Text style={[styles.fieldLabel, { color: palette.textSecondary }]}>{tField(t, 'publisher')}</Text>
                   <Text style={[styles.fieldValue, { color: palette.ivoryWhite }]} numberOfLines={1}>
-                    {activeCopy?.publisherName || activeCopy?.item?.collection?.publisherName}
+                    {activeCopy?.Item?.Collection?.PublisherName}
                   </Text>
                 </View>
               ) : null}
-              {(activeCopy?.collectionTagName || activeCopy?.tagName || activeCopy?.item?.collection?.collectionTagName || activeCopy?.item?.collection?.collectionTag?.name) ? (
+              {(activeCopy?.Item?.Collection?.CollectionTagName || activeCopy?.Item?.Collection?.TagName || activeCopy?.Item?.Collection?.CollectionTag?.Name) ? (
                 <View style={styles.fieldRow}>
                   <Text style={[styles.fieldLabel, { color: palette.textSecondary }]}>{tField(t, 'tag')}</Text>
                   <Text style={[styles.fieldValue, { color: palette.ivoryWhite }]} numberOfLines={1}>
-                    {activeCopy?.collectionTagName || activeCopy?.tagName || activeCopy?.item?.collection?.collectionTagName || activeCopy?.item?.collection?.collectionTag?.name}
+                    {activeCopy?.Item?.Collection?.CollectionTagName || activeCopy?.Item?.Collection?.TagName || activeCopy?.Item?.Collection?.CollectionTag?.Name}
                   </Text>
                 </View>
               ) : null}
               {(() => {
                 const collectionType = String(
                   (activeCopy as any)?.collectionTypeName
-                  || (activeCopy?.item?.collection as any)?.collectionTypeName
-                  || (activeCopy?.item?.collection as any)?.collectionType?.name
+                  || (activeCopy?.Item?.Collection as any)?.collectionTypeName
+                  || (activeCopy?.Item?.Collection as any)?.collectionType?.name
                   || '',
                 ).trim();
                 if (!collectionType) return null;
@@ -1249,7 +1249,7 @@ export function ItemInspector({
                 delete: 'inspectorActions.deleteItem',
               }}
               onWiki={(() => {
-                const id = String(item?.id || activeCopy?.itemId || '');
+                const id = String(item?.id || activeCopy?.ItemId || '');
                 if (!id) return undefined;
                 return () => {
                   wiki.openEntity({ type: 'item', id });
@@ -1257,24 +1257,24 @@ export function ItemInspector({
                 };
               })()}
               onReport={(() => {
-                const id = String(item?.id || activeCopy?.itemId || '');
+                const id = String(item?.id || activeCopy?.ItemId || '');
                 if (!id) return undefined;
                 return async (reason) => {
                   await inspectorActions.submitReport({ entityType: 'ITEM', entityId: id }, reason);
                 };
               })()}
               onTransfer={
-                isOwned && activeCopy?.id
+                isOwned && activeCopy?.Id
                   ? () => setTransferSheetOpen(true)
                   : undefined
               }
               onDelete={
-                isOwned && activeCopy?.id
+                isOwned && activeCopy?.Id
                   ? async () => {
-                      const ok = await inspectorActions.deleteUserItem(String(activeCopy.id));
+                      const ok = await inspectorActions.deleteUserItem(String(activeCopy.Id));
                       if (ok) {
                         emitInventoryRefresh('items');
-                        onCopyDeleted?.(String(activeCopy.id));
+                        onCopyDeleted?.(String(activeCopy.Id));
                       } else if (inspectorActions.actionError) {
                         Alert.alert(t('common.errorTitle'), inspectorActions.actionError);
                       }
@@ -1308,7 +1308,7 @@ export function ItemInspector({
                 onAddImage={(source) => pickAndUploadInventoryImage(source)}
                 onRemoveImage={(url) => removeInventoryImage(url)}
                 onReportImage={async (_url, reason) => {
-                  const id = String(item?.id || activeCopy?.itemId || '');
+                  const id = String(item?.id || activeCopy?.ItemId || '');
                   if (!id) return;
                   await inspectorActions.submitReport({ entityType: 'ITEM', entityId: id }, reason);
                 }}
@@ -1462,25 +1462,25 @@ export function ItemInspector({
         visible={transferSheetOpen}
         onClose={() => setTransferSheetOpen(false)}
         collectionId={String(item?.collectionId || '')}
-        excludeUserCollectionId={activeCopy?.userCollectionId ?? null}
+        excludeUserCollectionId={activeCopy?.UserCollectionId ?? null}
         onSelectCollection={async (targetUserCollectionId) => {
-          if (!activeCopy?.id) return;
-          const ok = await inspectorActions.moveUserItem(String(activeCopy.id), targetUserCollectionId);
+          if (!activeCopy?.Id) return;
+          const ok = await inspectorActions.moveUserItem(String(activeCopy.Id), targetUserCollectionId);
           if (ok) emitInventoryRefresh('items');
           else if (inspectorActions.actionError) {
             throw new Error(inspectorActions.actionError);
           }
         }}
         onSelectRecipient={async (recipientActorId) => {
-          if (!activeCopy?.id) return;
-          const ok = await inspectorActions.giftUserItem(String(activeCopy.id), recipientActorId);
+          if (!activeCopy?.Id) return;
+          const ok = await inspectorActions.giftUserItem(String(activeCopy.Id), recipientActorId);
           if (ok) emitInventoryRefresh('items');
           else if (inspectorActions.actionError) {
             throw new Error(inspectorActions.actionError);
           }
         }}
         assetType="USER_ITEM"
-        assetRecordId={String(activeCopy?.id || '')}
+        assetRecordId={String(activeCopy?.Id || '')}
         onConsumed={() => emitInventoryRefresh('items')}
       />
 

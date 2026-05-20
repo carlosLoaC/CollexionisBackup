@@ -319,9 +319,9 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			statMedian: 'Mediana',
 			statLastPaid: 'Último pagado',
 			statDate: 'Fecha',
-			statSample: 'Muestra',
+			statSample: 'Muestra de precio',
 			statSampleRecords: '{{count}} registros',
-			statSamples: 'Muestras',
+			statSamples: 'Muestras de precio',
 			statRarity: 'Rareza',
 			loading: 'cargando…',
 			salePrice: 'Precio de venta',
@@ -387,6 +387,7 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 		},
 		library: {
 			chip: { collections: 'Colecciones' },
+			fallbackName: 'Colección',
 		},
 		myShowcase: {
 			error: { noActor: 'No se detectó actor autenticado para cargar tu vitrina.' },
@@ -1241,9 +1242,9 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			statMedian: 'Median',
 			statLastPaid: 'Last paid',
 			statDate: 'Date',
-			statSample: 'Sample',
+			statSample: 'Price sample',
 			statSampleRecords: '{{count}} records',
-			statSamples: 'Samples',
+			statSamples: 'Price samples',
 			statRarity: 'Rarity',
 			loading: 'loading…',
 			salePrice: 'Sale price',
@@ -1322,6 +1323,7 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 		},
 		library: {
 			chip: { collections: 'Collections' },
+			fallbackName: 'Collection',
 		},
 		myShowcase: {
 			error: { noActor: 'No authenticated actor detected to load your showcase.' },
@@ -2149,9 +2151,9 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 			statMedian: 'Mediana',
 			statLastPaid: 'Último pago',
 			statDate: 'Data',
-			statSample: 'Amostra',
+			statSample: 'Amostra de preço',
 			statSampleRecords: '{{count}} registros',
-			statSamples: 'Amostras',
+			statSamples: 'Amostras de preço',
 			statRarity: 'Raridade',
 			loading: 'carregando…',
 			salePrice: 'Preço de venda',
@@ -2230,6 +2232,7 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 		},
 		library: {
 			chip: { collections: 'Coleções' },
+			fallbackName: 'Coleção',
 		},
 		myShowcase: {
 			error: { noActor: 'Nenhum ator autenticado detectado para carregar sua vitrine.' },

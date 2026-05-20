@@ -22,7 +22,7 @@
  *     reconcile. The store ignores that event for the scopes it owns.
  */
 
-import type { DisplayItem } from '@collexionis/lib/models';
+import type { DisplayCollection, DisplayItem } from '@collexionis/lib/models';
 
 // ─── Scope keys ────────────────────────────────────────────────────────────
 
@@ -68,7 +68,7 @@ export interface CollectionSlice {
 
 export interface LibrarySlice {
   /** UserCollection rows owned by the actor. */
-  collections: any[];
+  collections: DisplayCollection[];
   status: HydrationStatus;
   error: string | null;
   hydratedAt: number;
@@ -120,6 +120,13 @@ export interface ActivateNewCopyMutation extends BaseMutation {
   kind: 'activateNewCopy';
   itemId: string;
   copyId: string;
+  /**
+   * Target UserCollection to bind the activated copy to. When the NEW copy was
+   * floating across the user's UserCollections of the same template, activation
+   * commits it to this specific UserCollection. May be null when activating in
+   * an unscoped (no UserCollection) context.
+   */
+  userCollectionId: string | null;
 }
 
 export interface UpdateCopyMutation extends BaseMutation {
@@ -168,7 +175,7 @@ export interface CollectionView {
 export interface LibraryView {
   status: HydrationStatus;
   error: string | null;
-  collections: any[];
+  collections: DisplayCollection[];
   hydratedAt: number;
   revision: number;
 }

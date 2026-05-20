@@ -18,8 +18,6 @@ export interface ItemChecklistProps {
   name?: string;
   number?: string | number;
   copiesCount?: number;
-  isNew?: boolean;
-  newCount?: number;
   disabled?: boolean;
   isTransitioning?: boolean;
   onAdd?: (id: string) => void;
@@ -32,8 +30,6 @@ function ItemChecklistImpl({
   id,
   number = '000',
   copiesCount = 0,
-  isNew = false,
-  newCount = 0,
   disabled = false,
   isTransitioning = false,
   onAdd,
@@ -41,7 +37,6 @@ function ItemChecklistImpl({
 }: ItemChecklistProps) {
   const palette = useThemePalette();
   const hasCopies = copiesCount > 0;
-  const isFresh = hasCopies && isNew;
   // Badge semantics: the first copy IS the checkmark ("the one I own"). The
   // badge shows ONLY the number of EXTRA copies beyond the first, so:
   //   1 copy  → no badge (just ✓)
@@ -55,10 +50,6 @@ function ItemChecklistImpl({
 
   // Animación de escala al marcar como obtenido
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const freshPulse = useRef(new Animated.Value(0)).current;
-  const freshBadgeScale = freshPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
-  const freshBadgeOpacity = freshPulse.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] });
-  void newCount;
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressStartRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -91,35 +82,6 @@ function ItemChecklistImpl({
       ]).start();
     }
   }, [isTransitioning, hasCopies, scaleAnim]);
-
-  useEffect(() => {
-    freshPulse.stopAnimation();
-    freshPulse.setValue(0);
-
-    if (!isFresh) return;
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(freshPulse, {
-          toValue: 1,
-          duration: 1200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(freshPulse, {
-          toValue: 0,
-          duration: 1400,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    loop.start();
-    return () => {
-      loop.stop();
-      freshPulse.stopAnimation();
-      freshPulse.setValue(0);
-    };
-  }, [freshPulse, isFresh]);
 
   useEffect(() => cancelPendingLongPress, [cancelPendingLongPress]);
 
@@ -155,29 +117,10 @@ function ItemChecklistImpl({
             backgroundColor: hasCopies
               ? withAlpha(palette.uiListBg, 0.9)
               : ITEM_CHECK_GRAY.bg,
-            shadowColor: isFresh ? palette.collectorAccent : 'transparent',
-            shadowOpacity: isFresh ? 0.35 : 0,
-            shadowRadius: isFresh ? 8 : 0,
-            elevation: isFresh ? 4 : 0,
             transform: [{ scale: scaleAnim }],
           },
         ]}
       >
-        {isFresh ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.freshAura,
-              {
-                borderColor: withAlpha(palette.collectorAccent, 0.58),
-                opacity: freshPulse.interpolate({ inputRange: [0, 1], outputRange: [0.28, 0.72] }),
-                transform: [{ scale: freshPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }],
-                shadowColor: palette.collectorAccent,
-              },
-            ]}
-          />
-        ) : null}
-
         <Text
           style={[
             styles.number,
@@ -190,24 +133,7 @@ function ItemChecklistImpl({
           {formattedNumber}
         </Text>
 
-        {isFresh ? (
-          <Animated.View
-            style={[
-              styles.counter,
-              {
-                borderColor: withAlpha(palette.collectorAccent, 0.42),
-                backgroundColor: withAlpha(palette.collectorAccent, 0.92),
-                width: slotSize,
-                height: slotSize,
-                borderRadius: slotSize / 2,
-                opacity: freshBadgeOpacity,
-                transform: [{ scale: freshBadgeScale }],
-              },
-            ]}
-          >
-            <Text style={[styles.counterText, { color: palette.card, fontSize: 7 }]}>NEW</Text>
-          </Animated.View>
-        ) : showBadge ? (
+        {showBadge ? (
           <View
             style={[
               styles.counter,
@@ -236,8 +162,6 @@ export const ItemChecklist = React.memo(ItemChecklistImpl, (prev, next) => (
   prev.id === next.id &&
   prev.number === next.number &&
   prev.copiesCount === next.copiesCount &&
-  prev.isNew === next.isNew &&
-  prev.newCount === next.newCount &&
   prev.disabled === next.disabled &&
   prev.isTransitioning === next.isTransitioning
 ));

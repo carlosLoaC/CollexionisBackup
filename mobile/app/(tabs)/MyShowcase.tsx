@@ -179,7 +179,7 @@ export default function MyShowcaseScreen() {
 
 	const showcaseEntries = useMemo<ShowcaseEntry[]>(() => {
 		const collectionEntries: ShowcaseCollectionEntry[] = collections.map((entry, index) => {
-			const recordId = String(entry?.id || `collection-${index}`);
+			const recordId = String(entry?.Id || `collection-${index}`);
 			return {
 				key: `collection:${recordId}`,
 				kind: 'collection',
@@ -190,7 +190,7 @@ export default function MyShowcaseScreen() {
 		});
 
 		const itemEntries: ShowcaseItemEntry[] = items.map((entry, index) => {
-			const recordId = String(entry?.id || `item-${index}`);
+			const recordId = String(entry?.Id || `item-${index}`);
 			return {
 				key: `item:${recordId}`,
 				kind: 'item',
@@ -224,8 +224,8 @@ export default function MyShowcaseScreen() {
 				tradingApi.getOffersReceivedModel(userId, 'PENDING').catch(() => []),
 			]);
 
-			setCollections(rawCollections.filter((entry) => marketStatuses.has(String(entry.status || ''))));
-			setItems(rawItems.filter((entry) => marketStatuses.has(String(entry.status || ''))));
+			setCollections(rawCollections.filter((entry) => marketStatuses.has(String(entry.Status || ''))));
+			setItems(rawItems.filter((entry) => marketStatuses.has(String(entry.Status || ''))));
 			setReceivedOffers(rawReceived);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : 'Error al cargar vitrina');
@@ -257,11 +257,11 @@ export default function MyShowcaseScreen() {
 			animateListReflow();
 			if (kind === 'collection') {
 				await inventoryApi.updateUserCollection(recordId, { Status: 'Active' });
-				setCollections((prev) => prev.filter((entry) => String(entry?.id || '') !== recordId));
+				setCollections((prev) => prev.filter((entry) => String(entry?.Id || '') !== recordId));
 				emitInventoryRefresh('collections');
 			} else {
 				await inventoryApi.updateInventoryItem(recordId, { Status: 'Active' });
-				setItems((prev) => prev.filter((entry) => String(entry?.id || '') !== recordId));
+				setItems((prev) => prev.filter((entry) => String(entry?.Id || '') !== recordId));
 				emitInventoryRefresh('items');
 			}
 			setActiveExpandedKey((prev) => (prev === rowKey ? null : prev));
@@ -290,9 +290,9 @@ export default function MyShowcaseScreen() {
 				animateListReflow();
 
 				if (targetKind === 'collection') {
-					setCollections((prev) => prev.filter((entry) => String(entry?.id || '') !== targetRecordId));
+					setCollections((prev) => prev.filter((entry) => String(entry?.Id || '') !== targetRecordId));
 				} else {
-					setItems((prev) => prev.filter((entry) => String(entry?.id || '') !== targetRecordId));
+					setItems((prev) => prev.filter((entry) => String(entry?.Id || '') !== targetRecordId));
 				}
 
 				setReceivedOffers((prev) => prev.filter((entry) => getOfferTargetRecordId(entry) !== targetRecordId));
@@ -421,22 +421,22 @@ export default function MyShowcaseScreen() {
 
 	const renderShowcaseRow = useCallback((row: ShowcaseEntry) => {
 		const { key, kind, recordId, entry, offers } = row;
-		const sourceCurrency = String(entry.currency || 'USD').toUpperCase();
-		const rawEstimatedValue = Number(entry.currentEstimatedValue ?? entry.pricePaid ?? 0);
+		const sourceCurrency = String(entry.Currency || 'USD').toUpperCase();
+		const rawEstimatedValue = Number(entry.CurrentEstimatedValue ?? entry.PricePaid ?? 0);
 		const convertedEstimatedValue = convertAmount(rawEstimatedValue, sourceCurrency);
 
 		if (kind === 'collection') {
 			return (
 				<MyShowcaseCollectionList
 					id={recordId}
-					name={entry.name || entry.collection?.name || entry.displayName}
-						tagName={entry.tagName || entry.collectionTagName}
-					nickname={entry.nickname}
-						imageUrl={entry.primaryImageUrl || entry.imageUrl}
-						manufacturer={entry.publisherName}
-						year={entry.year}
-						rarity={entry.rarity}
-					condition={entry.condition}
+					name={entry.Collection?.Name || entry.Nickname || 'Collection'}
+						tagName={entry.TagName || entry.CollectionTagName || undefined}
+					nickname={entry.Nickname || undefined}
+						imageUrl={entry.InventoryPrimaryImageUrl || entry.Collection?.PrimaryImageUrl || entry.Collection?.ImageUrl || undefined}
+						manufacturer={entry.PublisherName || entry.Collection?.PublisherName || undefined}
+						year={entry.Collection?.Year}
+						rarity={entry.Collection?.Rarity || undefined}
+					condition={entry.Condition}
 
 					offersCount={offers.length}
 					onToggle={() => toggleExpanded(key, offers.length)}
@@ -446,23 +446,23 @@ export default function MyShowcaseScreen() {
 			);
 		}
 
-		const details = entry.item;
-		const collectionName = entry.collectionName || details?.collection?.name;
+		const details = entry.Item;
+		const collectionName = details?.Collection?.Name;
 		const itemNickname =
-			entry.nickname;
-		const itemTag = entry.collectionTagName || entry.tagName;
+			entry.Nickname;
+		const itemTag = details?.Collection?.CollectionTagName || details?.Collection?.TagName;
 		return (
 			<MyShowcaseItemList
 				id={recordId}
-				number={entry.number || details?.number}
-				name={entry.name || details?.name || entry.displayName}
-				nickname={itemNickname}
-				imageUrl={entry.primaryImageUrl || entry.imageUrl}
-				tagName={itemTag}
+				number={details?.Number ?? undefined}
+				name={details?.Name || entry.Nickname || 'Item'}
+				nickname={itemNickname || undefined}
+				imageUrl={entry.InventoryPrimaryImageUrl || details?.ImageUrl || undefined}
+				tagName={itemTag || undefined}
 				collectionName={collectionName}
-				publisher={entry.publisherName}
-				rarity={entry.rarity || details?.rarity}
-				condition={entry.condition}
+				publisher={details?.Collection?.PublisherName || undefined}
+				rarity={details?.Rarity || undefined}
+				condition={entry.Condition}
 				estimatedValue={convertedEstimatedValue}
 				currency={preferredCurrency}
 				offersCount={offers.length}

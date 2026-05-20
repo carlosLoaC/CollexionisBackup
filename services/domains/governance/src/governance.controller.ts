@@ -172,7 +172,7 @@ export class GovernanceSuggestionController {
     @Query('Page') page?: string,
     @Query('Limit') limit?: string,
     @Query('ApprovedOnly') approvedOnly?: string,
-  ): Promise<{ items: any[]; page: number; limit: number; hasMore: boolean }> {
+  ): Promise<{ Items: any[]; Page: number; Limit: number; HasMore: boolean }> {
     const resolvedActorId = this.assertAuthorizedActorContext(actorId, authorization);
     const parsedPage = Number(page);
     const parsedLimit = Number(limit);
@@ -253,7 +253,7 @@ export class GovernanceSuggestionController {
     @Param('id') suggestionId: string,
     @Query('Page') page?: string,
     @Query('Limit') limit?: string,
-  ): Promise<{ items: any[]; page: number; limit: number; hasMore: boolean }> {
+  ): Promise<{ Items: any[]; Page: number; Limit: number; HasMore: boolean }> {
     const parsedPage = Number(page);
     const parsedLimit = Number(limit);
     return this.suggestionService.getSuggestionAuditTrail(suggestionId, {

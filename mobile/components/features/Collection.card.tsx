@@ -2,7 +2,7 @@ import { formatPublisherYearLine, getCardInfoSlotGap, getFeatureCardMetrics } fr
 import { getStandardCardLayoutContract } from '@/components/features/card-standard';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
-import { CachedImage } from '@/components/ui/CachedImage';
+import { BrandImage } from '@/components/ui/BrandImage';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -36,7 +36,6 @@ export interface CollectionCardProps {
   itemsCount?: number;
   completionPercentage?: number;
   isNew?: boolean;
-  newCount?: number;
   isCollectionNew?: boolean;
   /** Optional discrete price line. When provided, replaces the progress
    *  block so market context shows value without disturbing library layout. */
@@ -66,7 +65,6 @@ export function CollectionCard({
   itemsCount = 0,
   completionPercentage,
   isNew = false,
-  newCount = 0,
   isCollectionNew = false,
   priceLine,
   priceStatusIcon,
@@ -90,7 +88,6 @@ export function CollectionCard({
   const safeOwnedItems = Math.max(0, ownedItemsCount || 0);
   const safeCopies = Math.max(0, copiesCount || 0);
   const markerLabel = nickname || statusLabel;
-  const freshLabel = newCount > 1 ? `NEW x${newCount}` : 'NEW';
 
   const [displayProgress, setDisplayProgress] = useState(progress);
   const [displayOwnedItems, setDisplayOwnedItems] = useState(safeOwnedItems);
@@ -150,6 +147,33 @@ export function CollectionCard({
     prevCopiesRef.current = safeCopies;
   }, [safeOwnedItems, safeCopies, pulseAnim]);
 
+  // Pulso vivo del borde mientras la colección esté marcada como NEW
+  // (recibida por transferencia y aún no abierta/activada). Se detiene
+  // limpio al desmontar o cuando isFresh cae a false.
+  const isFreshCollection = isCollectionNew || isNew;
+  const freshPulseAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!isFreshCollection) {
+      freshPulseAnim.stopAnimation();
+      freshPulseAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(freshPulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(freshPulseAnim, { toValue: 0, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isFreshCollection, freshPulseAnim]);
+
+  const freshBorderOpacity = freshPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.55, 1],
+  });
+
   const cardMetrics = getFeatureCardMetrics(screenWidth, size, cardWidthOverride, imageHeightOverride);
   const { isSm, isXs, isCompact } = cardMetrics;
   const {
@@ -203,7 +227,7 @@ export function CollectionCard({
           borderRadius: cardRadius,
           borderWidth: cardBorder,
           backgroundColor: palette.card,
-          borderColor: isCollectionNew || isNew ? withAlpha(palette.collectorAccent, 0.9) : withAlpha(palette.uiListBorder, 0.9),
+          borderColor: isFreshCollection ? 'transparent' : withAlpha(palette.uiListBorder, 0.9),
         },
         containerStyle,
       ]}
@@ -240,19 +264,11 @@ export function CollectionCard({
       />
 
       <View style={[styles.imageContainer, { height: imageHeight }]}>
-        {imageUrl ? (
-          <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
-        ) : (
-          <View style={[styles.imagePlaceholder, { backgroundColor: withAlpha(palette.uiCardOverlay, 0.75) }]}>
-            <Text style={[styles.placeholderText, { color: palette.uiMeta }]}>Sin imagen</Text>
-          </View>
-        )}
-
-        {isNew ? (
-          <View style={[styles.newBadge, { backgroundColor: withAlpha(palette.collectorAccent, 0.92) }]}>
-            <Text style={[styles.newBadgeText, { color: palette.card }]}>{freshLabel}</Text>
-          </View>
-        ) : null}
+        <BrandImage
+          uri={imageUrl}
+          variant="card"
+          style={styles.image}
+        />
 
         <LinearGradient
           colors={['transparent', withAlpha(palette.uiCardOverlay, 0.4), withAlpha(palette.uiCardOverlay, 0.88)]}
@@ -458,6 +474,21 @@ export function CollectionCard({
           )}
         </Animated.View>
       </View>
+      {isFreshCollection ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFillObject,
+            {
+              borderRadius: cardRadius,
+              borderWidth: cardBorder,
+              borderColor: palette.collectorAccent,
+              opacity: freshBorderOpacity,
+              margin: -cardBorder,
+            },
+          ]}
+        />
+      ) : null}
     </TouchableOpacity>
   );
 }
@@ -488,19 +519,6 @@ const styles = StyleSheet.create({
   imageContainer: {
     position: 'relative',
     overflow: 'visible',
-  },
-  newBadge: {
-    position: 'absolute',
-    left: 10,
-    top: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  newBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
   },
   image: { ...StyleSheet.absoluteFillObject },
   imagePlaceholder: {

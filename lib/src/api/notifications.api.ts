@@ -16,9 +16,9 @@ export const notificationsApi = {
 		limit?: number;
 	}): Promise<GovernanceNotificationListResponse> {
 		const params = new URLSearchParams();
-		if (options?.status) params.set('status', options.status);
-		if (options?.page) params.set('page', String(options.page));
-		if (options?.limit) params.set('limit', String(options.limit));
+		if (options?.status) params.set('Status', options.status);
+		if (options?.page) params.set('Page', String(options.page));
+		if (options?.limit) params.set('Limit', String(options.limit));
 
 		const suffix = params.toString();
 		return httpClient.get<GovernanceNotificationListResponse>(`${base()}${suffix ? `?${suffix}` : ''}`);

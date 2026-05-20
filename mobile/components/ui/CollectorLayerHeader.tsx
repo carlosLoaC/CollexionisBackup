@@ -154,7 +154,11 @@ export function CollectorLayerHeader({ title, subtitle, header }: Props) {
               const isActive = chip.active === true;
               const hasValue = chip.value !== undefined && chip.value !== null && chip.value !== '';
               const toneStyle = resolveToneStyle(chip.tone);
-              const itemStyle = [styles.item, idx > 0 ? styles.itemSpacer : null];
+              const isPressable = typeof chip.onPress === 'function';
+              const itemStyle = [
+                isPressable ? styles.item : styles.plainItem,
+                idx > 0 ? styles.itemSpacer : null,
+              ];
               const visualColor = isActive ? activeColor : toneStyle.fg;
               const content = (
                 <>
@@ -166,7 +170,7 @@ export function CollectorLayerHeader({ title, subtitle, header }: Props) {
                   ) : null}
                 </>
               );
-              if (chip.onPress) {
+              if (isPressable) {
                 return (
                   <Pressable
                     key={chip.key}
@@ -186,7 +190,7 @@ export function CollectorLayerHeader({ title, subtitle, header }: Props) {
                 );
               }
               return (
-                <View key={chip.key} style={[...itemStyle, { backgroundColor: toneStyle.bg, borderColor: toneStyle.border }]}>
+                <View key={chip.key} style={itemStyle}>
                   {content}
                 </View>
               );
@@ -249,6 +253,13 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  plainItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
   },
   icon: {
     marginRight: 0,

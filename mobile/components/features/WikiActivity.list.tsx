@@ -1,10 +1,11 @@
 import { getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { BrandImage } from '@/components/ui/BrandImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { GovernanceAuditFeedEntry } from '@collexionis/lib';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemePalette } from '@/hooks/use-theme-palette';
-import { GestureResponderEvent, Image, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { GestureResponderEvent, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 
 function safeText(value: unknown): string {
   const text = String(value ?? '').trim();
@@ -13,34 +14,62 @@ function safeText(value: unknown): string {
 
 function humanizeFieldName(value: unknown): string {
   const raw = String(value ?? '').trim();
-  if (!raw) return 'el campo';
+  if (!raw) return 'campo';
   const normalized = raw
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[_.-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
-  return normalized || 'el campo';
+  return normalized || 'campo';
 }
 
-function resolveEntityLabel(entry: GovernanceAuditFeedEntry): string {
+function resolveEntityKind(entry: GovernanceAuditFeedEntry): string {
   const entityType = String(entry.Suggestion?.EntityType || '').toUpperCase();
-  if (entityType === 'COLLECTION') return 'la coleccion';
-  if (entityType === 'ITEM') return 'el item';
-  if (entityType === 'ITEM_VERSION') return 'la version del item';
-
-  const source = `${safeText(entry.Suggestion?.EntityLabel)} ${safeText(entry.Suggestion?.EntityName)} ${safeText(entry.Suggestion?.EntityId)}`.toLowerCase();
-  if (source.includes('collection') || source.includes('coleccion')) return 'la coleccion';
-  if (source.includes('version')) return 'la version del item';
-  if (source.includes('item')) return 'el item';
-  return 'la coleccion';
+  if (entityType === 'COLLECTION') return 'Colección';
+  if (entityType === 'ITEM') return 'Item';
+  if (entityType === 'ITEM_VERSION') return 'Versión';
+  if (entityType === 'PUBLISHER') return 'Editorial';
+  if (entityType === 'COLLECTION_TAG') return 'Tag';
+  return entityType ? entityType.charAt(0) + entityType.slice(1).toLowerCase() : 'Entidad';
 }
 
-function resolveEntityOwnerPhrase(entityLabel: string): string {
-  if (entityLabel === 'el item') return 'del item';
-  if (entityLabel === 'la coleccion') return 'de la coleccion';
-  if (entityLabel === 'la version del item') return 'de la version del item';
-  return 'de la coleccion';
+function resolveEventDescriptor(entry: GovernanceAuditFeedEntry): { label: string; tone: 'positive' | 'negative' | 'neutral' } {
+  const eventType = String(entry.EventType || entry.Action || '').toUpperCase();
+  if (eventType.includes('APPROVE') || eventType === 'CHANGE_APPLIED' || eventType === 'SUGGESTION_CLOSED') {
+    return { label: 'Aprobado', tone: 'positive' };
+  }
+  if (eventType.includes('REJECT')) {
+    return { label: 'Rechazado', tone: 'negative' };
+  }
+  if (eventType.includes('EXPIRE') || eventType.includes('CANCEL')) {
+    return { label: 'Cerrado', tone: 'neutral' };
+  }
+  if (eventType.includes('CREATE')) {
+    return { label: 'Creado', tone: 'positive' };
+  }
+  if (eventType.includes('UPDATE')) {
+    return { label: 'Actualizado', tone: 'neutral' };
+  }
+  return { label: 'Registrado', tone: 'neutral' };
+}
+
+function summarizeValue(raw: string | null | undefined, max = 28): string {
+  const v = String(raw ?? '').trim();
+  if (!v || v.toLowerCase() === 'null' || v.toLowerCase() === 'undefined' || v.toLowerCase() === 'none') return '∅';
+  if (v.length > max) return `${v.slice(0, max - 1)}…`;
+  return v;
+}
+
+function buildChangeLine(entry: GovernanceAuditFeedEntry): string {
+  const oldVal = summarizeValue(entry.Suggestion?.OldValue);
+  const newVal = summarizeValue(entry.Suggestion?.NewValue);
+  const field = humanizeFieldName(entry.Suggestion?.FieldName);
+
+  if (oldVal === '∅' && newVal !== '∅') return `${field} +${newVal}`;
+  if (newVal === '∅' && oldVal !== '∅') return `${field} −${oldVal}`;
+  if (oldVal === '∅' && newVal === '∅') return field;
+  return `${field}  ${oldVal} → ${newVal}`;
 }
 
 function normalizeTitleWithThreeDigits(rawTitle: string): string {
@@ -60,62 +89,16 @@ function normalizeTitleWithThreeDigits(rawTitle: string): string {
   return title;
 }
 
-function describeWikiActivity(entry: GovernanceAuditFeedEntry): string {
-  const oldValue = String(entry.Suggestion?.OldValue ?? '').trim();
-  const newValue = String(entry.Suggestion?.NewValue ?? '').trim();
-  const oldValueLc = oldValue.toLowerCase();
-  const newValueLc = newValue.toLowerCase();
-  const entity = resolveEntityLabel(entry);
-  const fieldName = humanizeFieldName(entry.Suggestion?.FieldName);
-  const owner = resolveEntityOwnerPhrase(entity);
-  const eventType = String(entry.EventType || entry.Action || '').toUpperCase();
-
-  // "none -> valor" is considered an update; creation is only when previous value truly did not exist.
-  const hadNoPreviousValue = oldValueLc === '' || oldValueLc === 'null' || oldValueLc === 'undefined';
-  const hasMeaningfulNewValue = newValueLc !== '' && newValueLc !== 'null' && newValueLc !== 'undefined' && newValueLc !== 'none';
-  const isCreation = hadNoPreviousValue && hasMeaningfulNewValue;
-  const isDeletion = (newValueLc === '' || newValueLc === 'none' || newValueLc === 'null') && oldValueLc !== '' && oldValueLc !== 'none' && oldValueLc !== 'null';
-
-  if (eventType.includes('APPROVE') || eventType === 'CHANGE_APPLIED' || eventType === 'SUGGESTION_CLOSED') {
-    if (isCreation) {
-      return `Se aprobo una creacion en ${fieldName} ${owner}.`;
-    }
-    if (isDeletion) {
-      return `Se aprobo una eliminacion en ${fieldName} ${owner}.`;
-    }
-    return `Se aprobo una actualizacion en ${fieldName} ${owner}.`;
-  }
-  if (eventType.includes('REJECT')) {
-    if (isCreation) {
-      return `Se rechazo una creacion en ${fieldName} ${owner}.`;
-    }
-    if (isDeletion) {
-      return `Se rechazo una eliminacion en ${fieldName} ${owner}.`;
-    }
-    return `Se rechazo una actualizacion en ${fieldName} ${owner}.`;
-  }
-  if (eventType.includes('EXPIRE') || eventType.includes('CANCEL')) {
-    return `El proceso se cerro sin aprobacion en ${fieldName} ${owner}.`;
-  }
-
-  if (isCreation) {
-    return `Se registro una creacion en ${fieldName} ${owner}.`;
-  }
-  if (isDeletion) {
-    return `Se registro una eliminacion en ${fieldName} ${owner}.`;
-  }
-  return `Se registro una actualizacion en ${fieldName} ${owner}.`;
-}
-
 function formatAuditDate(entry: GovernanceAuditFeedEntry): string {
   const rawDate = entry.Timestamp || (entry as any).ClosedAt || (entry as any).CreatedAt || (entry as any).UpdatedAt;
-  if (!rawDate) return 'sin fecha';
+  if (!rawDate) return '—';
   const date = new Date(String(rawDate));
-  if (Number.isNaN(date.getTime())) return 'sin fecha';
+  if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString('es-ES', {
-    year: 'numeric',
     month: 'short',
     day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
@@ -133,16 +116,27 @@ export function WikiActivityList({
   const density = getFeatureDensity(screenWidth);
   const metrics = getFeatureListMetrics(screenWidth, density);
 
-  const mediaWidth = metrics.mediaWidth;
-  const titleSize = metrics.titleSize;
-  const titleLineHeight = metrics.titleLineHeight;
-  const titleBlockMinHeight = metrics.titleBlockMinHeight;
-  const metaSize = metrics.metaSize;
+  // Square media. Smaller than the legacy mediaWidth (which was meant for
+  // tall list rows). 72-86 keeps the row compact and gives the watermark
+  // breathing room.
+  const mediaSize = Math.round((metrics.isXs ? 64 : metrics.isSm ? 72 : 80) * 1);
+
+  const titleSize = Math.max(13, Math.round(metrics.titleSize * 0.96));
+  const titleLineHeight = Math.round(titleSize * 1.2);
+  const tagSize = Math.max(10, Math.round(metrics.tagSize * 0.88));
+  const metaSize = Math.max(10, Math.round(metrics.metaSize * 0.96));
 
   const mediaUrl = String(entry.Suggestion?.EntityImageUrl || '').trim();
   const title = normalizeTitleWithThreeDigits(safeText(entry.Suggestion?.EntityName || entry.Suggestion?.EntityId));
-  const activitySummary = describeWikiActivity(entry);
+  const entityKind = resolveEntityKind(entry);
+  const event = resolveEventDescriptor(entry);
+  const changeLine = buildChangeLine(entry);
   const activityDate = formatAuditDate(entry);
+
+  const eventColor =
+    event.tone === 'positive' ? palette.collectorSuccess
+      : event.tone === 'negative' ? palette.destructive
+      : palette.collectorAccent;
 
   return (
     <TouchableOpacity
@@ -152,85 +146,103 @@ export function WikiActivityList({
       style={[
         styles.container,
         {
-          borderColor: withAlpha(palette.uiListBorder, 0.9),
-          backgroundColor: withAlpha(palette.uiListBg, 0.88),
+          borderColor: withAlpha(palette.uiListBorder, 0.85),
+          backgroundColor: withAlpha(palette.uiListBg, 0.9),
           shadowColor: palette.collectorShadow,
-          paddingLeft: 0,
-          paddingRight: metrics.containerPadRight,
-          marginHorizontal: metrics.horizontalMargin,
         },
       ]}
     >
       <LinearGradient
-        colors={[withAlpha(palette.uiCardGlow, 0.1), 'transparent']}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
+        colors={[withAlpha(palette.uiCardGlow, 0.08), 'transparent']}
+        start={{ x: 0.15, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
         style={StyleSheet.absoluteFillObject}
       />
 
-      <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaWidth }]}>
-        <View style={[styles.mediaColumn, { width: mediaWidth }]}>
-          {mediaUrl ? (
-            <Image source={{ uri: mediaUrl }} style={styles.image} resizeMode="cover" />
-          ) : (
-            <View style={[styles.imageFallback, { backgroundColor: withAlpha(palette.uiListHover, 0.4) }]}>
-              <ThemedText style={[styles.imageFallbackText, { color: palette.textSecondary }]}>IMG</ThemedText>
-            </View>
-          )}
-          <View style={[styles.mediaOverlay, { backgroundColor: withAlpha(palette.obsidianBlack, 0.16) }]} />
+      <View style={[styles.contentRow, { padding: 10, gap: 12 }]}>
+        {/* Square media — fixed both axes so it never stretches. */}
+        <View
+          style={{
+            width: mediaSize,
+            height: mediaSize,
+            borderRadius: 12,
+            overflow: 'hidden',
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: withAlpha(palette.uiListBorder, 0.6),
+          }}
+        >
+          <BrandImage uri={mediaUrl} variant="thumbnail" style={StyleSheet.absoluteFillObject} />
         </View>
 
-        <View
-          style={[
-            styles.infoColumn,
-            {
-              paddingVertical: 0,
-              paddingLeft: metrics.infoPadLeft,
-              paddingRight: metrics.infoPadRight,
-            },
-          ]}
-        >
-          <View style={styles.topRow}>
-            <View style={{ flex: 1, minHeight: titleBlockMinHeight, justifyContent: 'center' }}>
-              <Text
-                style={[
-                  styles.name,
-                  {
-                    color: palette.collectorTextHeading,
-                    fontFamily: Fonts.serifSemiBold || Fonts.serif,
-                    fontSize: titleSize,
-                    lineHeight: titleLineHeight,
-                  },
-                ]}
-                numberOfLines={2}
-                ellipsizeMode="tail"
+        <View style={[styles.infoColumn, { minHeight: mediaSize }]}>
+          {/* Top: kind chip + event status */}
+          <View style={styles.headerRow}>
+            <View
+              style={[
+                styles.kindChip,
+                {
+                  borderColor: withAlpha(palette.collectorAccent, 0.55),
+                  backgroundColor: withAlpha(palette.collectorAccent, 0.09),
+                },
+              ]}
+            >
+              <ThemedText
+                style={[styles.kindChipText, { color: palette.collectorAccent, fontSize: tagSize }]}
+                numberOfLines={1}
               >
-                {title}
-              </Text>
+                {entityKind}
+              </ThemedText>
+            </View>
+            <View style={styles.eventChip}>
+              <View style={[styles.eventDot, { backgroundColor: eventColor }]} />
+              <ThemedText
+                style={[styles.eventLabel, { color: eventColor, fontSize: tagSize }]}
+                numberOfLines={1}
+              >
+                {event.label}
+              </ThemedText>
             </View>
           </View>
 
-          <ThemedText
+          {/* Title (single line for compactness) */}
+          <Text
             style={[
-              styles.nickname,
+              styles.name,
               {
-                color: palette.collectorAccent,
-                fontSize: Math.round((metrics.isXs ? 11 : 12) * metrics.scale),
+                color: palette.collectorTextHeading,
+                fontFamily: Fonts.serifSemiBold || Fonts.serif,
+                fontSize: titleSize,
+                lineHeight: titleLineHeight,
               },
             ]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
-            {activitySummary}
-          </ThemedText>
+            {title}
+          </Text>
 
-          <ThemedText
-            style={[styles.meta, { color: palette.collectorTextMeta, fontSize: Math.max(10, Math.round(metaSize * 0.94)), textAlign: 'right' }]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {activityDate}
-          </ThemedText>
+          {/* Bottom: change diff (left, flex) · date (right) */}
+          <View style={styles.footerRow}>
+            <ThemedText
+              style={[
+                styles.changeLine,
+                { color: palette.textSecondary, fontSize: Math.max(11, metaSize) },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {changeLine}
+            </ThemedText>
+            <ThemedText
+              style={[
+                styles.meta,
+                { color: palette.collectorTextMeta, fontSize: metaSize },
+              ]}
+              numberOfLines={1}
+            >
+              {activityDate}
+            </ThemedText>
+          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -239,61 +251,75 @@ export function WikiActivityList({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
-    marginVertical: 6,
+    marginVertical: 5,
     overflow: 'hidden',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 18,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    elevation: 4,
   },
   contentRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
   },
-  mediaColumn: {
-    borderRadius: 0,
-    overflow: 'hidden',
-    position: 'relative',
-    flexShrink: 0,
-    alignSelf: 'stretch',
-  },
-  image: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  imageFallback: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageFallbackText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  mediaOverlay: {
-    ...StyleSheet.absoluteFillObject,
-  },
   infoColumn: {
     flex: 1,
     justifyContent: 'space-between',
-    gap: 1,
+    gap: 6,
   },
-  topRow: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  kindChip: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    flexShrink: 0,
+  },
+  kindChipText: {
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  eventChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  eventDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  eventLabel: {
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   name: {
-    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
-  nickname: {
-    fontSize: 12,
-    fontWeight: '400',
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  changeLine: {
+    flex: 1,
+    fontWeight: '500',
+    letterSpacing: 0.1,
+    fontVariant: ['tabular-nums'],
   },
   meta: {
-    fontSize: 11,
     fontWeight: '500',
+    flexShrink: 0,
   },
 });

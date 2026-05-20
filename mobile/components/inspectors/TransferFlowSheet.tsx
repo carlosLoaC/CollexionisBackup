@@ -140,7 +140,7 @@ export const TransferFlowSheet: React.FC<TransferFlowSheetProps> = ({
         if (cancelled) return;
         setCollectionItems(
           all.filter(
-            (uc) => uc.collectionId === collectionId && uc.id !== excludeUserCollectionId,
+            (uc) => uc.CollectionId === collectionId && uc.Id !== excludeUserCollectionId,
           ),
         );
       })
@@ -301,7 +301,7 @@ export const TransferFlowSheet: React.FC<TransferFlowSheetProps> = ({
     setError(null);
     try {
       const created = await inventoryApi.addCollectionToInventory({ collectionId });
-      await onSelectCollection?.(created.id);
+      await onSelectCollection?.(created.Id);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -420,8 +420,8 @@ export const TransferFlowSheet: React.FC<TransferFlowSheetProps> = ({
                 <ScrollView style={{ maxHeight: 320 }}>
                   {collectionItems.map((uc, idx) => (
                     <TouchableOpacity
-                      key={uc.id}
-                      onPress={() => void selectCollection(uc.id)}
+                      key={uc.Id}
+                      onPress={() => void selectCollection(uc.Id)}
                       disabled={busy}
                       style={[
                         styles.pickRow,
@@ -430,10 +430,10 @@ export const TransferFlowSheet: React.FC<TransferFlowSheetProps> = ({
                     >
                       <View style={styles.body}>
                         <Text style={[styles.label, { color: palette.ivoryWhite }]} numberOfLines={1}>
-                          {uc.displayName || uc.name || uc.collection?.name || '—'}
+                          {uc.Nickname || uc.Collection?.Name || '—'}
                         </Text>
                         <Text style={[styles.hint, { color: palette.collectorTextMeta }]} numberOfLines={1}>
-                          {(uc.ownedItemsCount ?? 0)}/{(uc.totalItemsCount ?? 0)} · {(uc.copiesCount ?? 1)}x
+                          {(uc.OwnedItemsCount ?? 0)}/{(uc.TotalItemsCount ?? 0)} · {(uc.CopiesCount ?? 1)}x
                         </Text>
                       </View>
                       <Ionicons name="chevron-forward" size={15} color={palette.collectorTextMeta} />

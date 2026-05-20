@@ -72,7 +72,10 @@ export function ApiDataTab({ title, subtitle, loading, refreshing, error, onRefr
   const headerOwnerId = useMemo(() => `ApiDataTab:${resolvedTitle || 'untitled'}`, [resolvedTitle]);
   void refreshing;
 
-  const headerForOverlay = shouldShowLoadingShell ? undefined : header;
+  // Header chips stay mounted during loading so the user sees the tab's
+  // context immediately on tap. Chip values may settle in once data lands;
+  // that is acceptable, while toggling chips on/off would read as a flicker.
+  const headerForOverlay = header;
 
   const headerSignature = useMemo(() => {
     if (!headerForOverlay) return '';

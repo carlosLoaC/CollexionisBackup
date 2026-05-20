@@ -101,7 +101,15 @@ export default function NotificationsScreen() {
       setError(null);
 
       const response = await notificationsApi.listMyNotifications({ page: 1, limit: 50 });
-      const nextRows = mergeUniqueById(response.data);
+      const nextRows = mergeUniqueById(
+        Array.isArray((response as any)?.data)
+          ? (response as any).data
+          : Array.isArray((response as any)?.items)
+            ? (response as any).items
+            : Array.isArray((response as any)?.Items)
+              ? (response as any).Items
+              : [],
+        );
 
       if (loadId === loadSequenceRef.current && isMountedRef.current) {
         setRows(nextRows);
@@ -285,13 +293,6 @@ export default function NotificationsScreen() {
             icon: 'notifications',
             label: t('notifications.chip.unread'),
             value: orderedRows.filter((e) => e.status === 'UNREAD').length,
-            tone: 'warn',
-          },
-          {
-            key: 'total',
-            icon: 'mail',
-            label: t('notifications.chip.total'),
-            value: orderedRows.length,
             tone: 'info',
           },
         ],

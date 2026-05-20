@@ -22,7 +22,9 @@ export interface TabLayerMetrics {
   /** Shared animated live safe-area height for the bottom tab layer */
   menuVisualHeightValue: Animated.Value;
   headerOverlayContent: ReactNode | null;
-  setHeaderOverlayContent: (content: ReactNode | null, ownerId: string, priority?: number) => void;
+  /** Returns the highest-priority overlay registered for the given active tab key. */
+  getHeaderOverlayForTab: (activeTabKey: string) => ReactNode | null;
+  setHeaderOverlayContent: (content: ReactNode | null, ownerId: string, priorityOrOptions?: number | { priority?: number; tabKey?: string | null }) => void;
   clearHeaderOverlayContent: (ownerId: string) => void;
   setMenuVisualHeight: (h: number) => void;
   setMenuExpandProgress: (p: number) => void;
@@ -80,10 +82,12 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
   const [menuHidden, setMenuHidden] = useState(false);
   const overlaySeqRef = useRef(0);
   const warnedOwnerIdsRef = useRef<Set<string>>(new Set());
-  const [headerOverlayRegistry, setHeaderOverlayRegistry] = useState<Record<string, { content: ReactNode | null; priority: number; seq: number }>>({});
+  const [headerOverlayRegistry, setHeaderOverlayRegistry] = useState<Record<string, { content: ReactNode | null; priority: number; seq: number; tabKey: string | null }>>({});
 
-  const setHeaderOverlayContent = useCallback((content: ReactNode | null, ownerId: string, priority = 10) => {
+  const setHeaderOverlayContent = useCallback((content: ReactNode | null, ownerId: string, priorityOrOptions: number | { priority?: number; tabKey?: string | null } = 10) => {
     if (!ownerId) return;
+    const priority = typeof priorityOrOptions === 'number' ? priorityOrOptions : (priorityOrOptions.priority ?? 10);
+    const tabKey = typeof priorityOrOptions === 'number' ? null : (priorityOrOptions.tabKey ?? null);
     if (__DEV__ && !ownerId.startsWith('hdr:') && !warnedOwnerIdsRef.current.has(ownerId)) {
       warnedOwnerIdsRef.current.add(ownerId);
       console.warn(
@@ -101,6 +105,7 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
         content,
         priority,
         seq: overlaySeqRef.current,
+        tabKey,
       };
       return next;
     });
@@ -132,6 +137,21 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
     return sorted[0]?.content ?? null;
   }, [headerOverlayRegistry]);
 
+  // Tab-scoped selector: AppTabHeader uses this so it never paints the
+  // previous tab's overlay during a navigation transition. Entries with
+  // tabKey === null are global (tab-agnostic) and always eligible.
+  const getHeaderOverlayForTab = useCallback((activeTabKey: string): ReactNode | null => {
+    const entries = Object.values(headerOverlayRegistry).filter(
+      (e) => e.tabKey === null || e.tabKey === activeTabKey,
+    );
+    if (!entries.length) return null;
+    const sorted = [...entries].sort((a, b) => {
+      if (a.priority !== b.priority) return b.priority - a.priority;
+      return b.seq - a.seq;
+    });
+    return sorted[0]?.content ?? null;
+  }, [headerOverlayRegistry]);
+
   // Reset animated and state values when screen dimensions change (rotation, etc.).
   // menuProgressValue / menuVisualHeightValue are stable refs — in deps for exhaustive-deps compliance only.
   useEffect(() => {
@@ -152,6 +172,7 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
       menuCollapsedVisualHeight,
       menuExtraHeight,
       headerOverlayContent,
+      getHeaderOverlayForTab,
       setHeaderOverlayContent,
       clearHeaderOverlayContent,
       menuProgressValue,
@@ -166,7 +187,7 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
     // menuProgressValue / menuVisualHeightValue are stable refs;
     // setters from useState are also stable — safe to omit from deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [clearHeaderOverlayContent, headerOverlayContent, metrics, menuCollapsedVisualHeight, menuExpandProgress, menuExtraHeight, menuHidden, menuVisualHeight, setHeaderOverlayContent]
+    [clearHeaderOverlayContent, getHeaderOverlayForTab, headerOverlayContent, metrics, menuCollapsedVisualHeight, menuExpandProgress, menuExtraHeight, menuHidden, menuVisualHeight, setHeaderOverlayContent]
   );
 
   return <TabLayerContext.Provider value={value}>{children}</TabLayerContext.Provider>;

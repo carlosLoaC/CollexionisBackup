@@ -690,10 +690,10 @@ describe('GovernanceSuggestionService', () => {
 
       const result = await service.getSuggestionAuditTrail('s1', { page: 1, limit: 10 });
 
-      expect(result.items[0]).toEqual(
+      expect(result.Items[0]).toEqual(
         expect.objectContaining({
-          suggestionId: 's1',
-          actor: expect.objectContaining({ id: 'actor-1', type: 'USER' }),
+          SuggestionId: 's1',
+          Actor: expect.objectContaining({ Id: 'actor-1', Type: 'USER' }),
         }),
       );
     });
@@ -708,7 +708,7 @@ describe('GovernanceSuggestionService', () => {
 
       const result = await service.getAuditFeedForActor('user-1');
 
-      expect(result).toEqual({ items: [], page: 1, limit: 80, hasMore: false });
+      expect(result).toEqual({ Items: [], Page: 1, Limit: 80, HasMore: false });
     });
 
     it('returns deduplicated approved audit feed entries', async () => {
@@ -755,8 +755,8 @@ describe('GovernanceSuggestionService', () => {
 
       const result = await service.getAuditFeedForActor('user-1', { approvedOnly: true });
 
-      expect(result.items).toHaveLength(1);
-      expect(result.items[0].action).toBe('CHANGE_APPLIED');
+      expect(result.Items).toHaveLength(1);
+      expect(result.Items[0].Action).toBe('CHANGE_APPLIED');
     });
 
     it('handles system and expert decisions plus queues', async () => {

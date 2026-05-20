@@ -7,6 +7,15 @@ const SESSION_BUCKET_CAP_RELEVANCE = 0.55; // max ~55 % of page from relevance e
 const SESSION_BUCKET_CAP_ADJACENT = 0.25;  // max ~25 % of page from adjacent events
 // exploration is uncapped — it's rare and always welcome
 
+// Well-known username for the system author profile ("Collexionis"). The
+// row is created by `scripts/seed-collexionis-system-actor.mjs`. We resolve
+// it lazily on the first feed request, then cache for the lifetime of the
+// service instance — the avatar URL never changes between deploys.
+const SYSTEM_AUTHOR_USERNAME = 'collexionis';
+const SYSTEM_AUTHOR_FALLBACK_NAME = 'Collexionis';
+const SYSTEM_AUTHOR_FALLBACK_AVATAR = 'https://www.collexionis.com/brand/logo-cx.png';
+const SYSTEM_AUTHOR_FALLBACK_HERO = 'https://www.collexionis.com/brand/wordmark-removebg.png';
+
 export interface ComposedFeedParams {
   page: number;
   limit: number;
@@ -34,6 +43,45 @@ export type FeedCardType =
 export class FeedService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Cached on first lookup; survives for the life of the singleton service.
+  private systemAuthorPromise: Promise<{
+    actorId: string | null;
+    authorName: string;
+    avatarUrl: string;
+  }> | null = null;
+
+  private async resolveSystemAuthor(): Promise<{
+    actorId: string | null;
+    authorName: string;
+    avatarUrl: string;
+  }> {
+    if (this.systemAuthorPromise) return this.systemAuthorPromise;
+    this.systemAuthorPromise = (async () => {
+      try {
+        const profile = await this.prisma.profile.findUnique({
+          where: { username: SYSTEM_AUTHOR_USERNAME },
+          select: {
+            displayName: true,
+            avatarUrl: true,
+            actor: { select: { id: true } },
+          },
+        });
+        return {
+          actorId: profile?.actor?.id ?? null,
+          authorName: profile?.displayName ?? SYSTEM_AUTHOR_FALLBACK_NAME,
+          avatarUrl: profile?.avatarUrl ?? SYSTEM_AUTHOR_FALLBACK_AVATAR,
+        };
+      } catch {
+        return {
+          actorId: null,
+          authorName: SYSTEM_AUTHOR_FALLBACK_NAME,
+          avatarUrl: SYSTEM_AUTHOR_FALLBACK_AVATAR,
+        };
+      }
+    })();
+    return this.systemAuthorPromise;
+  }
+
   async getComposedFeed(params: ComposedFeedParams) {
     const { page = 1, limit = 20 } = params;
     const skip = (page - 1) * limit;
@@ -42,7 +90,7 @@ export class FeedService {
     const baseTake = parsedCursor ? cappedLimit * 6 : cappedLimit;
     const baseSkip = parsedCursor ? 0 : skip;
 
-    const [posts, systemPosts] = await Promise.all([
+    const [posts, systemPosts, systemAuthor] = await Promise.all([
       this.prisma.post.findMany({
         where: { clanId: null },
         skip: baseSkip,
@@ -77,6 +125,7 @@ export class FeedService {
           createdAt: true,
         },
       }),
+      this.resolveSystemAuthor(),
     ]);
 
     const postCards = posts.map((post) => ({
@@ -110,11 +159,20 @@ export class FeedService {
           title: systemPost.title ?? null,
           content: systemPost.renderedBody,
           renderedBody: systemPost.renderedBody,
-          imageUrl: systemPost.imageUrl ?? null,
+          imageUrl: systemPost.imageUrl ?? SYSTEM_AUTHOR_FALLBACK_HERO,
           templateKey: systemPost.templateKey,
           targetActorId: systemPost.targetActorId,
           rankingSeedScore,
           distributionBucket,
+          // System publications are always authored by Collexionis. We
+          // surface the canonical identity here so any client (mobile, web,
+          // future surfaces) renders the right name + avatar without having
+          // to know about the system actor by convention.
+          authorName: systemAuthor.authorName,
+          authorAvatarUrl: systemAuthor.avatarUrl,
+          authorActorId: systemAuthor.actorId,
+          publisherName: systemAuthor.authorName,
+          avatarUrl: systemAuthor.avatarUrl,
         },
       };
     });

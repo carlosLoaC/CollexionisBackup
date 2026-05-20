@@ -47,7 +47,7 @@ export function AppTabHeader() {
   const { width } = useWindowDimensions();
   const globalParams = useGlobalSearchParams<{ collectionName?: string }>();
   const insets = useSafeAreaInsets();
-  const { headerHeight, headerOverlayContent } = useTabLayer();
+  const { headerHeight, getHeaderOverlayForTab } = useTabLayer();
   const { suggestType } = useSearch();
 
   const role = user?.role ?? Role.COLLECTOR;
@@ -71,6 +71,11 @@ export function AppTabHeader() {
   }, [activeTab, globalParams?.collectionName, menuItems, suggestType, t]);
 
   const resolvedTitle = title;
+  // Tab-scoped overlay selection: never paints content registered by an
+  // inactive tab. While a new tab mounts/loads, this returns null and the
+  // path-based <CollectorLayerHeader/> below acts as the instant fallback,
+  // so the header is always coherent with the current pathname.
+  const headerOverlayContent = getHeaderOverlayForTab(activeTab);
 
   return (
     <View

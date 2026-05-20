@@ -164,7 +164,7 @@ export default function Screen() {
     [wishlistChips],
   );
 
-  useHeaderOverlay({ ownerId: headerOwnerId, content: wishlistHeaderOverlay, priority: 20 });
+  useHeaderOverlay({ ownerId: headerOwnerId, content: wishlistHeaderOverlay, priority: 10 });
 
   const handleAdvisorQuery = async () => {
     if (!advisorQuery.trim() || advisorLoading) return;

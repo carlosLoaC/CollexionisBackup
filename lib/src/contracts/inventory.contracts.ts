@@ -296,6 +296,12 @@ export interface CreateUserItemRequest {
 export interface UpdateUserItemRequest extends UpdateUserCollectionRequest {
   Quantity?: number;
   ItemVersionId?: string | null;
+  /**
+   * Bind the UserItem to a specific UserCollection. Used when activating a
+   * floating NEW copy that was visible across multiple UserCollections of the
+   * same template — activation commits it to one. Pass null to unbind.
+   */
+  UserCollectionId?: string | null;
 }
 
 /**

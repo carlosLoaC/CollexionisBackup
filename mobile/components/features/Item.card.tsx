@@ -3,7 +3,7 @@ import { formatPublisherYearLine, getFeatureCardMetrics } from '@/components/fea
 import { getDefaultBrushColors, ListBrushMarker } from '@/components/features/ListBrushMarker';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
-import { CachedImage } from '@/components/ui/CachedImage';
+import { BrandImage } from '@/components/ui/BrandImage';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { useThemePalette } from '@/hooks/use-theme-palette';
@@ -63,7 +63,6 @@ export interface ItemCardProps {
    *  primary title is the version name. */
   subtitle?: string;
   isNew?: boolean;
-  newCount?: number;
   owned?: boolean;
   isActive?: boolean;
   isTransitioning?: boolean;
@@ -95,7 +94,6 @@ export function ItemCard({
   rarity,
   statusLabel,
   isNew = false,
-  newCount = 0,
   owned = false,
   isActive,
   isTransitioning = false,
@@ -136,6 +134,12 @@ export function ItemCard({
       ]).start();
     }
   }, [isTransitioning, isOwned, glowAnim]);
+
+  // Pulso vivo del borde cuando la copia es NEW (recién recibida y no
+  // clasificada). Loop infinito mientras `isFresh` esté activo; se detiene
+  // limpio al desmontar o al activarse la copia. `useNativeDriver: false`
+  // porque animamos `borderColor`, que vive en el hilo JS.
+  const freshPulseAnim = useRef(new Animated.Value(0)).current;
 
   const cardMetrics = getFeatureCardMetrics(screenWidth, size, cardWidthOverride, imageHeightOverride);
   const standardLayout = getStandardCardLayoutContract(cardMetrics);
@@ -183,7 +187,27 @@ export function ItemCard({
   const extraCopies = Math.max(0, copiesCount - 1);
   const copiesLabel = extraCopies > 0 ? `×${extraCopies}` : '✓';
   const isFresh = isOwned && isNew;
-  const freshLabel = newCount > 1 ? `NEW x${newCount}` : 'NEW';
+
+  useEffect(() => {
+    if (!isFresh) {
+      freshPulseAnim.stopAnimation();
+      freshPulseAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(freshPulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(freshPulseAnim, { toValue: 0, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isFresh, freshPulseAnim]);
+
+  const freshBorderOpacity = freshPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.55, 1],
+  });
 
   return (
     <TouchableOpacity
@@ -196,7 +220,7 @@ export function ItemCard({
           borderWidth: cardBorder,
           backgroundColor: isOwned ? palette.card : ITEM_GRAY.bgTop,
           borderColor: isFresh
-            ? withAlpha(palette.collectorAccent, 0.9)
+            ? 'transparent'
             : isOwned
               ? withAlpha(palette.uiListBorder, 0.9)
               : ITEM_GRAY.border,
@@ -258,22 +282,15 @@ export function ItemCard({
 
         <View style={[styles.imageContainer, { height: imageHeight }]}>
 
-          {imageUrl ? (
-            <CachedImage source={{ uri: imageUrl }} style={[styles.image, !isOwned && styles.imageMuted]} resizeMode="cover" />
-          ) : (
-            <View style={[styles.imagePlaceholder, { backgroundColor: withAlpha(palette.uiCardOverlay, 0.75) }]}>
-              <Text style={[styles.placeholderText, { color: palette.uiMeta }]}>Sin imagen</Text>
-            </View>
-          )}
+          <BrandImage
+            uri={imageUrl}
+            variant="card"
+            style={styles.image}
+            imageStyle={!isOwned ? styles.imageMuted : undefined}
+          />
 
           {!isOwned ? (
             <View style={[styles.missingOverlay, { backgroundColor: ITEM_GRAY.imageVeil }]} />
-          ) : null}
-
-          {isFresh ? (
-            <View style={[styles.newBadge, { backgroundColor: withAlpha(palette.collectorAccent, 0.92) }]}>
-              <Text style={[styles.newBadgeText, { color: palette.card }]}>{freshLabel}</Text>
-            </View>
           ) : null}
 
           <LinearGradient
@@ -424,6 +441,21 @@ export function ItemCard({
           ) : null}
         </View>
       </View>
+      {isFresh ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFillObject,
+            {
+              borderRadius: cardRadius,
+              borderWidth: cardBorder,
+              borderColor: palette.collectorAccent,
+              opacity: freshBorderOpacity,
+              margin: -cardBorder,
+            },
+          ]}
+        />
+      ) : null}
     </TouchableOpacity>
   );
 }
@@ -457,19 +489,6 @@ const styles = StyleSheet.create({
   imageContainer: {
     position: 'relative',
     overflow: 'hidden',
-  },
-  newBadge: {
-    position: 'absolute',
-    left: 8,
-    top: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  newBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.45,
   },
   image: {
     ...StyleSheet.absoluteFillObject,

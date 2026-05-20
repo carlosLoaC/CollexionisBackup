@@ -48,7 +48,6 @@ export interface ItemListProps {
   userCopies?: number;
   variantsCount?: number;
   isNew?: boolean;
-  newCount?: number;
   isTransitioning?: boolean;
   onSelect?: () => void;
   onLongPress?: (event: GestureResponderEvent) => void;
@@ -75,7 +74,6 @@ export function ItemList({
   userCopies = 0,
   variantsCount = 0,
   isNew = false,
-  newCount = 0,
   density = 'md',
   isTransitioning = false,
   onSelect,
@@ -113,6 +111,10 @@ export function ItemList({
     }
   }, [isTransitioning, isOwned, glowAnim]);
 
+  // Pulso vivo del borde cuando la fila representa una copia NEW.
+  // `useNativeDriver: false` porque interpolamos `borderColor`.
+  const freshPulseAnim = useRef(new Animated.Value(0)).current;
+
   const scale = metrics.scale;
   const mediaWidth = metrics.mediaWidth;
   const rightBlockWidth = metrics.rightBlockNarrow;
@@ -142,7 +144,27 @@ export function ItemList({
   const hasVariants = variantsValue > 1;
   const variantsLabel = `${variantsValue}v`;
   const isFresh = isOwned && isNew;
-  const freshLabel = newCount > 1 ? `NEW x${newCount}` : 'NEW';
+
+  useEffect(() => {
+    if (!isFresh) {
+      freshPulseAnim.stopAnimation();
+      freshPulseAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(freshPulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(freshPulseAnim, { toValue: 0, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isFresh, freshPulseAnim]);
+
+  const freshBorderOpacity = freshPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.55, 1],
+  });
 
   return (
     <TouchableOpacity
@@ -151,7 +173,7 @@ export function ItemList({
         styles.container,
         {
           borderColor: isFresh
-            ? withAlpha(palette.collectorAccent, 0.9)
+            ? 'transparent'
             : isOwned
               ? withAlpha(palette.uiListBorder, 0.9)
               : ITEM_LIST_GRAY.border,
@@ -211,12 +233,6 @@ export function ItemList({
 
           {!isOwned ? (
             <View style={[styles.missingOverlay, { backgroundColor: ITEM_LIST_GRAY.imageVeil }]} />
-          ) : null}
-
-          {isFresh ? (
-            <View style={[styles.newBadge, { backgroundColor: withAlpha(palette.collectorAccent, 0.92) }]}>
-              <Text style={[styles.newBadgeText, { color: palette.card }]}>{freshLabel}</Text>
-            </View>
           ) : null}
 
           {markerTextValue ? (
@@ -326,6 +342,20 @@ export function ItemList({
           ) : null}
         </View>
       </View>
+      {isFresh ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFillObject,
+            {
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: palette.collectorAccent,
+              opacity: freshBorderOpacity,
+            },
+          ]}
+        />
+      ) : null}
     </TouchableOpacity>
   );
 }
@@ -362,19 +392,6 @@ const styles = StyleSheet.create({
   },
   missingOverlay: {
     ...StyleSheet.absoluteFillObject,
-  },
-  newBadge: {
-    position: 'absolute',
-    left: 6,
-    top: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  newBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.45,
   },
   imageFallback: {
     flex: 1,

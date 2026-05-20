@@ -8,7 +8,7 @@ import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { usePinchViewMode } from '@/hooks/use-pinch-view-mode';
 import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
-import { useInventoryLibrary } from '@/stores/inventory';
+import { enqueueUpdateUserCollection, useInventoryLibrary } from '@/stores/inventory';
 import type { DisplayCollection } from '@collexionis/lib/models';
 import { useIsFocused } from '@react-navigation/native';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
@@ -32,21 +32,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const collectionCollator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
 
 function compareCollections(left: DisplayCollection, right: DisplayCollection) {
-  const leftName = String(left.collection?.name || left.name || '').trim();
-  const rightName = String(right.collection?.name || right.name || '').trim();
+  const leftName = String(left.Collection?.Name || '').trim();
+  const rightName = String(right.Collection?.Name || '').trim();
   const byName = collectionCollator.compare(leftName, rightName);
   if (byName !== 0) return byName;
 
-  const leftNick = String(left.nickname || '').trim();
-  const rightNick = String(right.nickname || '').trim();
+  const leftNick = String(left.Nickname || '').trim();
+  const rightNick = String(right.Nickname || '').trim();
   const byNickname = collectionCollator.compare(leftNick, rightNick);
   if (byNickname !== 0) return byNickname;
 
-  const leftCreatedAt = left.createdAt instanceof Date ? left.createdAt.getTime() : 0;
-  const rightCreatedAt = right.createdAt instanceof Date ? right.createdAt.getTime() : 0;
+  const leftCreatedAt = Date.parse(String(left.CreatedAt || '')) || 0;
+  const rightCreatedAt = Date.parse(String(right.CreatedAt || '')) || 0;
   if (leftCreatedAt !== rightCreatedAt) return leftCreatedAt - rightCreatedAt;
 
-  return collectionCollator.compare(String(left.id || ''), String(right.id || ''));
+  return collectionCollator.compare(String(left.Id || ''), String(right.Id || ''));
 }
 
 export default function LibraryScreen() {
@@ -96,15 +96,21 @@ export default function LibraryScreen() {
   // emits a successful-mutation broadcast via the store; we don't subscribe
   // to that bus directly to avoid coupling, but each focus regain checks
   // freshness so counts are never more than a focus cycle out of date.
+  // `library.refresh` is a stable closure over `actorId`; intentionally
+  // omitted from deps so re-fetch is driven by focus + actor only.
+  const refreshLibrary = library.refresh;
+  // Re-fetch only on focus regain when data is stale or has never been
+  // hydrated. Do NOT key on `library.status` — if the fetch fails and we
+  // land on 'error', re-running this effect would auto-refresh forever
+  // (error → refresh → error → ...). User retries via the inline button.
   useEffect(() => {
     if (!isFocused || !resolvedActorId) return;
     const lastHydrated = library.hydratedAt || 0;
     const stale = !lastHydrated || Date.now() - lastHydrated > 30000;
-    if (library.status === 'error' || stale) {
-      void library.refresh();
+    if (stale) {
+      void refreshLibrary();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFocused, resolvedActorId]);
+  }, [isFocused, resolvedActorId, library.hydratedAt, refreshLibrary]);
 
   const hasCollections = collections.length > 0;
 
@@ -126,50 +132,58 @@ export default function LibraryScreen() {
     [collectionsChips],
   );
 
-  useHeaderOverlay({ ownerId: headerOwnerId, content: collectionsHeaderOverlay, priority: 20 });
+  useHeaderOverlay({ ownerId: headerOwnerId, content: collectionsHeaderOverlay, priority: 10 });
 
   const resolveCollectionNewState = (row: DisplayCollection) => {
-    const incomingNewCount = Number((row as any)?.incomingNewItemsCount ?? 0) || 0;
-    const isCollectionNew = String(row?.status ?? '').trim().toUpperCase() === 'NEW';
-
+    const incomingNewCount = Number(row?.IncomingNewItemsCount ?? 0) || 0;
+    const isCollectionNew = String(row?.Status ?? '').trim().toUpperCase() === 'NEW';
     return {
-      incomingNewCount,
       hasIncomingNewItems: incomingNewCount > 0,
       isCollectionNew,
     };
   };
 
   const handleOpenItems = (userCollection: DisplayCollection) => {
-    const userCollectionId = userCollection.id;
-    const collectionId = userCollection.collectionId;
-    const collectionName = userCollection.collection?.name;
-    const isCollectionNew = String(userCollection?.status ?? '').trim().toUpperCase() === 'NEW';
-    const initialOwnedItems = Math.max(0, Math.round(Number(userCollection?.ownedItemsCount ?? 0) || 0));
+    const userCollectionId = userCollection.Id;
+    const collectionId = userCollection.CollectionId;
+    const collectionName = userCollection.Collection?.Name;
+    const isCollectionNew = String(userCollection?.Status ?? '').trim().toUpperCase() === 'NEW';
+    const initialOwnedItems = Math.max(0, Math.round(Number(userCollection?.OwnedItemsCount ?? 0) || 0));
     const initialTotalItems = Math.max(
       0,
-      Math.round(Number(userCollection?.totalItemsCount ?? userCollection?.collection?.totalItems ?? 0) || 0),
+      Math.round(Number(userCollection?.TotalItemsCount ?? userCollection?.Collection?.TotalItems ?? 0) || 0),
     );
-    const initialCopiesCount = Math.max(0, Math.round(Number(userCollection?.copiesCount ?? 0) || 0));
+    const initialCopiesCount = Math.max(0, Math.round(Number(userCollection?.CopiesCount ?? 0) || 0));
     if (!collectionId || !userCollectionId) return;
+
+    // Ack NEW collection on first open: transitions Status NEW→Active server-side
+    // and clears the border highlight optimistically. The visual hint is
+    // single-use — it must vanish once the collector has acknowledged it.
+    if (isCollectionNew) {
+      enqueueUpdateUserCollection(
+        { collectionId, userCollectionId },
+        { Status: 'Active' },
+      );
+    }
 
     router.push({
       pathname: '/CollectionItems',
       params: {
         collectionId,
-        collectionName,
+        collectionName: collectionName ?? '',
         userCollectionId,
         focusNew: isCollectionNew ? '1' : '0',
         initialOwnedItems: String(initialOwnedItems),
         initialTotalItems: String(initialTotalItems),
         initialCopiesCount: String(initialCopiesCount),
       },
-    } as any);
+    });
   };
 
   const handleOpenInspector = (userCollection: DisplayCollection, origin?: { x: number; y: number }) => {
-    const id = userCollection.id;
+    const id = userCollection.Id;
     if (!id) return;
-    const baseCollectionId = userCollection.collectionId || null;
+    const baseCollectionId = userCollection.CollectionId || null;
     if (origin) setInspectorOrigin(origin);
     setInspectorCollection(userCollection);
     setInspectorCollectionId(String(id));
@@ -204,30 +218,29 @@ export default function LibraryScreen() {
             : [styles.cardContentContainer, { gap: ui.sectionGap, paddingBottom: Math.max(menuCollapsedVisualHeight + 20, 112) }]
         }
         keyExtractor={(item, index) =>
-          String(item.id || index)
+          String(item.Id || index)
         }
         ListHeaderComponent={listHeaderSpacer}
         ListFooterComponent={listFooterSpacer}
         renderItem={({ item: userCollection, index }) => (
           (() => {
-            const { incomingNewCount, hasIncomingNewItems, isCollectionNew } = resolveCollectionNewState(userCollection);
+            const { hasIncomingNewItems, isCollectionNew } = resolveCollectionNewState(userCollection);
             return (
           <StaggeredAppear index={index}>
           <CollectionCard
-            id={userCollection.collectionId}
-            name={userCollection.name || userCollection.collection?.name || 'Coleccion'}
-            tagName={userCollection.tagName || userCollection.collectionTagName}
-            nickname={userCollection.nickname}
-            imageUrl={userCollection.primaryImageUrl || userCollection.imageUrl}
-            manufacturer={userCollection.publisherName}
-            copiesCount={userCollection.copiesCount ?? 0}
-            itemsCount={userCollection.totalItemsCount ?? userCollection.collection?.totalItems}
-            ownedItemsCount={userCollection.ownedItemsCount || 0}
-            missingItemsCount={userCollection.missingItemsCount}
-            completionPercentage={userCollection.completionPercentage ?? 0}
-            year={userCollection.year}
+            id={userCollection.CollectionId}
+            name={userCollection.Collection?.Name || t('library.fallbackName')}
+            tagName={(userCollection.TagName || userCollection.CollectionTagName) ?? undefined}
+            nickname={userCollection.Nickname ?? undefined}
+            imageUrl={(userCollection.InventoryPrimaryImageUrl || userCollection.Collection?.PrimaryImageUrl || userCollection.Collection?.ImageUrl) ?? undefined}
+            manufacturer={(userCollection.PublisherName || userCollection.Collection?.PublisherName) ?? undefined}
+            copiesCount={userCollection.CopiesCount ?? 0}
+            itemsCount={userCollection.TotalItemsCount ?? userCollection.Collection?.TotalItems}
+            ownedItemsCount={userCollection.OwnedItemsCount || 0}
+            missingItemsCount={userCollection.MissingItemsCount}
+            completionPercentage={userCollection.CompletionPercentage ?? 0}
+            year={userCollection.Collection?.Year}
             isNew={hasIncomingNewItems}
-            newCount={incomingNewCount}
             isCollectionNew={isCollectionNew}
             size={isSingleColumn ? 'md' : 'compact'}
             cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
@@ -254,29 +267,28 @@ export default function LibraryScreen() {
     <FlatList
       data={collections}
       contentContainerStyle={[styles.listContentContainer, { paddingBottom: Math.max(menuCollapsedVisualHeight + 20, 112) }]}
-      keyExtractor={(item, index) => String(item.id || index)}
+      keyExtractor={(item, index) => String(item.Id || index)}
       ListHeaderComponent={listHeaderSpacer}
       ListFooterComponent={listFooterSpacer}
       renderItem={({ item, index }) => (
         (() => {
-          const { incomingNewCount, hasIncomingNewItems, isCollectionNew } = resolveCollectionNewState(item);
+          const { hasIncomingNewItems, isCollectionNew } = resolveCollectionNewState(item);
           return (
         <StaggeredAppear index={index}>
         <CollectionList
-          id={item.collectionId}
-          name={item.name || item.collection?.name || 'Coleccion'}
-          tagName={item.tagName || item.collectionTagName}
-          nickname={item.nickname}
-          imageUrl={item.primaryImageUrl || item.imageUrl}
-          manufacturer={item.publisherName}
-          copiesCount={item.copiesCount ?? 0}
-          ownedItemsCount={item.ownedItemsCount || 0}
-          missingItemsCount={item.missingItemsCount}
-          totalItemsCount={item.totalItemsCount ?? item.collection?.totalItems}
-          completionPercentage={item.completionPercentage ?? 0}
-          year={item.year}
+          id={item.CollectionId}
+          name={item.Collection?.Name || t('library.fallbackName')}
+          tagName={(item.TagName || item.CollectionTagName) ?? undefined}
+          nickname={item.Nickname ?? undefined}
+          imageUrl={(item.InventoryPrimaryImageUrl || item.Collection?.PrimaryImageUrl || item.Collection?.ImageUrl) ?? undefined}
+          manufacturer={(item.PublisherName || item.Collection?.PublisherName) ?? undefined}
+          copiesCount={item.CopiesCount ?? 0}
+          ownedItemsCount={item.OwnedItemsCount || 0}
+          missingItemsCount={item.MissingItemsCount}
+          totalItemsCount={item.TotalItemsCount ?? item.Collection?.TotalItems}
+          completionPercentage={item.CompletionPercentage ?? 0}
+          year={item.Collection?.Year}
           isNew={hasIncomingNewItems}
-          newCount={incomingNewCount}
           isCollectionNew={isCollectionNew}
           density={density}
           onSelect={() => handleOpenItems(item)}
@@ -369,16 +381,5 @@ const styles = StyleSheet.create({
   listContentContainer: {
     paddingTop: 2,
     paddingBottom: 120,
-  },
-
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'flex-start',
   },
 });

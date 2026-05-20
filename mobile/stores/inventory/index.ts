@@ -1,4 +1,5 @@
 export {
+  applyExternalActivation,
   applyServerConfirmedRemoval,
   bootstrapInventoryStore,
   enqueueAddCopy,

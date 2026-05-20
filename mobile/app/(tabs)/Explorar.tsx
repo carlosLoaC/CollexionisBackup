@@ -131,7 +131,7 @@ export default function ExplorarScreen() {
 		[palette.collectorAccent],
 	);
 
-	useHeaderOverlay({ ownerId: headerOwnerId, content: explorarHeaderOverlay, priority: 20 });
+	useHeaderOverlay({ ownerId: headerOwnerId, content: explorarHeaderOverlay, priority: 10 });
 
 	useEffect(() => {
 		void (async () => {

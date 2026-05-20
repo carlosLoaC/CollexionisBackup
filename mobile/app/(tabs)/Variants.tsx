@@ -7,6 +7,7 @@ import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrencyRates } from '@/hooks/use-currency-rates';
+import { applyExternalActivation } from '@/stores/inventory';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,6 +35,35 @@ function resolveEntityYear(input: any): number | undefined {
   }
 
   return undefined;
+}
+
+/**
+ * Normaliza una variante (ItemVersion) a la forma PascalCase única que usa
+ * todo este componente. Wiki devuelve lowercase por contrato y el endpoint
+ * inventory de versions devuelve PascalCase; aquí unificamos para no leer
+ * en doble forma en ningún consumidor.
+ */
+function toPascalVariant(raw: any): any {
+  if (!raw || typeof raw !== 'object') return raw;
+  const r = raw as Record<string, any>;
+  // Si ya es PascalCase, no duplicamos esfuerzo.
+  if (r.Id && (r.VersionName !== undefined || r.Name !== undefined || r.ImageUrl !== undefined)) {
+    return r;
+  }
+  const publisher = r.Publisher || r.publisher || {};
+  return {
+    ...r,
+    Id: r.Id ?? r.id,
+    ItemId: r.ItemId ?? r.itemId,
+    ItemVersionId: r.ItemVersionId ?? r.itemVersionId,
+    VersionName: r.VersionName ?? r.versionName,
+    Nickname: r.Nickname ?? r.nickname,
+    Name: r.Name ?? r.name,
+    ImageUrl: r.ImageUrl ?? r.imageUrl,
+    PublisherName: r.PublisherName ?? r.publisherName ?? publisher?.Name ?? publisher?.name,
+    Rarity: r.Rarity ?? r.rarity,
+    Year: r.Year ?? r.year,
+  };
 }
 
 export default function Screen() {
@@ -112,7 +142,10 @@ export default function Screen() {
             : Promise.resolve([]),
         ]);
         const list = Array.isArray((rawVersions as any)?.items) ? (rawVersions as any).items : (Array.isArray(rawVersions) ? rawVersions : []);
-        setVariants(list);
+        // Wiki devuelve lowercase por contrato; el componente trabaja siempre
+        // en PascalCase (contrato inventory). Normalizamos en el boundary para
+        // tener una única forma de leer en todo el árbol.
+        setVariants(list.map(toPascalVariant));
         setUserCopies(Array.isArray(rawCopies) ? rawCopies : []);
       } else {
         if (!actorUserId) {
@@ -120,7 +153,8 @@ export default function Screen() {
           return;
         }
         const raw = await inventoryApi.getUserItemVersions(actorUserId).catch(() => []);
-        setVariants(Array.isArray(raw) ? raw : (Array.isArray((raw as any)?.items) ? (raw as any).items : []));
+        const list = Array.isArray(raw) ? raw : (Array.isArray((raw as any)?.items) ? (raw as any).items : []);
+        setVariants(list.map(toPascalVariant));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar variantes');
@@ -164,7 +198,7 @@ export default function Screen() {
   const handleSelectVersion = useCallback(async (variant: any, fallbackId: string) => {
     if (!inItemVersionsMode || !itemId) return;
     if (addLockRef.current) return;
-    const selectedVersionId = String(variant?.Id || variant?.id || fallbackId || '').trim();
+    const selectedVersionId = String(variant?.Id || fallbackId || '').trim();
     if (!selectedVersionId) return;
 
     // Optimistic visual feedback — same pattern Item.card uses on CollectionItems.
@@ -183,30 +217,50 @@ export default function Screen() {
     const optimisticCopyId = `optimistic-${selectedVersionId}-${Date.now()}`;
     setUserCopies((prev) => [
       ...prev,
-      { id: optimisticCopyId, itemVersionId: selectedVersionId, status: 'Active', __optimistic: true },
+      { Id: optimisticCopyId, ItemVersionId: selectedVersionId, Status: 'Active', __optimistic: true },
     ]);
 
     try {
       addLockRef.current = true;
 
-      // With the unified UserItem model: classify an unclassified copy if one
-      // exists, otherwise create a new copy with the chosen ItemVersionId.
-      // IMPORTANT: filter by itemId — the inventory `GET /user-items` endpoint
-      // currently ignores ?itemId and returns the whole inventory, so picking
-      // an unclassified copy from any item would PATCH a wrong UserItem and
-      // the backend rejects it with 400 (`ItemVersionId does not belong to this
-      // UserItem`). We must restrict to copies of the current catalog item.
-      const unclassified = userCopies.find((c: any) => {
-        const ver = c?.itemVersionId || c?.ItemVersionId;
-        if (ver) return false;
-        const cItemId = String(c?.itemId || c?.ItemId || '').trim();
-        return cItemId === String(itemId);
-      });
-      const unclassifiedId = String(unclassified?.id || unclassified?.Id || '').trim();
+      // Resolution order for the unified UserItem model:
+      //   1) NEW copy (received via transfer / transaction): activate + bind
+      //      to this UserCollection and classify into the chosen variant in
+      //      a single PATCH. NEW copies float across sibling UCs of the same
+      //      template until activated.
+      //   2) Unclassified active copy: assign the variant to it.
+      //   3) Else: create a fresh copy.
+      // IMPORTANT: filter by itemId — `GET /user-items` returns the whole
+      // inventory, so we must restrict to copies of the current catalog item.
+      const sameItemCopies = userCopies.filter(
+        (c: any) => String(c?.ItemId || '').trim() === String(itemId),
+      );
+      const newCopy = sameItemCopies.find(
+        (c: any) => c?.Status === 'New' || c?.Status === 'Unclassified',
+      );
+      const unclassified = sameItemCopies.find(
+        (c: any) => !c?.ItemVersionId && c?.Status !== 'New',
+      );
 
       let realCopy: any = null;
-      if (unclassifiedId) {
-        realCopy = await inventoryApi.assignUserItemVersion(unclassifiedId, selectedVersionId);
+      if (newCopy?.Id) {
+        realCopy = await inventoryApi.updateInventoryItem(String(newCopy.Id), {
+          Status: 'Active',
+          ItemVersionId: selectedVersionId,
+          ...(userCollectionId ? { UserCollectionId: String(userCollectionId) } : {}),
+        });
+        // Reconcile the inventory store across slices: drop the floating
+        // NEW marker from sibling UCs and bind the copy to this UC. Pure
+        // local — no extra network round-trip.
+        if (collectionId) {
+          applyExternalActivation(
+            { collectionId: String(collectionId), userCollectionId: userCollectionId || null },
+            String(itemId),
+            String(newCopy.Id),
+          );
+        }
+      } else if (unclassified?.Id) {
+        realCopy = await inventoryApi.assignUserItemVersion(String(unclassified.Id), selectedVersionId);
       } else {
         realCopy = await inventoryApi.addItemToInventory({
           itemId,
@@ -220,15 +274,13 @@ export default function Screen() {
       // Replace the optimistic placeholder with the real DisplayItem so the
       // count remains correct without flicker (no full tab refresh needed).
       setUserCopies((prev) => {
-        const filtered = prev.filter((c: any) => c?.id !== optimisticCopyId);
-        if (realCopy && (realCopy.id || realCopy.Id)) {
-          // Replace any prior copy with same id (defensive against duplicates).
-          const realId = String(realCopy.id || realCopy.Id);
-          const dedup = filtered.filter((c: any) => String(c?.id || c?.Id) !== realId);
+        const filtered = prev.filter((c: any) => c?.Id !== optimisticCopyId);
+        if (realCopy?.Id) {
+          const realId = String(realCopy.Id);
+          const dedup = filtered.filter((c: any) => String(c?.Id) !== realId);
           return [...dedup, realCopy];
         }
-        // Fallback: keep optimistic shape but stamp the version classification.
-        return [...filtered, { id: optimisticCopyId, itemVersionId: selectedVersionId, status: 'Active' }];
+        return [...filtered, { Id: optimisticCopyId, ItemVersionId: selectedVersionId, Status: 'Active' }];
       });
 
       // Notify other tabs in the background — they will refetch on focus.
@@ -239,7 +291,7 @@ export default function Screen() {
       emitInventoryRefresh('wishlist');
     } catch (e) {
       // Roll back the optimistic copy on failure.
-      setUserCopies((prev) => prev.filter((c: any) => c?.id !== optimisticCopyId));
+      setUserCopies((prev) => prev.filter((c: any) => c?.Id !== optimisticCopyId));
       const msg = e instanceof Error ? e.message : 'No se pudo agregar esta versión al inventario';
       setError(msg);
     } finally {
@@ -254,21 +306,18 @@ export default function Screen() {
         });
       }, 520);
     }
-  }, [inItemVersionsMode, itemId, userCollectionId, userCopies]);
+  }, [collectionId, inItemVersionsMode, itemId, userCollectionId, userCopies]);
 
   const handleOpenVersionInspector = useCallback(
     (variant: any, versionId: string, event: GestureResponderEvent) => {
       const versionName = String(
-        variant?.VersionName || variant?.versionName
-        || variant?.Nickname || variant?.nickname
-        || variant?.Name || variant?.name
+        variant?.VersionName
+        || variant?.Nickname
+        || variant?.Name
         || 'Version',
       ).trim();
-      const imageUrl = variant?.ImageUrl || variant?.imageUrl || undefined;
-      const publisherName =
-        variant?.PublisherName || variant?.publisherName
-        || variant?.Publisher?.Name || variant?.publisher?.name
-        || itemPublisherName || undefined;
+      const imageUrl = variant?.ImageUrl || undefined;
+      const publisherName = variant?.PublisherName || itemPublisherName || undefined;
       const year = resolveEntityYear(variant) ?? itemYear;
 
       // Build a synthetic Item-shaped object so the inspector can render
@@ -283,14 +332,11 @@ export default function Screen() {
         tagName: itemTagName || undefined,
         publisherName,
         year,
-        rarity: variant?.Rarity || variant?.rarity,
+        rarity: variant?.Rarity,
         versionName,
       };
 
-      const versionCopies = userCopies.filter((c: any) => {
-        const ver = String(c?.itemVersionId || c?.ItemVersionId || '').trim();
-        return ver === versionId;
-      });
+      const versionCopies = userCopies.filter((c: any) => String(c?.ItemVersionId || '').trim() === versionId);
 
       setInspectorItem(synthetic);
       setInspectorOrigin({
@@ -338,10 +384,10 @@ export default function Screen() {
       // Defensive: GET /user-items currently ignores ?itemId and returns the
       // whole inventory. Restrict to copies of the current catalog item so the
       // counters and aura don't leak from other items.
-      const cItemId = String(copy?.itemId || copy?.ItemId || '').trim();
+      const cItemId = String(copy?.ItemId || '').trim();
       if (cItemId && cItemId !== String(itemId)) continue;
-      const ver = copy?.itemVersionId || copy?.ItemVersionId;
-      const status = String(copy?.status || copy?.Status || '').toLowerCase();
+      const ver = copy?.ItemVersionId;
+      const status = String(copy?.Status || '').toLowerCase();
       if (ver) {
         const verId = String(ver);
         ownedByVersion.set(verId, (ownedByVersion.get(verId) || 0) + 1);
@@ -368,19 +414,19 @@ export default function Screen() {
         ) : null}
         <View style={[styles.cardGrid, { gap: gridGap, paddingHorizontal: gridPadding }]}>
         {variants.slice(0, 80).map((variant, index) => {
-          const id = String(variant?.Id || variant?.id || variant?.ItemVersionId || `var-${index}`);
+          const id = String(variant?.Id || variant?.ItemVersionId || `var-${index}`);
           const versionName = String(
-            variant?.VersionName || variant?.versionName
-            || variant?.Nickname || variant?.nickname
-            || variant?.Name || variant?.name
+            variant?.VersionName
+            || variant?.Nickname
+            || variant?.Name
             || `Version ${index + 1}`,
           );
-          const versionCode = variant?.VersionCode || variant?.versionCode || variant?.code;
-          const imageUrl = variant?.ImageUrl || variant?.imageUrl;
-          const publisherName = variant?.PublisherName || variant?.publisherName || variant?.Publisher?.Name || variant?.publisher?.name;
+          const versionCode = variant?.VersionCode;
+          const imageUrl = variant?.ImageUrl;
+          const publisherName = variant?.PublisherName;
           const year = resolveEntityYear(variant);
-          const condition = variant?.Condition || variant?.condition;
-          const rarity = variant?.Rarity || variant?.rarity;
+          const condition = variant?.Condition;
+          const rarity = variant?.Rarity;
           const isAdding = addingVersionId === id;
           const ownedCount = ownedByVersion.get(id) || 0;
           const isOwned = ownedCount > 0;
@@ -404,7 +450,6 @@ export default function Screen() {
                 owned={isOwned || isAdding}
                 copiesCount={ownedCount}
                 isNew={isFresh}
-                newCount={ownedCount}
                 isTransitioning={isTransitioning}
                 size="compact"
                 cardWidthOverride={gridCardWidth}
@@ -424,20 +469,20 @@ export default function Screen() {
   const renderListEntries = () => (
     <>
       {variants.slice(0, 80).map((variant, index) => {
-        const id = String(variant?.Id || variant?.id || variant?.ItemVersionId || `var-${index}`);
+        const id = String(variant?.Id || variant?.ItemVersionId || `var-${index}`);
         const versionName = String(
-          variant?.VersionName || variant?.versionName
-          || variant?.Nickname || variant?.nickname
-          || variant?.Name || variant?.name
+          variant?.VersionName
+          || variant?.Nickname
+          || variant?.Name
           || `Version ${index + 1}`,
         );
-        const versionCode = variant?.VersionCode || variant?.versionCode || variant?.code;
-        const imageUrl = variant?.ImageUrl || variant?.imageUrl;
-        const publisherName = variant?.PublisherName || variant?.publisherName || variant?.Publisher?.Name || variant?.publisher?.name;
+        const versionCode = variant?.VersionCode;
+        const imageUrl = variant?.ImageUrl;
+        const publisherName = variant?.PublisherName;
         const year = resolveEntityYear(variant);
-        const condition = variant?.Condition || variant?.condition;
-        const rarity = variant?.Rarity || variant?.rarity;
-        const fallbackCollection = variant?.CollectionName || variant?.collectionName || variant?.Collection?.Name || variant?.collection?.name;
+        const condition = variant?.Condition;
+        const rarity = variant?.Rarity;
+        const fallbackCollection = variant?.CollectionName;
         const collectionLabel = versionCode ? `Version ${versionCode}` : (collectionName || fallbackCollection || 'Coleccion');
 
         return (
@@ -486,7 +531,7 @@ export default function Screen() {
           // Instant local removal — same UX as additions: no flicker, no full
           // re-fetch wait. The inspector still emits inventory refresh for
           // sibling tabs, but THIS grid updates immediately from local state.
-          setUserCopies((prev) => prev.filter((c: any) => String(c?.id || c?.Id || '') !== String(deletedId)));
+          setUserCopies((prev) => prev.filter((c: any) => String(c?.Id || '') !== String(deletedId)));
         }}
         onClose={closeInspector}
       />

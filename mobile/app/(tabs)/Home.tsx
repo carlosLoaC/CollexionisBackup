@@ -28,6 +28,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+// System publications are authored by Collexionis itself. The avatar is a
+// bundled local asset (zero Supabase egress) and the publisher name is a
+// constant — these should never depend on payload fields.
+const COLLEXIONIS_AUTHOR_NAME = 'Collexionis';
+const COLLEXIONIS_AVATAR = require('@/assets/images/logo-cx.transparent.png');
+const COLLEXIONIS_WORDMARK = require('@/assets/images/wordmark-removebg.png');
+
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -57,6 +64,7 @@ function resolveSubscriptionBadge(plan: string, t: (key: string) => string): {
 }
 
 function resolvePublisherName(card: HomeFeedCard, t: (key: string) => string): string {
+	if (card.type === 'SYSTEM_EVENT') return COLLEXIONIS_AUTHOR_NAME;
 	const p = asRecord(card.payload);
 	return String(
 		readString(p, 'authorName') ??
@@ -92,13 +100,15 @@ type FeedCardProps = {
 function FeedCardBase({ item, palette, t, pageHeight, topInset, bottomInset, typeLabel }: FeedCardProps) {
 	const [expanded, setExpanded] = useState(false);
 	const p = asRecord(item.payload);
+	const isSystem = item.type === 'SYSTEM_EVENT';
 	const publisher = resolvePublisherName(item, t);
 	const mediaUrl = resolveMediaUrl(item);
-	const avatarUrl =
-		readString(p, 'avatarUrl') ??
-		readString(p, 'authorAvatarUrl') ??
-		readString(p, 'publisherAvatarUrl') ??
-		'';
+	const avatarUrl = isSystem
+		? ''
+		: (readString(p, 'avatarUrl') ??
+			readString(p, 'authorAvatarUrl') ??
+			readString(p, 'publisherAvatarUrl') ??
+			'');
 	const body = String(
 		item.type === 'SYSTEM_EVENT'
 			? (readString(p, 'renderedBody') ?? readString(p, 'body') ?? readString(p, 'content') ?? '')
@@ -114,7 +124,9 @@ function FeedCardBase({ item, palette, t, pageHeight, topInset, bottomInset, typ
 		<View style={[styles.page, { height: pageHeight, paddingTop: topInset, paddingBottom: bottomInset }]}>
 			<View style={styles.card}>
 				<View style={styles.publisherRow}>
-					{avatarUrl ? (
+					{isSystem ? (
+						<Image source={COLLEXIONIS_AVATAR} style={styles.avatar} resizeMode="contain" />
+					) : avatarUrl ? (
 						<CachedImage source={{ uri: avatarUrl }} style={styles.avatar} resizeMode="cover" />
 					) : (
 						<View style={[styles.avatar, styles.avatarFallback, { backgroundColor: withAlpha(palette.ivoryWhite, 0.16) }]}>
@@ -130,6 +142,12 @@ function FeedCardBase({ item, palette, t, pageHeight, topInset, bottomInset, typ
 				<View style={styles.mediaWrap}>
 					{mediaUrl ? (
 						<CachedImage source={{ uri: mediaUrl }} style={styles.media} resizeMode="cover" />
+					) : isSystem ? (
+						<View style={[styles.media, styles.mediaSystemFallback, { backgroundColor: withAlpha(palette.accentGold, 0.06) }]}>
+							<View style={[styles.mediaHaloPrimary, { backgroundColor: withAlpha(palette.collectorAccent, 0.22) }]} />
+							<View style={[styles.mediaHaloAccent, { backgroundColor: withAlpha(palette.accentGold, 0.18) }]} />
+							<Image source={COLLEXIONIS_WORDMARK} style={styles.mediaWordmark} resizeMode="contain" />
+						</View>
 					) : (
 						<View style={[styles.media, styles.mediaFallback, { backgroundColor: withAlpha(palette.ivoryWhite, 0.07) }]}>
 							<Ionicons name="image-outline" size={24} color={withAlpha(palette.ivoryWhite, 0.64)} />
@@ -179,8 +197,8 @@ const FEED_WINDOW_SIZE = 3;
 const FEED_CONTENT_CONTAINER_STYLE = { paddingTop: 0, paddingBottom: 0 } as const;
 
 export default function HomeScreen() {
-	const { actorId, user } = useAuth();
-	const { t } = useI18n();
+	const { actorId } = useAuth();
+	const { t, locale } = useI18n();
 	const palette = useThemePalette();
 	const { contentTopInset, menuCollapsedVisualHeight, screenHeight } = useTabLayer();
 	const homeWelcome = useTabWelcomeContent('Home');
@@ -208,16 +226,13 @@ export default function HomeScreen() {
 			const nextNoveltyPreference = FEED_NOVELTY_PREFERENCE;
 
 			const [planResult, tokenResult, homeFeedResult] = await Promise.allSettled([
-				// Auth context currently does not type optional locale fields.
-				// Read them defensively from an unknown record until contract is expanded.
 				billingApi.getPlanInfo(actorId),
 				billingApi.getTokenBalance(actorId),
 				socialApi.getComposedHomeFeed({
 					page: 1,
 					limit: 20,
 					placement: 'MOBILE_HOME',
-					countryCode: readString(asRecord(user), 'countryCode') ?? undefined,
-					language: readString(asRecord(user), 'language') ?? 'es',
+					language: locale,
 					sessionDepth: nextSessionDepth,
 					interactionScore: nextInteractionScore,
 					fatigueScore: nextFatigueScore,
@@ -251,11 +266,15 @@ export default function HomeScreen() {
 			setLoading(false);
 			setRefreshing(false);
 		}
-	}, [actorId, t, user]);
+	}, [actorId, locale, t]);
 
 	useEffect(() => {
+		// Hydrate once per actor (effect re-runs only when actorId or the
+		// stable `load` closure changes). Subsequent focus events don't refetch
+		// the feed; pull-to-refresh is the explicit user gesture for new content.
+		if (!actorId) return;
 		void load('initial', 0);
-	}, [load]);
+	}, [actorId, load]);
 
 	const plan = planInfo?.subscriptionPlan ?? 'FREE';
 	const subscriptionBadge = useMemo(() => resolveSubscriptionBadge(plan, t), [plan, t]);
@@ -274,7 +293,7 @@ export default function HomeScreen() {
 		() => <CollectorLayerHeader title="common.brandWordmark" header={{ chips: homeHeaderChips }} />,
 		[homeHeaderChips],
 	);
-	useHeaderOverlay({ ownerId: headerOwnerId, content: homeHeaderContent, priority: 20 });
+	useHeaderOverlay({ ownerId: headerOwnerId, content: homeHeaderContent, priority: 10 });
 
 	const feedTopInset = getGlobalTabPreContentInset(contentTopInset, screenHeight);
 	const feedBottomInset = Math.round(Math.max(menuCollapsedVisualHeight + 12, 72));
@@ -424,6 +443,33 @@ const styles = StyleSheet.create({
 	mediaFallback: {
 		alignItems: 'center',
 		justifyContent: 'center',
+	},
+	mediaSystemFallback: {
+		alignItems: 'center',
+		justifyContent: 'center',
+		overflow: 'hidden',
+	},
+	mediaHaloPrimary: {
+		position: 'absolute',
+		top: '-20%',
+		left: '-25%',
+		width: '90%',
+		height: '90%',
+		borderRadius: 9999,
+		opacity: 0.9,
+	},
+	mediaHaloAccent: {
+		position: 'absolute',
+		bottom: '-25%',
+		right: '-20%',
+		width: '85%',
+		height: '85%',
+		borderRadius: 9999,
+		opacity: 0.9,
+	},
+	mediaWordmark: {
+		width: '70%',
+		height: 80,
 	},
 	captionBlock: {
 		paddingHorizontal: 16,

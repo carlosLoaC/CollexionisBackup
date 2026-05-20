@@ -70,8 +70,8 @@ export const UserCollectionPicker: React.FC<UserCollectionPickerProps> = ({
         if (cancelled) return;
         const filtered = all.filter(
           (uc) =>
-            uc.collectionId === collectionId &&
-            uc.id !== excludeUserCollectionId,
+            uc.CollectionId === collectionId &&
+            uc.Id !== excludeUserCollectionId,
         );
         setItems(filtered);
       })
@@ -96,7 +96,7 @@ export const UserCollectionPicker: React.FC<UserCollectionPickerProps> = ({
       loading={loading}
       errorText={error}
       items={items}
-      keyExtractor={(uc) => uc.id}
+      keyExtractor={(uc) => uc.Id}
       headerSlot={
         <Pressable
           onPress={handleCreateAndSelect}
@@ -122,9 +122,9 @@ export const UserCollectionPicker: React.FC<UserCollectionPickerProps> = ({
       }
       renderItem={(uc) => (
         <View style={styles.row}>
-          {uc.primaryImageUrl || uc.imageUrl ? (
+          {uc.InventoryPrimaryImageUrl || uc.Collection?.PrimaryImageUrl || uc.Collection?.ImageUrl ? (
             <Image
-              source={{ uri: uc.primaryImageUrl ?? uc.imageUrl ?? undefined }}
+              source={{ uri: (uc.InventoryPrimaryImageUrl ?? uc.Collection?.PrimaryImageUrl ?? uc.Collection?.ImageUrl) ?? undefined }}
               style={[styles.thumb, { backgroundColor: withAlpha(palette.collectorBorderSoft, 0.3) }]}
               contentFit="cover"
             />
@@ -133,10 +133,10 @@ export const UserCollectionPicker: React.FC<UserCollectionPickerProps> = ({
           )}
           <View style={styles.body}>
             <Text style={[styles.name, { color: palette.ivoryWhite }]} numberOfLines={1}>
-              {uc.displayName || uc.name || uc.collection?.name || '—'}
+              {uc.Nickname || uc.Collection?.Name || '—'}
             </Text>
             <Text style={[styles.meta, { color: palette.collectorTextMeta }]} numberOfLines={1}>
-              {uc.ownedItemsCount ?? 0}/{uc.totalItemsCount ?? 0} · {uc.copiesCount ?? 1}x
+              {uc.OwnedItemsCount ?? 0}/{uc.TotalItemsCount ?? 0} · {uc.CopiesCount ?? 1}x
             </Text>
           </View>
         </View>

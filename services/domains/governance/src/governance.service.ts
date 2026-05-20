@@ -86,30 +86,37 @@ type AudienceResolution = {
 };
 
 type GovernanceAuditFeedEntry = {
-  id: string;
-  suggestionId: string;
-  timestamp: string;
-  eventType: string;
-  action: string;
-  actor: {
-    id: string | null;
-    raw: string;
-    type: string;
-    decisionSource: string;
+  Id: string;
+  SuggestionId: string;
+  Timestamp: string;
+  EventType: string;
+  Action: string;
+  Actor: {
+    Id: string | null;
+    Raw: string;
+    Type: string;
+    DecisionSource: string;
   };
-  suggestion: {
-    id: string;
-    status: string;
-    entityType: string;
-    entityId: string;
-    fieldName: string;
-    oldValue: string | null;
-    newValue: string | null;
-    entityLabel: string;
-    entityName: string;
-    entityImageUrl?: string | null;
+  Suggestion: {
+    Id: string;
+    Status: string;
+    EntityType: string;
+    EntityId: string;
+    FieldName: string;
+    OldValue: string | null;
+    NewValue: string | null;
+    EntityLabel: string;
+    EntityName: string;
+    EntityImageUrl?: string | null;
   };
-  details: Record<string, unknown>;
+  Details: Record<string, unknown>;
+};
+
+type GovernanceAuditFeedResponse = {
+  Items: GovernanceAuditFeedEntry[];
+  Page: number;
+  Limit: number;
+  HasMore: boolean;
 };
 
 @Injectable()
@@ -872,7 +879,7 @@ export class GovernanceSuggestionService {
   async getSuggestionAuditTrail(
     suggestionId: string,
     options?: { page?: number; limit?: number },
-  ): Promise<{ items: GovernanceAuditFeedEntry[]; page: number; limit: number; hasMore: boolean }> {
+  ): Promise<GovernanceAuditFeedResponse> {
     const page = options?.page && options.page > 0 ? Math.floor(options.page) : 1;
     const limit = Math.max(1, Math.min(200, Math.floor(options?.limit || 60)));
 
@@ -909,45 +916,45 @@ export class GovernanceSuggestionService {
       const actorId = this.resolveCentralAuditActorId(actorRaw, actorType as GovernanceAuditActorType);
 
       return {
-        id: log.id,
-        suggestionId: log.suggestionId,
-        timestamp: log.timestamp.toISOString(),
-        eventType: String(parsed.eventType || log.action),
-        action: log.action,
-        actor: {
-          id: actorId,
-          raw: actorRaw,
-          type: actorType,
-          decisionSource,
+        Id: log.id,
+        SuggestionId: log.suggestionId,
+        Timestamp: log.timestamp.toISOString(),
+        EventType: String(parsed.eventType || log.action),
+        Action: log.action,
+        Actor: {
+          Id: actorId,
+          Raw: actorRaw,
+          Type: actorType,
+          DecisionSource: decisionSource,
         },
-        suggestion: {
-          id: suggestion.id,
-          status: String(suggestion.status),
-          entityType: String(suggestion.entityType),
-          entityId: String(suggestion.entityId),
-          fieldName: String(suggestion.fieldName),
-            oldValue: suggestion.oldValue ?? null,
-            newValue: suggestion.newValue ?? null,
-          entityLabel: display.entityLabel,
-          entityName: display.entityName,
-          entityImageUrl: display.entityImageUrl ?? null,
+        Suggestion: {
+          Id: suggestion.id,
+          Status: String(suggestion.status),
+          EntityType: String(suggestion.entityType),
+          EntityId: String(suggestion.entityId),
+          FieldName: String(suggestion.fieldName),
+          OldValue: suggestion.oldValue ?? null,
+          NewValue: suggestion.newValue ?? null,
+          EntityLabel: display.entityLabel,
+          EntityName: display.entityName,
+          EntityImageUrl: display.entityImageUrl ?? null,
         },
-        details: parsed,
+        Details: parsed,
       };
     });
 
     return {
-      items,
-      page,
-      limit,
-      hasMore,
+      Items: items,
+      Page: page,
+      Limit: limit,
+      HasMore: hasMore,
     };
   }
 
   async getAuditFeedForActor(
     actorId: string,
     options?: { page?: number; limit?: number; approvedOnly?: boolean },
-  ): Promise<{ items: GovernanceAuditFeedEntry[]; page: number; limit: number; hasMore: boolean }> {
+  ): Promise<GovernanceAuditFeedResponse> {
     const page = options?.page && options.page > 0 ? Math.floor(options.page) : 1;
     const limit = Math.max(1, Math.min(200, Math.floor(options?.limit || 80)));
     const approvedOnly = options?.approvedOnly !== false;
@@ -981,7 +988,7 @@ export class GovernanceSuggestionService {
     });
 
     if (!relevantSuggestions.length) {
-      return { items: [], page, limit, hasMore: false };
+      return { Items: [], Page: page, Limit: limit, HasMore: false };
     }
 
     const suggestionMap = new Map(relevantSuggestions.map((s) => [s.id, s]));
@@ -1100,39 +1107,39 @@ export class GovernanceSuggestionService {
         }
 
         return {
-          id: log.id,
-          suggestionId: log.suggestionId,
-          timestamp: log.timestamp.toISOString(),
-          eventType: String(parsed.eventType || log.action),
-          action: log.action,
-          actor: {
-            id: actorIdResolved,
-            raw: actorRaw,
-            type: actorType,
-            decisionSource,
+          Id: log.id,
+          SuggestionId: log.suggestionId,
+          Timestamp: log.timestamp.toISOString(),
+          EventType: String(parsed.eventType || log.action),
+          Action: log.action,
+          Actor: {
+            Id: actorIdResolved,
+            Raw: actorRaw,
+            Type: actorType,
+            DecisionSource: decisionSource,
           },
-          suggestion: {
-            id: resolvedSuggestion.id,
-            status: String(resolvedSuggestion.status),
-            entityType: String(resolvedSuggestion.entityType),
-            entityId: String(resolvedSuggestion.entityId),
-            fieldName: String(resolvedSuggestion.fieldName),
-            oldValue: resolvedSuggestion.oldValue ?? null,
-            newValue: resolvedSuggestion.newValue ?? null,
-            entityLabel: display.entityLabel,
-            entityName: display.entityName,
-            entityImageUrl: display.entityImageUrl ?? null,
+          Suggestion: {
+            Id: resolvedSuggestion.id,
+            Status: String(resolvedSuggestion.status),
+            EntityType: String(resolvedSuggestion.entityType),
+            EntityId: String(resolvedSuggestion.entityId),
+            FieldName: String(resolvedSuggestion.fieldName),
+            OldValue: resolvedSuggestion.oldValue ?? null,
+            NewValue: resolvedSuggestion.newValue ?? null,
+            EntityLabel: display.entityLabel,
+            EntityName: display.entityName,
+            EntityImageUrl: display.entityImageUrl ?? null,
           },
-          details: parsed,
+          Details: parsed,
         };
       }),
     );
 
     return {
-      items,
-      page,
-      limit,
-      hasMore,
+      Items: items,
+      Page: page,
+      Limit: limit,
+      HasMore: hasMore,
     };
   }
 
