@@ -20,7 +20,8 @@ import { useThemePalette } from '@/hooks/use-theme-palette';
 import { Ionicons } from '@expo/vector-icons';
 import type { WikiEntityFocus, WikiEntityType } from '@/contexts/WikiContext';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { CachedImage } from '../ui/CachedImage';
 
 type Props = {
   focus: WikiEntityFocus;
@@ -145,7 +146,7 @@ export function WikiEncyclopedia({ focus, onOpenEntity, onClose }: Props) {
       {/* Hero image, centered article-style */}
       {heroImage ? (
         <View style={styles.heroWrap}>
-          <Image source={{ uri: heroImage }} style={styles.hero} resizeMode="contain" />
+          <CachedImage source={{ uri: heroImage }} style={styles.hero} resizeMode="contain" />
           {header?.description ? (
             <ThemedText style={[styles.heroCaption, { color: palette.collectorTextMeta }]} numberOfLines={3}>
               {header.description}
@@ -343,7 +344,7 @@ function CrossLinks({
               ]}
             >
               {img ? (
-                <Image source={{ uri: img }} style={styles.crossLinkImage} resizeMode="cover" />
+                <CachedImage source={{ uri: img }} style={styles.crossLinkImage} resizeMode="cover" />
               ) : (
                 <View style={[styles.crossLinkImage, { backgroundColor: withAlpha(palette.uiListHover, 0.6) }]} />
               )}
@@ -392,7 +393,7 @@ function SiblingBlock({
               ]}
             >
               {img ? (
-                <Image source={{ uri: img }} style={styles.siblingImage} resizeMode="cover" />
+                <CachedImage source={{ uri: img }} style={styles.siblingImage} resizeMode="cover" />
               ) : (
                 <View style={[styles.siblingImage, { backgroundColor: withAlpha(palette.uiListHover, 0.5) }]} />
               )}

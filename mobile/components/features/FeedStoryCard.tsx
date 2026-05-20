@@ -3,7 +3,8 @@ import { useI18n } from '@/contexts/I18nContext';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import type { HomeFeedCard } from '@collexionis/lib';
-import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { CachedImage } from '../ui/CachedImage';
 
 const COLLEXIONIS_AVATAR: ImageSourcePropType = require('@/assets/images/logo-cx.transparent.png');
 const COLLEXIONIS_AUTHOR_NAME = 'Collexionis';
@@ -51,7 +52,7 @@ export function FeedStoryCard({ card, width, height, onCtaPress }: Props) {
   return (
     <View style={[styles.root, { width, height }]}>
       {imageUrl ? (
-        <Image
+        <CachedImage
           source={{ uri: imageUrl }}
           style={StyleSheet.absoluteFillObject}
           resizeMode="cover"
@@ -88,9 +89,9 @@ export function FeedStoryCard({ card, width, height, onCtaPress }: Props) {
           ]}
         >
           {meta.avatarSource ? (
-            <Image source={meta.avatarSource} style={styles.avatar} />
+            <CachedImage source={meta.avatarSource} style={styles.avatar} />
           ) : meta.avatarUrl ? (
-            <Image source={{ uri: meta.avatarUrl }} style={styles.avatar} />
+            <CachedImage source={{ uri: meta.avatarUrl }} style={styles.avatar} />
           ) : (
             <View style={[styles.avatar, { backgroundColor: withAlpha(palette.primary, 0.6) }]}>
               <Text style={styles.avatarInitial}>
