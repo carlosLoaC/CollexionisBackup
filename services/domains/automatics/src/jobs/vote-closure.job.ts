@@ -1,3 +1,4 @@
+import { withColdStartRetry } from '@collexionis/lib/utils';
 import { Injectable, Logger } from '@nestjs/common';
 
 const GOVERNANCE_URL = process.env.GOVERNANCE_URL || 'http://localhost:3005';
@@ -18,16 +19,25 @@ export class VoteClosureJob {
   private readonly logger = new Logger(VoteClosureJob.name);
 
   private async postGovernance(path: string, body: Record<string, unknown>) {
-    return fetch(`${GOVERNANCE_URL}${path}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Service-Key': INTERNAL_SERVICE_KEY,
+    return withColdStartRetry(
+      async () => {
+        const res = await fetch(`${GOVERNANCE_URL}${path}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Service-Key': INTERNAL_SERVICE_KEY,
+          },
+          signal: AbortSignal.timeout(60_000),
+          body: JSON.stringify(body),
+        });
+        // 404 is a legitimate signal (legacy endpoint fallback). Do not retry it.
+        if (!res.ok && res.status !== 404 && (res.status >= 500 || res.status === 408 || res.status === 425 || res.status === 429)) {
+          throw new Error(`governance-post-status-${res.status}`);
+        }
+        return res;
       },
-      // Render cold-start safe (~60s wake + buffer) for inter-service call.
-      signal: AbortSignal.timeout(90_000),
-      body: JSON.stringify(body),
-    });
+      { attempts: 3, baseDelayMs: 2_000, maxDelayMs: 8_000, label: `automatics.voteClosure->${path}` },
+    );
   }
 
   async run(

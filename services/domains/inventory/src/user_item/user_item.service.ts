@@ -8,7 +8,7 @@ import {
     UpdateUserItemDto,
     UserItemResponseDto,
 } from '@collexionis/lib/dtos';
-import { fetchWithTimeout } from '@collexionis/lib/utils';
+import { fetchWithTimeout, withColdStartRetry } from '@collexionis/lib/utils';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CatalogStatsService } from '../catalog-stats.service';
 import { attachInventoryImages, buildInventoryImagesPayload, hasInventoryImageMutation } from '../inventory-image.util';
@@ -750,27 +750,36 @@ export class UserItemService {
     }
 
     try {
-      const response = await fetchWithTimeout(
-        `${TRADING_API_URL}/api/trading/wishlist/internal/process-market-activation`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(SYSTEM_API_KEY ? { 'x-system-key': SYSTEM_API_KEY } : {}),
-          },
-          body: JSON.stringify({
-            assetType: 'USER_ITEM',
-            assetRecordId: updated.Id,
-            ownerActorId: updated.UserId,
-            marketStatus: updated.Status,
-            targetType: 'item',
-            targetId: updated.ItemId,
-            price: updated.CurrentEstimatedValue ? Number(updated.CurrentEstimatedValue) : updated.PricePaid ? Number(updated.PricePaid) : undefined,
-            currency: updated.Currency || 'USD',
-          }),
-          timeoutMs: 90_000, // Render cold-start safe (~60s wake + buffer)
-          serviceName: 'trading-api',
+      const response = await withColdStartRetry(
+        async () => {
+          const res = await fetchWithTimeout(
+            `${TRADING_API_URL}/api/trading/wishlist/internal/process-market-activation`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(SYSTEM_API_KEY ? { 'x-system-key': SYSTEM_API_KEY } : {}),
+              },
+              body: JSON.stringify({
+                assetType: 'USER_ITEM',
+                assetRecordId: updated.Id,
+                ownerActorId: updated.UserId,
+                marketStatus: updated.Status,
+                targetType: 'item',
+                targetId: updated.ItemId,
+                price: updated.CurrentEstimatedValue ? Number(updated.CurrentEstimatedValue) : updated.PricePaid ? Number(updated.PricePaid) : undefined,
+                currency: updated.Currency || 'USD',
+              }),
+              timeoutMs: 60_000,
+              serviceName: 'trading-api',
+            },
+          );
+          if (!res.ok && (res.status >= 500 || res.status === 408 || res.status === 425 || res.status === 429)) {
+            throw new Error(`tracker-trigger-status-${res.status}`);
+          }
+          return res;
         },
+        { attempts: 3, baseDelayMs: 2_000, maxDelayMs: 8_000, label: 'inventory.tracker.item->trading' },
       );
 
       if (!response.ok) {

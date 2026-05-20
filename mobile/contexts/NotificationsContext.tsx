@@ -12,6 +12,7 @@ type NotificationsContextValue = {
 
 const NotificationsContext = createContext<NotificationsContextValue | undefined>(undefined);
 
+// MOBILE_INDUSTRIAL_CONSUMPTION_GUIDE: notifications polling allowlist = 120s
 const POLL_INTERVAL_MS = 120000;
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
