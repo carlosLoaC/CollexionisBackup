@@ -348,10 +348,13 @@ function CrossLinks({
               ) : (
                 <View style={[styles.crossLinkImage, { backgroundColor: withAlpha(palette.uiListHover, 0.6) }]} />
               )}
-              <ThemedText style={[styles.crossLinkLabel, { color: palette.collectorTextMeta }]}>{e.label}</ThemedText>
-              <ThemedText style={[styles.crossLinkName, { color: palette.collectorTextHeading }]} numberOfLines={2}>
-                {e.row?.name || e.row?.versionName || '—'}
-              </ThemedText>
+              <View style={styles.crossLinkInfo}>
+                <ThemedText style={[styles.crossLinkLabel, { color: palette.collectorTextMeta }]}>{e.label}</ThemedText>
+                <ThemedText style={[styles.crossLinkName, { color: palette.collectorTextHeading }]} numberOfLines={2}>
+                  {e.row?.name || e.row?.versionName || '—'}
+                </ThemedText>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={palette.collectorTextMeta} />
             </Pressable>
           );
         })}
@@ -538,9 +541,9 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 17, fontWeight: '700' },
   sectionRule: { height: 1, marginTop: 6 },
   prose: { fontSize: 14, lineHeight: 22, marginBottom: 8, textAlign: 'justify' },
-  crossLinkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  crossLinkGrid: { gap: 8 },
   crossLink: {
-    width: '47%',
+    width: '100%',
     borderWidth: 1,
     borderRadius: 10,
     padding: 10,
@@ -548,22 +551,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  crossLinkImage: { width: 40, height: 40, borderRadius: 6 },
+  crossLinkImage: { width: 44, height: 44, borderRadius: 6 },
   crossLinkLabel: { fontSize: 9, letterSpacing: 0.5, textTransform: 'uppercase' },
-  crossLinkName: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  crossLinkName: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  crossLinkInfo: { flex: 1, gap: 2 },
   siblingRow: { gap: 10, paddingVertical: 4 },
-  siblingCard: { width: 120, borderWidth: 1, borderRadius: 10, padding: 8, gap: 6 },
+  siblingCard: { width: 128, borderWidth: 1, borderRadius: 10, padding: 8, gap: 6 },
   siblingImage: { width: '100%', aspectRatio: 1, borderRadius: 6 },
   siblingName: { fontSize: 12, fontWeight: '600' },
   siblingMeta: { fontSize: 10 },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   statCell: {
-    minWidth: 96,
+    width: '47%',
     flexGrow: 1,
     borderWidth: 1,
     borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   statLabel: { fontSize: 10, letterSpacing: 0.5, textTransform: 'uppercase' },
   statValue: { fontSize: 14, fontWeight: '700', marginTop: 2 },

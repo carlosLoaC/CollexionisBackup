@@ -51,8 +51,15 @@ const LOGO_FRACTION: Record<Variant, number> = {
 // surfaces (they get cropped to nonsense). Treat them as "no image".
 const BRAND_ASSET_HINT = /(wordmark|collexionis-logo|brand-banner|logo-cx|cx-logo|logotype)/i;
 
+// We render exclusively raster media. SVG assets are intentionally not
+// loaded — every brand surface uses logo-cx.transparent.png +
+// wordmark-tight.png as the watermark, so any inbound `.svg` URI falls
+// through to the watermark below. This also keeps Android happy without
+// requiring `react-native-svg` for raster fallbacks.
+const SVG_URI = /\.svg(\?.*)?$/i;
+
 function isBrandAssetUrl(uri: string): boolean {
-  return BRAND_ASSET_HINT.test(uri);
+  return BRAND_ASSET_HINT.test(uri) || SVG_URI.test(uri);
 }
 
 export function BrandImage({
@@ -106,6 +113,7 @@ export function BrandImage({
 
 function BrandMark({ variant, tint, accent }: { variant: Variant; tint: string; accent: string }) {
   const isHero = variant === 'hero';
+  const showWordmark = variant === 'hero' || variant === 'card';
   const opacity = WATERMARK_OPACITY[variant];
   const logoFraction = LOGO_FRACTION[variant];
 
@@ -124,7 +132,7 @@ function BrandMark({ variant, tint, accent }: { variant: Variant; tint: string; 
   return (
     <View pointerEvents="none" style={styles.markHost} onLayout={onLayout}>
       {size > 0 ? (
-        <View style={[styles.markStack, { gap: isHero ? Math.round(size * 0.04) : 0 }]}>
+        <View style={[styles.markStack, { gap: showWordmark ? Math.round(size * 0.04) : 0 }]}>
           <Image
             source={LOGO}
             resizeMode="contain"
@@ -135,7 +143,7 @@ function BrandMark({ variant, tint, accent }: { variant: Variant; tint: string; 
               opacity,
             }}
           />
-          {isHero && wordmarkWidth > 0 ? (
+          {showWordmark && wordmarkWidth > 0 ? (
             <Image
               source={WORDMARK}
               resizeMode="contain"

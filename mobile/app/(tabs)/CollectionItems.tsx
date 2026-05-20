@@ -826,12 +826,13 @@ export default function CollectionItemsScreen() {
 		</View>
 		), [copiesForProgress, displayOwnedForProgress, exitUnappraisedMode, missingCounterAnim, missingItemsForProgress, palette.collectorTextMeta, palette.ivoryWhite, palette.pastelGold, palette.uiBadgeAccentText, palette.uiProgressEnd, palette.uiProgressStart, palette.uiProgressTrack, progressBarAnim, progressPulseAnim, resolvedCollectionTitle, totalItemsForProgress, unappraisedCountForHeader, unappraisedOnly]);
 
-	// Global rule: don't mount the header overlay until we know the final
-	// shape we want to render. We wait for the data to settle (so counters,
-	// progress bar and the unappraised flag are stable) before publishing,
-	// avoiding the visual flicker where the "normal" header briefly renders
-	// before being replaced by the actual one.
-	const headerOverlayReady = hasResolvedCollectionSetupState;
+	// Mount the overlay as soon as we have something to render (we always do
+	// — title comes from route params instantly). Counters and progress bar
+	// start at 0 and animate into their resolved values once the inventory
+	// view is ready. This avoids the previous "double mount" flicker where
+	// the default header rendered first and was then replaced by the
+	// overlay only after `hasResolvedCollectionSetupState` flipped to true.
+	const headerOverlayReady = true;
 	useHeaderOverlay({
 		ownerId: headerOwnerId,
 		content: headerOverlayReady ? collectionHeaderOverlay : null,

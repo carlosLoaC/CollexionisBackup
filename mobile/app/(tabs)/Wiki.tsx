@@ -290,7 +290,7 @@ export default function WikiScreen() {
 			header={suggestHeader}
 		>
 			{safeFeedRows.map((item) => (
-				<WikiActivityList key={item.Id} entry={item} />
+				<WikiActivityList key={item.Id} entry={item} onPress={openEntity} />
 			))}
 			{feedHasMore && safeFeedRows.length > 0 ? (
 				<Pressable

@@ -102,12 +102,32 @@ function formatAuditDate(entry: GovernanceAuditFeedEntry): string {
   });
 }
 
+function resolveWikiEntityType(entry: GovernanceAuditFeedEntry):
+  | 'collection'
+  | 'item'
+  | 'itemVersion'
+  | 'collectionTag'
+  | 'collectionType'
+  | 'publisher'
+  | null {
+  const t = String(entry.Suggestion?.EntityType || '').toUpperCase();
+  if (t === 'COLLECTION') return 'collection';
+  if (t === 'ITEM') return 'item';
+  if (t === 'ITEM_VERSION') return 'itemVersion';
+  if (t === 'COLLECTION_TAG') return 'collectionTag';
+  if (t === 'COLLECTION_TYPE') return 'collectionType';
+  if (t === 'PUBLISHER') return 'publisher';
+  return null;
+}
+
 export function WikiActivityList({
   entry,
+  onPress,
   onLongPress,
   delayLongPress,
 }: {
   entry: GovernanceAuditFeedEntry;
+  onPress?: (focus: { type: 'collection' | 'item' | 'itemVersion' | 'collectionTag' | 'collectionType' | 'publisher'; id: string }) => void;
   onLongPress?: (event: GestureResponderEvent) => void;
   delayLongPress?: number;
 }) {
@@ -138,9 +158,14 @@ export function WikiActivityList({
       : event.tone === 'negative' ? palette.destructive
       : palette.collectorAccent;
 
+  const wikiType = resolveWikiEntityType(entry);
+  const targetEntityId = String(entry.Suggestion?.EntityId || '').trim();
+  const canNavigate = Boolean(onPress && wikiType && targetEntityId);
+
   return (
     <TouchableOpacity
       activeOpacity={0.88}
+      onPress={canNavigate ? () => onPress!({ type: wikiType!, id: targetEntityId }) : undefined}
       onLongPress={onLongPress}
       delayLongPress={delayLongPress}
       style={[
@@ -159,23 +184,25 @@ export function WikiActivityList({
         style={StyleSheet.absoluteFillObject}
       />
 
-      <View style={[styles.contentRow, { padding: 10, gap: 12 }]}>
-        {/* Square media — fixed both axes so it never stretches. */}
+      <View style={[styles.contentRow, { gap: 12, minHeight: mediaSize }]}>
+        {/* Square media — same montage as Item.list / Collection.list:
+            mediaColumn is the direct square holder, image fills it edge to
+            edge, no extra inner radius/border around the image itself. */}
         <View
-          style={{
-            width: mediaSize,
-            height: mediaSize,
-            borderRadius: 12,
-            overflow: 'hidden',
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: withAlpha(palette.uiListBorder, 0.6),
-          }}
+          style={[
+            styles.mediaColumn,
+            {
+              width: mediaSize,
+              height: mediaSize,
+              borderWidth: 1,
+              borderColor: withAlpha(palette.uiListBorder, 0.6),
+            },
+          ]}
         >
           <BrandImage uri={mediaUrl} variant="thumbnail" style={StyleSheet.absoluteFillObject} />
         </View>
 
         <View style={[styles.infoColumn, { minHeight: mediaSize }]}>
-          {/* Top: kind chip + event status */}
           <View style={styles.headerRow}>
             <View
               style={[
@@ -262,12 +289,19 @@ const styles = StyleSheet.create({
   },
   contentRow: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'center',
+  },
+  mediaColumn: {
+    alignSelf: 'center',
+    position: 'relative',
+    overflow: 'hidden',
   },
   infoColumn: {
     flex: 1,
     justifyContent: 'space-between',
     gap: 6,
+    paddingVertical: 8,
+    paddingRight: 12,
   },
   headerRow: {
     flexDirection: 'row',
