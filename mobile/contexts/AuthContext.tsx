@@ -17,6 +17,8 @@ import { InteractionManager, Platform } from 'react-native';
 import { startLiveLocationSync, stopLiveLocationSync } from '../utils/location-sync';
 import { detectDefaultCurrency, detectDeviceLanguageCode, detectDeviceRegionCode } from '../utils/locale-currency';
 import { clearAuthToken, getAuthToken, setAuthToken } from '../utils/token-storage';
+import { analytics } from '../utils/analytics';
+import { tryClaimPioneer } from '../utils/pioneer-claim';
 
 interface User {
 	id: string;
@@ -632,6 +634,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			// preference. This eliminates the USD-default footgun for new users
 			// outside the US.
 			void seedLocaleDefaultsIntoProfile(authUserId).catch(() => null);
+
+			// Analytics + pioneer auto-claim. Both are fire-and-forget and never
+			// block the auth path. Pioneer claim is idempotent (local flag +
+			// server email unique constraint), so retries on every login are safe.
+			analytics.identify(resolvedActorId, { email: authEmail ?? null, role });
+			analytics.setUser({
+				role,
+				organizationId: loginOrgId,
+				membershipRole: loginMemberRole,
+				emailConfirmed,
+			});
+			analytics.track('login_succeeded', { role });
+			void tryClaimPioneer({ email: authEmail ?? '', source: 'mobile-login' });
+
 			setLoading(false);
 			return { success: true };
 		} catch (error: any) {
@@ -654,6 +670,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			clearRuntimeSession();
 			await clearPersistedSession();
 			await AsyncStorage.multiRemove([REMEMBER_KEY, USER_KEY]);
+			analytics.track('logout');
+			analytics.reset();
 			// Local-first inventory state belongs to the actor; on logout it
 			// must be cleared so the next user starts from a fresh slate and
 			// queued mutations cannot be re-attributed.
@@ -684,17 +702,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 	const createAccount = async (email: string, password: string, username?: string, displayName?: string) => {
 		try {
 			const normalizedEmail = email.trim().toLowerCase();
+			analytics.track('signup_started');
 			await authApi.register({
 				email: normalizedEmail,
 				password,
 				...(username && { username }),
 				...(displayName && { displayName }),
 			});
+			analytics.track('signup_completed');
 			return { success: true };
 		} catch (error: any) {
 			// Anti-cold-start: if a previous retry already created the account,
 			// the server now answers "already exists" — treat it as success.
 			if (isAlreadyExistsError(error)) {
+				analytics.track('signup_completed', { idempotent: true });
 				return { success: true };
 			}
 			return { success: false, error: error.message || 'Error de conexión' };
@@ -804,6 +825,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 							hasOrgContext: !!verifyOrgId,
 						});
 					}
+
+					// Analytics + pioneer auto-claim on first successful verify.
+					// The first Play closed-testing cohort is exactly the pioneer
+					// population we want tagged for retention analysis. Fire-and-
+					// forget; local idempotency flag prevents repeats.
+					analytics.identify(resolvedActorId, { email: authEmail ?? null, role });
+					analytics.setUser({
+						role,
+						organizationId: verifyOrgId,
+						membershipRole: verifyMemberRole,
+						emailConfirmed,
+					});
+					analytics.track('verify_email_succeeded', { isOrgMember });
+					void tryClaimPioneer({ email: authEmail ?? '', source: 'mobile-signup-verify' });
 				} else {
 					hydrationFailureReason = 'actor_not_resolved';
 				}
