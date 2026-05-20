@@ -5,7 +5,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { billingApi } from '@collexionis/lib';
 import type { BillingPlanInfo, BillingTokenBalance, BillingTokenTransaction } from '@collexionis/lib';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { analytics } from '@/utils/analytics';
+
+// Sandbox flag for closed-testing: when true, upgrade CTAs are disabled
+// and shown as "Modo prueba" to avoid real-money flow during beta. Flip to
+// 'false' once Stripe live is wired and we are ready to monetize.
+const BILLING_SANDBOX = String(process.env.EXPO_PUBLIC_BILLING_SANDBOX ?? 'true').toLowerCase() !== 'false';
+const CHECKOUT_SUCCESS_URL = process.env.EXPO_PUBLIC_BILLING_SUCCESS_URL || 'https://collexionis.com/billing/success';
+const CHECKOUT_CANCEL_URL = process.env.EXPO_PUBLIC_BILLING_CANCEL_URL || 'https://collexionis.com/billing/cancel';
 
 export default function Screen() {
 	const { user } = useAuth();
@@ -49,6 +57,33 @@ export default function Screen() {
 		void load('initial');
 	}, [load]);
 
+	const openCheckout = useCallback(
+		async (plan: 'PLUS' | 'PRO', interval: 'month' | 'year') => {
+			analytics.track('tokens_purchase_started', { plan, interval, sandbox: BILLING_SANDBOX });
+			if (BILLING_SANDBOX) {
+				Alert.alert(
+					'Modo prueba',
+					'Estamos en beta cerrada. La compra real se habilitará al pasar a producción. Tu interés ya quedó registrado.',
+				);
+				return;
+			}
+			try {
+				const session = await billingApi.createCheckout(
+					plan as any,
+					interval,
+					CHECKOUT_SUCCESS_URL,
+					CHECKOUT_CANCEL_URL,
+				);
+				if (session?.url) {
+					await Linking.openURL(session.url);
+				}
+			} catch (e) {
+				Alert.alert('No se pudo iniciar el pago', e instanceof Error ? e.message : 'Intenta de nuevo en un momento.');
+			}
+		},
+		[],
+	);
+
 	const resolvedPlan = plan?.subscriptionPlan ?? 'FREE';
 	const planChipIcon: 'rocket' | 'diamond' | 'planet' = resolvedPlan === 'PRO' ? 'rocket' : resolvedPlan === 'PLUS' ? 'diamond' : 'planet';
 	const planChipTone = resolvedPlan === 'PRO' ? 'success' : resolvedPlan === 'PLUS' ? 'cta' : 'info';
@@ -84,6 +119,34 @@ export default function Screen() {
 					<ThemedText style={styles.cardValue}>{plan.config.monthlyTokenGrant} tokens</ThemedText>
 				</View>
 			) : null}
+
+			{/* Upgrade CTAs — Plan Maestro 2026. Hidden behind BILLING_SANDBOX
+			    until Stripe live is wired; the CTA still emits analytics so we
+			    can measure intent during the closed-testing cohort. */}
+			<View style={styles.ctaGroup}>
+				{BILLING_SANDBOX ? (
+					<View style={styles.sandboxPill}>
+						<ThemedText style={styles.sandboxPillText}>MODO PRUEBA · BETA</ThemedText>
+					</View>
+				) : null}
+				{resolvedPlan !== 'PRO' ? (
+					<Pressable
+						style={({ pressed }) => [styles.ctaPrimary, pressed && styles.ctaPressed]}
+						onPress={() => void openCheckout('PRO', 'month')}
+					>
+						<ThemedText style={styles.ctaPrimaryText}>Mejorar a PRO</ThemedText>
+						<ThemedText style={styles.ctaSubText}>Tokens mensuales + ventajas de coleccionista</ThemedText>
+					</Pressable>
+				) : null}
+				{resolvedPlan === 'FREE' ? (
+					<Pressable
+						style={({ pressed }) => [styles.ctaSecondary, pressed && styles.ctaPressed]}
+						onPress={() => void openCheckout('PLUS', 'month')}
+					>
+						<ThemedText style={styles.ctaSecondaryText}>Probar PLUS</ThemedText>
+					</Pressable>
+				) : null}
+			</View>
 
 			{history.length > 0 ? (
 				<View style={styles.ledger}>
@@ -205,5 +268,61 @@ const styles = StyleSheet.create({
 		color: Colors.petrolio.textSecondary,
 		opacity: 0.75,
 		marginBottom: 8,
+	},
+	ctaGroup: {
+		marginTop: 6,
+		marginBottom: 14,
+		gap: 10,
+	},
+	sandboxPill: {
+		alignSelf: 'flex-start',
+		paddingHorizontal: 10,
+		paddingVertical: 4,
+		borderRadius: 999,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: withAlpha(Colors.petrolio.accentGold, 0.5),
+		backgroundColor: withAlpha(Colors.petrolio.accentGold, 0.08),
+	},
+	sandboxPillText: {
+		fontSize: 9.5,
+		letterSpacing: 1.6,
+		fontWeight: '700',
+		color: Colors.petrolio.accentGold,
+	},
+	ctaPrimary: {
+		borderRadius: 14,
+		paddingVertical: 16,
+		paddingHorizontal: 18,
+		backgroundColor: withAlpha(Colors.petrolio.accentGold, 0.18),
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: withAlpha(Colors.petrolio.accentGold, 0.55),
+		gap: 4,
+	},
+	ctaPrimaryText: {
+		fontFamily: Fonts.serif,
+		fontSize: 17,
+		color: Colors.petrolio.ivoryWhite,
+		letterSpacing: 0.3,
+	},
+	ctaSubText: {
+		fontSize: 11,
+		color: Colors.petrolio.textSecondary,
+		opacity: 0.85,
+		letterSpacing: 0.2,
+	},
+	ctaSecondary: {
+		borderRadius: 14,
+		paddingVertical: 12,
+		paddingHorizontal: 18,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: withAlpha(Colors.petrolio.ivoryWhite, 0.18),
+	},
+	ctaSecondaryText: {
+		fontSize: 13,
+		color: Colors.petrolio.ivoryWhite,
+		letterSpacing: 0.3,
+	},
+	ctaPressed: {
+		opacity: 0.7,
 	},
 });
