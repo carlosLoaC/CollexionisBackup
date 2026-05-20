@@ -27,6 +27,11 @@ const structuredData = {
 				height: 512,
 			},
 			description: seoDescription,
+			sameAs: [
+				'https://www.facebook.com/profile.php?id=61576561630769',
+				'https://www.instagram.com/collexionisapp/',
+				'https://www.tiktok.com/@collexionisapp',
+			],
 		},
 		{
 			'@type': 'WebSite',
