@@ -4,7 +4,8 @@ import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { CachedImage } from '../ui/CachedImage';
 
 export interface MyShowcaseCollectionListProps {
   id: string;
@@ -82,7 +83,7 @@ export function MyShowcaseCollectionList({
       <Pressable onPress={onToggle} style={[styles.contentRow, { gap: Math.round(10 * scale), minHeight: mediaWidth }]}>
         <View style={[styles.mediaColumn, { width: mediaWidth, height: mediaWidth }]}>
           {imageUrl ? (
-            <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+            <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
           ) : (
             <View style={[styles.imageFallback, { backgroundColor: withAlpha(palette.uiListHover, 0.4) }]}>
               <Text style={[styles.imageFallbackText, { color: palette.textSecondary }]}>IMG</Text>

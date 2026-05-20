@@ -30,6 +30,7 @@
     "render:sync:env:deploy": "node scripts/render-sync-env.mjs --deploy",
     "render:cost:guard": "node scripts/render-cost-guard.mjs",
     "render:cost:guard:apply": "node scripts/render-cost-guard.mjs --apply",
+    "seed:campaign-posts": "node scripts/seed-collexionis-campaign-posts.mjs",
     "guard:architecture": "node scripts/architecture-guard.mjs",
     "guard:reliability": "node scripts/reliability-guard.mjs",
     "guard:security": "node scripts/security-guard.mjs",

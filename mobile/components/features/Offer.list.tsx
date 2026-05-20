@@ -5,7 +5,8 @@ import { Fonts, withAlpha } from '@/constants/globals';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { CachedImage } from '../ui/CachedImage';
 
 export interface OfferListProps {
   id: string;
@@ -120,7 +121,7 @@ export function OfferList({
       >
       <View style={[styles.mediaColumn, { width: mediaWidth, height: mediaWidth }]}>
         {targetImageUrl ? (
-          <Image source={{ uri: targetImageUrl }} style={styles.image} resizeMode="cover" />
+          <CachedImage source={{ uri: targetImageUrl }} style={styles.image} resizeMode="cover" />
         ) : (
           <View style={[styles.imageFallback, { backgroundColor: withAlpha(palette.uiListHover, 0.4) }]}>
             <Text style={[styles.imageFallbackText, { color: palette.textSecondary }]}>IMG</Text>

@@ -3,7 +3,8 @@ import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { withAlpha } from '@/constants/globals';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemePalette } from '@/hooks/use-theme-palette';
-import { Image, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { CachedImage } from '../ui/CachedImage';
 
 type SearchResultRowProps = {
   title: string;
@@ -77,7 +78,7 @@ export function SearchResultRow({
           ]}
         >
           {imageUrl ? (
-            <Image source={{ uri: imageUrl }} style={[styles.image, { borderRadius: mediaRadius }]} resizeMode="cover" />
+            <CachedImage source={{ uri: imageUrl }} style={[styles.image, { borderRadius: mediaRadius }]} resizeMode="cover" />
           ) : (
             <View style={[styles.placeholder, { borderRadius: mediaRadius, backgroundColor: withAlpha(palette.obsidianBlack, 0.42) }]}>
               <Text style={[styles.placeholderText, { color: palette.textSecondary }]} numberOfLines={1}>
