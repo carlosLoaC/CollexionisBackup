@@ -2,6 +2,7 @@ import { formatPublisherYearLine, getCardInfoSlotGap, getFeatureCardMetrics } fr
 import { getStandardCardLayoutContract } from '@/components/features/card-standard';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -240,7 +241,7 @@ export function CollectionCard({
 
       <View style={[styles.imageContainer, { height: imageHeight }]}>
         {imageUrl ? (
-          <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+          <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
         ) : (
           <View style={[styles.imagePlaceholder, { backgroundColor: withAlpha(palette.uiCardOverlay, 0.75) }]}>
             <Text style={[styles.placeholderText, { color: palette.uiMeta }]}>Sin imagen</Text>

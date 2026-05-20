@@ -11,6 +11,7 @@ import { WishlistTrackerButton } from '@/components/features/WishlistTracker.but
 import { InspectorActionsRow } from '@/components/inspectors/InspectorActionsRow';
 import { TransferFlowSheet } from '@/components/inspectors/TransferFlowSheet';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { InspectorImageMorphContent, type MorphSlide } from '@/components/ui/InspectorImageMorphContent';
 import { LocalLoadingOverlay } from '@/components/ui/LocalLoadingOverlay';
 import { Fonts, withAlpha } from '@/constants/globals';
@@ -770,7 +771,7 @@ export function ItemInspector({
               }}
             >
               {activeSlideUrl ? (
-                <Image source={{ uri: activeSlideUrl }} style={styles.headerImage} resizeMode="cover" />
+                <CachedImage source={{ uri: activeSlideUrl }} style={styles.headerImage} resizeMode="cover" />
               ) : (
                 <View style={[styles.headerPlaceholder, { backgroundColor: withAlpha(palette.obsidianBlack, 0.9) }]}>
                   <TouchableOpacity

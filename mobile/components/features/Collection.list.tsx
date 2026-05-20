@@ -2,6 +2,7 @@ import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } fro
 import { getStandardListLayoutContract } from '@/components/features/card-standard';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { CachedImage } from '@/components/ui/CachedImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import React, { useEffect, useRef, useState } from 'react';
@@ -187,7 +188,7 @@ export function CollectionList({
         <View style={[styles.mediaColumn, { width: mediaWidth, height: mediaWidth }]}>
           {imageUrl ? (
             <>
-              <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+              <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
               <View style={[styles.mediaOverlay, { backgroundColor: withAlpha(palette.obsidianBlack, 0.18) }]} />
             </>
           ) : (
