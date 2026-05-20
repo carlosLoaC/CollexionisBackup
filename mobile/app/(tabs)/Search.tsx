@@ -141,7 +141,6 @@ export default function SearchScreen() {
 	const router = useRouter();
 	const searchBarReserve = 56;
 	const { user, actorId } = useAuth();
-	void user;
 	const canAddToInventory = Boolean(actorId);
 	const { preferredCurrency } = useCurrencyRates(user?.authUserId || user?.id || null);
 	const { contentTopInset, menuHeight, screenHeight } = useTabLayer();
@@ -174,7 +173,6 @@ export default function SearchScreen() {
 		: menuHeight + Math.max(8, insets.bottom);
 	const topListInset = getGlobalTabPreContentInset(contentTopInset, screenHeight);
 	const horizontalGutter = Math.max(12, responsive.gutter);
-	void horizontalGutter;
 
 	const resolveKeyboardInsetBottom = useCallback((event?: KeyboardEvent): number => {
 		const end = event?.endCoordinates;
@@ -869,13 +867,6 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 16,
 		paddingBottom: 140,
 		gap: 12,
-	},
-	loadingRow: {
-		flexDirection: 'row',
-		alignItems: 'center',
-		gap: 8,
-		marginHorizontal: 16,
-		marginBottom: 12,
 	},
 	loadingMoreRow: {
 		flexDirection: 'row',
