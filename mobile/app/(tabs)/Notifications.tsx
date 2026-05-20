@@ -2,16 +2,15 @@ import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { resolveNotificationNavigation } from '@/utils/notification-navigation';
 import { emitNotificationsRefresh, subscribeNotificationsRefresh } from '@/utils/notifications-refresh-events';
 import { GovernanceNotification, notificationsApi } from '@collexionis/lib';
-import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { NotificationsList } from '@/components/features/Notifications.list';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
+import { useI18n } from '@/contexts/I18nContext';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { useThemePalette } from '@/hooks/use-theme-palette';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, StyleSheet, View } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 
@@ -30,9 +29,9 @@ export default function NotificationsScreen() {
   const palette = useThemePalette();
   const responsive = useCollectorResponsive();
   const router = useRouter();
+  const { t } = useI18n();
   const { actorId, user } = useAuth();
   const resolvedActorId = actorId || user?.actorId || null;
-  const notificationsWelcome = useTabWelcomeContent('Notifications');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,6 +41,17 @@ export default function NotificationsScreen() {
   const swipeRowsRef = useRef<Record<string, Swipeable | null>>({});
   const loadSequenceRef = useRef(0);
   const slideAnimationsRef = useRef<Record<string, Animated.Value>>({});
+  const isMountedRef = useRef(true);
+
+  // Unmount guard: every async setState path must check this before applying state.
+  // The loadSequenceRef already handles race conditions between concurrent loads;
+  // this ref handles the case where the component unmounts mid-request.
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const getSlideAnim = useCallback((id: string) => {
     if (!slideAnimationsRef.current[id]) {
@@ -77,8 +87,8 @@ export default function NotificationsScreen() {
     const loadId = ++loadSequenceRef.current;
 
     if (!resolvedActorId) {
-      if (loadId === loadSequenceRef.current) {
-        setError('No se detectó actor autenticado para cargar notificaciones.');
+      if (loadId === loadSequenceRef.current && isMountedRef.current) {
+        setError(t('notifications.error.noActor'));
         setLoading(false);
         setRefreshing(false);
       }
@@ -93,36 +103,20 @@ export default function NotificationsScreen() {
       const response = await notificationsApi.listMyNotifications({ page: 1, limit: 50 });
       const nextRows = mergeUniqueById(response.data);
 
-      if (process.env.NODE_ENV === 'development') {
-        console.log('[NotificationsTab] loaded rows', {
-          actorId: resolvedActorId,
-          mode,
-          total: nextRows.length,
-        });
-      }
-
-      if (loadId === loadSequenceRef.current) {
+      if (loadId === loadSequenceRef.current && isMountedRef.current) {
         setRows(nextRows);
       }
     } catch (e) {
-      if (process.env.NODE_ENV === 'development') {
-        console.log('[NotificationsTab] load error', {
-          actorId: resolvedActorId,
-          mode,
-          message: e instanceof Error ? e.message : String(e),
-        });
-      }
-
-      if (loadId === loadSequenceRef.current) {
-        setError(e instanceof Error ? e.message : 'No se pudieron cargar notificaciones');
+      if (loadId === loadSequenceRef.current && isMountedRef.current) {
+        setError(e instanceof Error ? e.message : t('notifications.error.loadFailed'));
       }
     } finally {
-      if (loadId === loadSequenceRef.current) {
+      if (loadId === loadSequenceRef.current && isMountedRef.current) {
         if (mode === 'initial') setLoading(false);
         setRefreshing(false);
       }
     }
-  }, [resolvedActorId]);
+  }, [resolvedActorId, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -145,6 +139,18 @@ export default function NotificationsScreen() {
     };
 
     return [...unread.sort(sortByRecency), ...opened.sort(sortByRecency)];
+  }, [rows]);
+
+  // GC for per-row refs/animations: any id that left the list is purged so
+  // sessions with many incoming/dismissed notifications cannot leak memory.
+  useEffect(() => {
+    const liveIds = new Set(rows.map((r) => r.id));
+    for (const key of Object.keys(slideAnimationsRef.current)) {
+      if (!liveIds.has(key)) delete slideAnimationsRef.current[key];
+    }
+    for (const key of Object.keys(swipeRowsRef.current)) {
+      if (!liveIds.has(key)) delete swipeRowsRef.current[key];
+    }
   }, [rows]);
 
   const markAsRead = useCallback(
@@ -172,11 +178,11 @@ export default function NotificationsScreen() {
               : item,
           ),
         );
-        setError(e instanceof Error ? e.message : 'No fue posible marcar la notificacion como leida');
+        setError(e instanceof Error ? e.message : t('notifications.error.markReadFailed'));
         return false;
       }
     },
-    [],
+    [t],
   );
 
   const openNotification = useCallback(
@@ -194,7 +200,7 @@ export default function NotificationsScreen() {
 
         router.push(target.pathname as never);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'No fue posible abrir la notificacion');
+        setError(e instanceof Error ? e.message : t('notifications.error.openFailed'));
       } finally {
         setBusyId(null);
       }
@@ -259,11 +265,11 @@ export default function NotificationsScreen() {
           />
         </Animated.View>
         <Animated.View style={{ opacity: labelOpacity }}>
-          <ThemedText style={[styles.swipeActionText, { color: palette.accentGold }]}>Marcar leida</ThemedText>
+          <ThemedText style={[styles.swipeActionText, { color: palette.accentGold }]}>{t('notifications.swipe.markRead')}</ThemedText>
         </Animated.View>
       </Animated.View>
     );
-  }, [palette.accentGold, responsive.gutter]);
+  }, [palette.accentGold, responsive.gutter, t]);
 
   return (
     <ApiDataTab
@@ -277,14 +283,14 @@ export default function NotificationsScreen() {
           {
             key: 'unread',
             icon: 'notifications',
-            label: 'Sin leer',
+            label: t('notifications.chip.unread'),
             value: orderedRows.filter((e) => e.status === 'UNREAD').length,
             tone: 'warn',
           },
           {
             key: 'total',
             icon: 'mail',
-            label: 'Total',
+            label: t('notifications.chip.total'),
             value: orderedRows.length,
             tone: 'info',
           },

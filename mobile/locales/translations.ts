@@ -375,6 +375,16 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 		ads: {
 			sponsoredLabel: 'Espacio patrocinado',
 		},
+		notifications: {
+			chip: { unread: 'Sin leer', total: 'Total' },
+			swipe: { markRead: 'Marcar leída' },
+			error: {
+				noActor: 'No se detectó actor autenticado para cargar notificaciones.',
+				loadFailed: 'No se pudieron cargar notificaciones.',
+				markReadFailed: 'No fue posible marcar la notificación como leída.',
+				openFailed: 'No fue posible abrir la notificación.',
+			},
+		},
 		menu: {
 			items: {
 				Library: 'Biblioteca',
@@ -1292,6 +1302,16 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 		ads: {
 			sponsoredLabel: 'Sponsored slot',
 		},
+		notifications: {
+			chip: { unread: 'Unread', total: 'Total' },
+			swipe: { markRead: 'Mark as read' },
+			error: {
+				noActor: 'No authenticated actor detected to load notifications.',
+				loadFailed: "We couldn't load notifications.",
+				markReadFailed: "We couldn't mark the notification as read.",
+				openFailed: "We couldn't open the notification.",
+			},
+		},
 		menu: {
 			items: {
 				Library: 'Library',
@@ -2180,6 +2200,16 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 		},
 		ads: {
 			sponsoredLabel: 'Espaço patrocinado',
+		},
+		notifications: {
+			chip: { unread: 'Não lidas', total: 'Total' },
+			swipe: { markRead: 'Marcar como lida' },
+			error: {
+				noActor: 'Nenhum ator autenticado detectado para carregar notificações.',
+				loadFailed: 'Não foi possível carregar notificações.',
+				markReadFailed: 'Não foi possível marcar a notificação como lida.',
+				openFailed: 'Não foi possível abrir a notificação.',
+			},
 		},
 		menu: {
 			items: {
