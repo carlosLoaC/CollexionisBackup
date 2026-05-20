@@ -386,6 +386,21 @@ export class CollectionService {
       actorId: userId ?? null,
     });
 
+    // Marketing auto-publication: announce the new collection on the home feed.
+    // Only when the collection is publicly visible (APPROVED) — never announce
+    // pending or rejected entries. Fire-and-forget so a slow social store never
+    // blocks collection creation. Uses a Collexionis-branded SystemPost (avatar
+    // is rendered locally on mobile from the bundle, so this adds zero egress).
+    if (creationState.status === SuggestionStatus.APPROVED) {
+      void this.publishCollectionLaunchSystemPost({
+        collectionId: collection.id,
+        collectionName: collection.name,
+        collectionYear: (collection as any).year ?? null,
+        collectionImageUrl: (collection as any).imageUrl ?? (collection as any).thumbnailUrl ?? null,
+        publisherName: publisher.name,
+      });
+    }
+
     // Si tiene totalItems > 0, crear items automáticamente
     if (data.TotalItems && data.TotalItems > 0) {
       this.logger.log(`[Collection Create] Creating ${data.TotalItems} items for collection ${collection.id}`);
@@ -1092,6 +1107,71 @@ export class CollectionService {
       .replace(/\s+/g, '-')
       .replace(/[^\w-]/g, '')
       .replace(/-+/g, '-');
+  }
+
+  /**
+   * Marketing auto-publication on collection launch.
+   *
+   * Drops a Collexionis-branded SystemPost on the home feed announcing that a
+   * new collection is now catalogable in the app. Tone is inspirational and
+   * informative: explicitly invites collectors to log what they have, mark
+   * what they need, and connect with others on the same journey.
+   *
+   * Idempotent by `relatedCollectionId + templateKey` so accidental double
+   * calls (e.g. wiki edits that flip APPROVED state) never produce duplicates.
+   * Fire-and-forget at the call site — never block collection creation on a
+   * social store hiccup.
+   */
+  private async publishCollectionLaunchSystemPost(args: {
+    collectionId: string;
+    collectionName: string;
+    collectionYear: number | null;
+    collectionImageUrl: string | null;
+    publisherName: string;
+  }): Promise<void> {
+    const TEMPLATE_KEY = 'collection.launch.announcement';
+    try {
+      const existing = await this.prisma.systemPost.findFirst({
+        where: {
+          templateKey: TEMPLATE_KEY,
+          relatedCollectionId: args.collectionId,
+        },
+        select: { id: true },
+      });
+      if (existing) return;
+
+      const yearSuffix = args.collectionYear ? ` (${args.collectionYear})` : '';
+      const title = `¡${args.collectionName} ya está en Collexionis!`;
+      const renderedBody =
+        `Acabamos de habilitar ${args.collectionName}${yearSuffix} de ${args.publisherName} en Collexionis. ` +
+        `Ahora puedes catalogar lo que tienes, marcar lo que te falta y conectar con coleccionistas ` +
+        `que están armando esta misma historia. Tu colección merece estar viva. ¡Empieza hoy!`;
+
+      await this.prisma.systemPost.create({
+        data: {
+          templateKey: TEMPLATE_KEY,
+          templateData: {
+            distributionBucket: 'relevance',
+            rankingSeedScore: 0.88,
+            collectionId: args.collectionId,
+            publisherName: args.publisherName,
+            ctaKey: 'collection.launch.cta.start',
+          },
+          relatedCollectionId: args.collectionId,
+          title,
+          renderedBody,
+          imageUrl: args.collectionImageUrl ?? null,
+        },
+      });
+
+      this.logger.log(
+        `publishCollectionLaunchSystemPost: announced collection=${args.collectionId} name="${args.collectionName}"`,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `publishCollectionLaunchSystemPost failed for collection=${args.collectionId}: ${String(error)}`,
+      );
+    }
   }
 
   private async syncCollectionCatalogImages(collectionId: string, data: any): Promise<void> {

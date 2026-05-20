@@ -54,6 +54,9 @@ export interface HomeFeedCardSystemEvent extends HomeFeedCardBase {
     title?: string | null;
     renderedBody: string;
     severity?: string;
+    imageUrl?: string | null;
+    ctaLabel?: string | null;
+    templateKey?: string;
   };
 }
 

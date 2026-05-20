@@ -109,6 +109,8 @@ export class FeedService {
         payload: {
           title: systemPost.title ?? null,
           content: systemPost.renderedBody,
+          renderedBody: systemPost.renderedBody,
+          imageUrl: systemPost.imageUrl ?? null,
           templateKey: systemPost.templateKey,
           targetActorId: systemPost.targetActorId,
           rankingSeedScore,

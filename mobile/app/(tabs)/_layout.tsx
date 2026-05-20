@@ -45,7 +45,15 @@ function TabsLayoutInner() {
   const palette = useThemePalette();
   const { user } = useAuth();
   const { t } = useI18n();
-  const role = user?.role ?? Role.COLLECTOR;
+
+  // COLLECTOR-only beta mode: until we ship Seller/Commerce/Company/System
+  // flows to Play, the mobile app must look and behave as a collector-only
+  // product. This avoids leaking admin/business surfaces to closed-testing
+  // users and removes any risk of Play review rejection due to internal
+  // tooling visible in the menu. Flip EXPO_PUBLIC_MOBILE_ONLY_COLLECTOR=false
+  // to unlock the full role matrix once those surfaces are production-ready.
+  const COLLECTOR_ONLY_MODE = process.env.EXPO_PUBLIC_MOBILE_ONLY_COLLECTOR !== 'false';
+  const role = COLLECTOR_ONLY_MODE ? Role.COLLECTOR : (user?.role ?? Role.COLLECTOR);
 
   // Obtener los items del menú para el rol actual
   const menuItems = useMemo(() => getMenuItemsForRole(role), [role]);

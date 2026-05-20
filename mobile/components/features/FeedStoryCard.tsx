@@ -3,7 +3,10 @@ import { useI18n } from '@/contexts/I18nContext';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import type { HomeFeedCard } from '@collexionis/lib';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+
+const COLLEXIONIS_AVATAR: ImageSourcePropType = require('@/assets/images/logo-cx.transparent.png');
+const COLLEXIONIS_AUTHOR_NAME = 'Collexionis';
 
 /**
  * Full-screen feed item (Reels/TikTok pattern).
@@ -84,7 +87,9 @@ export function FeedStoryCard({ card, width, height, onCtaPress }: Props) {
             },
           ]}
         >
-          {meta.avatarUrl ? (
+          {meta.avatarSource ? (
+            <Image source={meta.avatarSource} style={styles.avatar} />
+          ) : meta.avatarUrl ? (
             <Image source={{ uri: meta.avatarUrl }} style={styles.avatar} />
           ) : (
             <View style={[styles.avatar, { backgroundColor: withAlpha(palette.primary, 0.6) }]}>
@@ -142,6 +147,8 @@ export function FeedStoryCard({ card, width, height, onCtaPress }: Props) {
 
 type CardMeta = {
   imageUrl?: string | null;
+  /** Local require() source preferred over remote URL when present (zero egress). */
+  avatarSource?: ImageSourcePropType;
   avatarUrl?: string | null;
   authorName: string;
   kindLabel?: string;
@@ -168,12 +175,13 @@ function resolveCardMeta(
   if (card.type === 'SYSTEM_EVENT') {
     const p = card.payload;
     return {
-      imageUrl: null,
-      avatarUrl: null,
-      authorName: 'Collexionis',
+      imageUrl: p.imageUrl ?? null,
+      avatarSource: COLLEXIONIS_AVATAR,
+      authorName: COLLEXIONIS_AUTHOR_NAME,
       kindLabel: t('home.feedSystemEvent'),
       title: p.title ?? null,
       body: p.renderedBody,
+      ctaLabel: p.ctaLabel ?? null,
     };
   }
   if (card.type === 'SPONSORED_AD') {
