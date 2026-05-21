@@ -1,23 +1,21 @@
 import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { getStandardListLayoutContract } from '@/components/features/card-standard';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
+import { buildListMarkerMetrics, getDefaultBrushColors, ListBrushMarker } from '@/components/features/ListBrushMarker';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { BrandImage } from '@/components/ui/BrandImage';
-import { CachedImage } from '@/components/ui/CachedImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     Animated,
     GestureResponderEvent,
-    Image,
     StyleSheet,
     Text,
     TouchableOpacity,
     useWindowDimensions,
     View
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 export interface CollectionListProps {
   id: string;
@@ -161,22 +159,16 @@ export function CollectionList({
   const titleBlockMinHeight = metrics.titleBlockMinHeight;
   const tagSize = metrics.tagSize;
   const metaSize = metrics.metaSize;
-  const totalSize = metrics.tagSize;
   const markerFontSize = Math.round((isXs ? 7 : isSm ? 8 : 9) * scale);
   const markerTextValue = String(nickname || '').slice(0, 10);
-  const markerLineHeight = Math.max(markerFontSize + 2, Math.round(markerFontSize * 1.1));
-  const markerPadX = Math.max(6, Math.round(7 * scale));
-  const markerBrushHeight = Math.max(30, Math.round(markerLineHeight + 10 * scale));
-  const markerTenCharsSlotWidth = Math.round(markerFontSize * 0.58 * 10 + markerPadX * 2);
-  // Keep it visibly elongated and anchored to the full right edge of the image.
-  const markerBrushWidth = Math.max(markerTenCharsSlotWidth, Math.round(mediaWidth * 0.84));
-  const markerStrokeWidth = Math.max(2.4, 2.4 * scale);
-  const markerTop = Math.max(6, Math.round(8 * scale));
-  const markerLeft = 0;
-  const markerTextOffsetY = -2;
+  const markerMetricsBase = buildListMarkerMetrics(mediaWidth, markerFontSize);
+  // Slightly wider than the base metric so 10-char nicknames stay airy,
+  // while still occupying less image than before.
+  const markerWidth = Math.max(52, Math.min(Math.round(markerMetricsBase.brushWidth * 1.18), 92));
+  const markerColors = getDefaultBrushColors(palette.card, palette.uiBadgeAccentText);
   const clampedProgress = Math.max(0, Math.min(100, displayProgress));
   const progressBarWidth = Math.max(28, Math.round(rightBlockWidth * 0.72));
-  const percentLabel = `${Math.round(displayProgress)}%`;
+  const percentValue = Math.round(displayProgress);
   const markerLabel = markerTextValue;
 
   return (
@@ -209,63 +201,20 @@ export function CollectionList({
       <CardFinish variant="row" glintInset={mediaWidth + metrics.rowGap} />
       <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaWidth }]}>
         <View style={[styles.mediaColumn, { width: mediaWidth, height: mediaWidth }]}>
-          {imageUrl ? (
-            <>
-              <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
-              <View style={[styles.mediaOverlay, { backgroundColor: withAlpha(palette.obsidianBlack, 0.18) }]} />
-            </>
-          ) : (
-            <BrandImage uri={null} variant="thumbnail" style={StyleSheet.absoluteFillObject} />
-          )}
+          <BrandImage uri={imageUrl || null} variant="thumbnail" style={StyleSheet.absoluteFillObject} />
+          <View style={[styles.mediaOverlay, { backgroundColor: withAlpha(palette.obsidianBlack, imageUrl ? 0.18 : 0.08) }]} />
 
           {markerLabel ? (
-            <View style={[styles.markerAnchor, { top: markerTop, left: markerLeft }]}>
-              <View style={[styles.markerBrush, { width: markerBrushWidth, minHeight: markerBrushHeight }]}>
-                <Svg style={[styles.markerSvg, styles.markerSvgMirrored]} viewBox="0 0 300 80" preserveAspectRatio="none">
-                  <Path
-                    d="M10 30 C 16 22, 26 18, 38 20 L 248 20 C 266 20, 279 23, 292 28 L 292 42 C 279 47, 266 50, 248 50 L 40 50 C 27 53, 18 50, 10 43 C 6 39, 6 34, 10 30 Z"
-                    fill={withAlpha(palette.uiBadgeAccentText, 0.92)}
-                  />
-                  <Path
-                    d="M20 22 C 48 15, 76 24, 106 19 C 136 14, 168 24, 200 19 C 226 16, 252 21, 282 26"
-                    stroke={withAlpha(palette.uiBadgeAccentText, 0.68)}
-                    strokeWidth={markerStrokeWidth}
-                    strokeLinecap="round"
-                    fill="none"
-                  />
-                  <Path
-                    d="M18 55 C 48 63, 78 52, 108 58 C 138 64, 170 53, 202 58 C 228 61, 254 56, 282 50"
-                    stroke={withAlpha(palette.uiBadgeAccentText, 0.7)}
-                    strokeWidth={markerStrokeWidth}
-                    strokeLinecap="round"
-                    fill="none"
-                  />
-                </Svg>
-                <View
-                  style={[
-                    styles.markerTextCenter,
-                    { width: markerTenCharsSlotWidth, transform: [{ translateY: markerTextOffsetY }] },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.markerText,
-                      {
-                        color: palette.card,
-                        fontSize: markerFontSize,
-                        lineHeight: markerLineHeight,
-                      },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.78}
-                    ellipsizeMode="clip"
-                  >
-                    {markerLabel}
-                  </Text>
-                </View>
-              </View>
-            </View>
+            <ListBrushMarker
+              label={markerLabel}
+              textColor={markerColors.textColor}
+              brushColor={markerColors.brushColor}
+              strokeColor={markerColors.strokeColor}
+              fontSize={markerFontSize}
+              lineHeight={markerMetricsBase.lineHeight}
+              width={markerWidth}
+              height={markerWidth}
+            />
           ) : null}
         </View>
 
@@ -324,22 +273,35 @@ export function CollectionList({
             },
           ]}
         >
-          {/* Porcentaje grande, dominante visual */}
+          {/* Porcentaje con jerarquía tipográfica: cifra dominante, % secundario */}
           <Text
             style={[
               styles.percentageBig,
               {
                 color: palette.collectorAccent,
                 fontFamily: Fonts.serifSemiBold || Fonts.serif,
-                fontSize: Math.round(titleSize * 2.1),
-                lineHeight: Math.round(titleSize * 2.1),
+                fontSize: Math.round(titleSize * 2.02),
+                lineHeight: Math.round(titleSize * 1.95),
               },
             ]}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.6}
+            minimumFontScale={0.62}
           >
-            {percentLabel}
+            {percentValue}
+            <Text
+              style={[
+                styles.percentSuffix,
+                {
+                  color: withAlpha(palette.collectorAccent, 0.92),
+                  fontFamily: Fonts.serifSemiBold || Fonts.serif,
+                  fontSize: Math.round(titleSize * 1.15),
+                  lineHeight: Math.round(titleSize * 1.2),
+                },
+              ]}
+            >
+              %
+            </Text>
           </Text>
 
           {/* Barra de progreso (orden canónico: %, barra, contadores) */}
@@ -353,7 +315,7 @@ export function CollectionList({
           </View>
 
           {/* Contadores debajo del % y barra */}
-          <Text style={[styles.progress, { fontSize: Math.round(metaSize * 1.05) }]} numberOfLines={1}>
+          <Text style={[styles.progress, { fontSize: Math.round(metaSize * 1.02) }]} numberOfLines={1}>
             <Text style={{ color: palette.collectorAccent, fontWeight: '700' }}>{Math.round(displayOwnedItems)}</Text>
             <Text style={{ color: palette.ivoryWhite }}>{'/'}</Text>
             <Text style={{ color: palette.ivoryWhite }}>{Math.round(displayTotalItems)}</Text>
@@ -412,57 +374,8 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
-  image: {
-    width: '100%',
-    height: '100%',
-  },
   mediaOverlay: {
     ...StyleSheet.absoluteFillObject,
-  },
-  markerAnchor: {
-    position: 'absolute',
-    top: 7,
-    left: 0,
-  },
-  markerBrush: {
-    minWidth: 64,
-    minHeight: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 0,
-  },
-  markerSvg: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  markerSvgMirrored: {
-    transform: [{ scaleX: -1 }],
-  },
-  markerTextCenter: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  markerText: {
-    fontSize: 10,
-    fontWeight: '700',
-    fontFamily: Fonts.serifSemiBold || Fonts.serif,
-    letterSpacing: 0.15,
-    marginVertical: 0,
-    lineHeight: 14,
-    textAlign: 'center',
-    textAlignVertical: 'center',
-    includeFontPadding: false,
-    width: '100%',
-  },
-  imageFallback: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageFallbackText: {
-    fontSize: 9,
-    fontWeight: '600',
-    letterSpacing: 0.4,
   },
   infoColumn: {
     flex: 1,
@@ -500,7 +413,10 @@ const styles = StyleSheet.create({
   percentageBig: {
     fontWeight: '800',
     textAlign: 'center',
-    letterSpacing: 0.4,
+    letterSpacing: 0.1,
+  },
+  percentSuffix: {
+    fontWeight: '700',
   },
   progressBarTrack: {
     height: 4,
