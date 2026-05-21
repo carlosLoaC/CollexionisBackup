@@ -1,5 +1,7 @@
 import { Colors } from '@/constants/globals';
 import { MyClanMembership, socialApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
+import { useAuth } from '@/contexts/AuthContext';
 import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
@@ -8,6 +10,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 export default function Screen() {
+  const { actorId, user } = useAuth();
+  const ownerKey = actorId || user?.id || 'anon';
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +24,13 @@ export default function Screen() {
       else setRefreshing(true);
       setError(null);
 
-      const clan = await socialApi.getMyClan().catch(() => null);
+      const clan = await localFirst<MyClanMembership | null>({
+        key: `@social/myClan:${ownerKey}`,
+        fetcher: () => socialApi.getMyClan(),
+        staleMs: 60 * 60_000,
+        force: mode === 'refresh',
+        onLocalHit: (value) => setMyClan(value && typeof value === 'object' ? value : null),
+      }).catch(() => null);
       setMyClan(clan && typeof clan === 'object' ? clan : null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar clan');
@@ -28,7 +38,7 @@ export default function Screen() {
       if (mode === 'initial') setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [ownerKey]);
 
   useEffect(() => {
     void load('initial');

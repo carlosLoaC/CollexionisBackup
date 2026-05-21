@@ -9,6 +9,7 @@ import { useSearch } from '@/contexts/SearchContext';
 import { useWiki } from '@/contexts/WikiContext';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { governanceApi, GovernanceAuditFeedEntry, inventoryApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
 import { ThemedText } from '@/components/ui/themed-text';
@@ -56,12 +57,20 @@ export default function WikiScreen() {
 			if (mode !== 'more') setFeedError(null);
 
 			const nextPage = mode === 'more' ? feedPageRef.current + 1 : 1;
-			const response = await governanceApi.listMyAuditFeed({
+			const fetchFeed = () => governanceApi.listMyAuditFeed({
 				page: nextPage,
 				limit: 24,
 				actorId: resolvedActorId,
 				approvedOnly: true,
 			});
+			const response = nextPage === 1
+				? await localFirst<any>({
+					key: `@governance/auditFeed:${resolvedActorId}`,
+					fetcher: fetchFeed,
+					staleMs: 10 * 60_000,
+					force: mode === 'refresh',
+				})
+				: await fetchFeed();
 
 			const nextItems: GovernanceAuditFeedEntry[] = Array.isArray((response as any)?.Items)
 				? (response as any).Items

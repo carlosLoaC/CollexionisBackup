@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { tradingApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -31,7 +32,13 @@ export default function Screen() {
           console.log('[Trades] getMarketplace error:', err);
           return { Items: [] };
         }),
-        tradingApi.getMyOffersModel(undefined, 1, 80).catch((err) => {
+        localFirst<any[]>({
+          key: `@trading/myOffers:${actorUserId}`,
+          fetcher: () => tradingApi.getMyOffersModel(undefined, 1, 80),
+          staleMs: 5 * 60_000,
+          force: mode === 'refresh',
+          onLocalHit: (value) => setMyOffers(Array.isArray(value) ? value : []),
+        }).catch((err) => {
           console.log('[Trades] getMyOffers error:', err);
           return [];
         }),

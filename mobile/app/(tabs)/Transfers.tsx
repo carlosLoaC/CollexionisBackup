@@ -2,6 +2,7 @@ import { TransferList } from '@/components/features/Transfer.list';
 import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { tradingApi, TradingTransferModel } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCallback, useEffect, useState } from 'react';
@@ -58,7 +59,13 @@ export default function TransfersScreen() {
 			if (mode === 'initial') setLoading(true);
 			else setRefreshing(true);
 			setError(null);
-			const nextTransfers = await tradingApi.getMyTransfersModel(undefined).catch(() => []);
+			const nextTransfers = await localFirst<TradingTransferModel[]>({
+				key: `@trading/myTransfers:${actorUserId}`,
+				fetcher: () => tradingApi.getMyTransfersModel(undefined),
+				staleMs: 5 * 60_000,
+				force: mode === 'refresh',
+				onLocalHit: (value) => setTransfers(Array.isArray(value) ? value : []),
+			}).catch(() => [] as TradingTransferModel[]);
 			setTransfers(nextTransfers);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : 'No se pudieron cargar transferencias');

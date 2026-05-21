@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { tradingApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,10 +27,26 @@ export default function Screen() {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
 
+      const force = mode === 'refresh';
       const [offersRaw, receivedRaw, transactionsRaw] = await Promise.all([
-        tradingApi.getMyOffersModel(undefined, 1, 120).catch(() => []),
-        tradingApi.getOffersReceivedModel(undefined).catch(() => []),
-        tradingApi.getMyTransactionsModel(undefined).catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/myOffers:${actorUserId}`,
+          fetcher: () => tradingApi.getMyOffersModel(undefined, 1, 120),
+          staleMs: 5 * 60_000,
+          force,
+        }).catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/offersReceived:${actorUserId}`,
+          fetcher: () => tradingApi.getOffersReceivedModel(undefined) as Promise<any[]>,
+          staleMs: 5 * 60_000,
+          force,
+        }).catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/myTransactions:${actorUserId}`,
+          fetcher: () => tradingApi.getMyTransactionsModel(undefined) as Promise<any[]>,
+          staleMs: 5 * 60_000,
+          force,
+        }).catch(() => []),
       ]);
 
       const offers = Array.isArray(offersRaw) ? offersRaw : [];

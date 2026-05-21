@@ -17,6 +17,7 @@ import type { DisplayItem } from '@collexionis/lib/models';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { applyOverlay } from '@/utils/entity-overlay';
 import { enqueueMutation } from '@/utils/mutation-outbox';
+import { localFirst, clearLocalSnapshot } from '@/utils/local-first-cache';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
 
@@ -887,7 +888,11 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
           if (!cancelled) { setWishlistEntryIdState(null); setWishlistTrackerEnabledState(false); }
           return;
         }
-        const rows = await tradingApi.getMyWishlistEntries(userId);
+        const rows = await localFirst<unknown[]>({
+          key: `@trading/wishlistEntries:${userId}`,
+          fetcher: () => tradingApi.getMyWishlistEntries(userId) as Promise<unknown[]>,
+          staleMs: 10 * 60_000,
+        });
         const normalizedType =
           targetType === 'itemVersion'
             ? 'ITEM_VERSION'
@@ -1181,6 +1186,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       onWishlistChanged?.();
       emitInventoryRefresh('items');
       emitInventoryRefresh('wishlist');
+      void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistAddFailed'));
     } finally {
@@ -1201,6 +1207,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       setWishlistTrackerEnabledState(false);
       onWishlistChanged?.();
       emitInventoryRefresh('wishlist');
+      void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistRemoveFailed'));
     } finally {
@@ -1220,6 +1227,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       await tradingApi.updateWishlistTracker(entryId, userId, { trackerEnabled: next });
       setWishlistTrackerEnabledState(next);
       onWishlistChanged?.();
+      void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistTrackerFailed'));
     } finally {
@@ -1238,7 +1246,11 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       const [versionsRes, copiesRes, wishlistRes] = await Promise.all([
         wikiApi.getItemVersions({ itemId: rootItemId, page: 1, limit: 80 }).catch(() => ({ items: [] as unknown[] })),
         userId ? inventoryApi.getUserItemsForItem(rootItemId).catch(() => [] as DisplayItem[]) : Promise.resolve([] as DisplayItem[]),
-        userId ? tradingApi.getMyWishlistEntries(userId).catch(() => [] as unknown[]) : Promise.resolve([] as unknown[]),
+        userId ? localFirst<unknown[]>({
+          key: `@trading/wishlistEntries:${userId}`,
+          fetcher: () => tradingApi.getMyWishlistEntries(userId) as Promise<unknown[]>,
+          staleMs: 10 * 60_000,
+        }).catch(() => [] as unknown[]) : Promise.resolve([] as unknown[]),
       ]);
 
       const versions = Array.isArray((versionsRes as { items?: unknown[] })?.items)

@@ -21,6 +21,7 @@ import { useI18n } from '@/contexts/I18nContext';
 import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { socialApi, tradingApi, type HomeFeedCard, type MarketplaceItem } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import type { DisplayCollection, DisplayItem } from '@collexionis/lib/models';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
@@ -318,7 +319,11 @@ export default function PublicShowcaseScreen() {
     }
 
     try {
-      const offers = await tradingApi.getMyOffersModel(undefined, 1, 500).catch(() => []);
+      const offers = await localFirst<any[]>({
+        key: `@trading/myOffersWide:${tradingUserId}`,
+        fetcher: () => tradingApi.getMyOffersModel(undefined, 1, 500),
+        staleMs: 5 * 60_000,
+      }).catch(() => []);
 
       const committed = new Set<string>();
       for (const offer of offers) {

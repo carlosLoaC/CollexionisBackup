@@ -3,6 +3,7 @@ import { QRScanner } from '@/components/inspectors/qr/QRScanner';
 import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { useCurrencyRates } from '@/hooks/use-currency-rates';
 import { tradingApi, TradingOfferModel } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
@@ -31,13 +32,22 @@ export default function OffersScreen() {
 			if (mode === 'initial') setLoading(true);
 			else setRefreshing(true);
 			setError(null);
-			const offers = await tradingApi.getMyOffersModel(tradingUserId, 1, 200).catch(() => []);
-			const onlyRelevant = offers.filter((offer) => {
-				const status = String(offer?.status || '').toUpperCase();
-				const responseMessage = String(offer?.responseMessage || '').toLowerCase();
-				return !(status === 'ACCEPTED' && responseMessage.includes('auto-accepted'));
-			});
-			setSent(onlyRelevant);
+			const applyOffers = (offers: TradingOfferModel[]) => {
+				const onlyRelevant = offers.filter((offer) => {
+					const status = String(offer?.status || '').toUpperCase();
+					const responseMessage = String(offer?.responseMessage || '').toLowerCase();
+					return !(status === 'ACCEPTED' && responseMessage.includes('auto-accepted'));
+				});
+				setSent(onlyRelevant);
+			};
+			const offers = await localFirst<TradingOfferModel[]>({
+				key: `@trading/myOffers:${tradingUserId}`,
+				fetcher: () => tradingApi.getMyOffersModel(tradingUserId, 1, 200),
+				staleMs: 5 * 60_000,
+				force: mode === 'refresh',
+				onLocalHit: (value) => applyOffers(Array.isArray(value) ? value : []),
+			}).catch(() => [] as TradingOfferModel[]);
+			applyOffers(offers);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : 'No se pudieron cargar ofertas');
 		} finally {
