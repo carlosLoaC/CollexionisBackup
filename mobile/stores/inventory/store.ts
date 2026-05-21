@@ -268,6 +268,26 @@ export function bootstrapInventoryStore(actorId?: string | null): Promise<void> 
     bootstrapPromise = null;
     bootstrappedActorId = null;
   }
+  // First-time actor adoption: an earlier actor-less bootstrap (called from
+  // hooks before AuthContext resolved) loaded the queue but not the library
+  // snapshot. As soon as we know the real actor, run a one-time disk load
+  // for its library so the next hydrateLibrary() can serve from disk and
+  // skip the network entirely.
+  if (bootstrappedActorId === null && requested !== null && bootstrapPromise !== null) {
+    bootstrappedActorId = requested;
+    bootstrapPromise = bootstrapPromise.then(async () => {
+      const lib = await loadPersistedLibrary(requested);
+      if (lib && Array.isArray(lib.collections)) {
+        state.library.collections = lib.collections as LibrarySlice['collections'];
+        state.library.status = 'ready';
+        state.library.hydratedAt = lib.hydratedAt;
+        state.library.error = null;
+        state.library.revision += 1;
+        notify();
+      }
+    });
+    return bootstrapPromise;
+  }
   if (!bootstrapPromise) {
     bootstrappedActorId = requested;
     bootstrapPromise = (async () => {
