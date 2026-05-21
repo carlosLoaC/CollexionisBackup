@@ -51,23 +51,32 @@ export function ListBrushMarker({
 }: ListBrushMarkerProps) {
   if (!label) return null;
 
-  // Corner box: clipped square that hosts the rotated band.
-  const cornerSize = Math.max(72, Math.min(Math.round(width * 0.95), 128));
+  // Corner box: clipped square that hosts the rotated band. The size is
+  // driven entirely by the host (callers pass a width hint computed from
+  // their media area). We just clamp to a clinical visual range.
+  const cornerSize = Math.max(40, Math.min(Math.round(width), 128));
 
-  // Band geometry. The band rotates -45deg and crosses the corner box
-  // diagonally; its width must overshoot so the rotated edges disappear
-  // behind the host's `overflow: hidden`.
+  // Everything else scales off cornerSize so the ribbon stays in tune
+  // with the host: tiny in list rows, balanced in cards.
+  const trackedFontSize = Math.max(
+    8,
+    Math.min(Math.round(cornerSize * 0.18), Math.round(fontSize), 13),
+  );
+  const letterSpacing = Math.max(0.4, Math.round(trackedFontSize * 0.12 * 10) / 10);
+  const bandHeight = Math.max(14, Math.round(trackedFontSize * 1.85));
+
+  // Band rotates -45deg and crosses the corner box diagonally; its
+  // width must overshoot so the rotated edges hide behind the host's
+  // `overflow: hidden`.
   const bandWidth = Math.round(cornerSize * 1.55);
-  const bandHeight = Math.max(20, Math.round(fontSize * 1.85));
   const bandTop = Math.round(cornerSize * 0.18);
   const bandLeft = -Math.round(cornerSize * 0.32);
 
   // Folded-ribbon ear notch. Subtle but readable.
-  const notchSize = Math.max(5, Math.round(bandHeight * 0.38));
+  const notchSize = Math.max(3, Math.round(bandHeight * 0.36));
   const notchColor = withAlpha(strokeColor, 0.85);
 
   const text = String(label).slice(0, 14).toUpperCase();
-  const trackedFontSize = Math.max(9, Math.round(fontSize * 0.92));
 
   return (
     <View pointerEvents="none" style={[styles.cornerHost, { width: cornerSize, height: cornerSize }]}>
@@ -98,6 +107,11 @@ export function ListBrushMarker({
               color: textColor,
               fontSize: trackedFontSize,
               lineHeight: Math.round(trackedFontSize * 1.1),
+              letterSpacing,
+              // RN includes the trailing letterSpacing on the last char,
+              // which optically shifts the text to the left. Compensate
+              // with a matching paddingLeft so the label looks centered.
+              paddingLeft: letterSpacing,
               fontFamily: Fonts.serifSemiBold || Fonts.serif,
             },
           ]}
@@ -142,7 +156,11 @@ export function ListBrushMarker({
  * sizing so the visual still respects the available media area.
  */
 export function buildListMarkerMetrics(mediaWidth: number, fontSize: number) {
-  const brushWidth = Math.max(72, Math.min(mediaWidth, 128));
+  // The ribbon should occupy roughly the top-left ~58% of the media
+  // square — visible enough to read, small enough to leave the artwork
+  // breathing. Clamped so we don't shrink to noise on tiny rows nor
+  // dominate large cards.
+  const brushWidth = Math.max(44, Math.min(Math.round(mediaWidth * 0.58), 96));
   const slotWidth = brushWidth;
   const lineHeight = Math.max(fontSize + 2, Math.round(fontSize * 1.1));
   const height = brushWidth;
@@ -195,7 +213,6 @@ const styles = StyleSheet.create({
   },
   bandText: {
     fontWeight: '700',
-    letterSpacing: 1.4,
     textAlign: 'center',
     includeFontPadding: false,
   },
