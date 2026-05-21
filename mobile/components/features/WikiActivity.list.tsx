@@ -136,26 +136,21 @@ export function WikiActivityList({
   const density = getFeatureDensity(screenWidth);
   const metrics = getFeatureListMetrics(screenWidth, density);
 
-  // Compact square media. Wiki rows are denser than Item.list — the row
-  // height is driven entirely by the image, no extra vertical padding.
-  const mediaSize = Math.round((metrics.isXs ? 60 : metrics.isSm ? 68 : 76));
-
-  const titleSize = Math.max(13, Math.round(metrics.titleSize * 0.96));
-  const titleLineHeight = Math.round(titleSize * 1.2);
-  const tagSize = Math.max(10, Math.round(metrics.tagSize * 0.88));
-  const metaSize = Math.max(10, Math.round(metrics.metaSize * 0.96));
+  // Use the exact same dimensional contract as Item.list. The wiki row
+  // hosts a different information set, but the spatial template (media
+  // square, gap, info column, padding) MUST match so all lists feel
+  // unified across the app.
+  const mediaSize = metrics.mediaWidth;
+  const titleSize = metrics.titleSize;
+  const titleLineHeight = metrics.titleLineHeight;
+  const tagSize = metrics.tagSize;
+  const metaSize = metrics.metaSize;
 
   const mediaUrl = String(entry.Suggestion?.EntityImageUrl || '').trim();
   const title = normalizeTitleWithThreeDigits(safeText(entry.Suggestion?.EntityName || entry.Suggestion?.EntityId));
   const entityKind = resolveEntityKind(entry);
-  const event = resolveEventDescriptor(entry);
   const changeLine = buildChangeLine(entry);
   const activityDate = formatAuditDate(entry);
-
-  const eventColor =
-    event.tone === 'positive' ? palette.collectorSuccess
-      : event.tone === 'negative' ? palette.destructive
-      : palette.collectorAccent;
 
   const wikiType = resolveWikiEntityType(entry);
   const targetEntityId = String(entry.Suggestion?.EntityId || '').trim();
@@ -178,16 +173,19 @@ export function WikiActivityList({
         },
       ]}
     >
-      <LinearGradient
-        colors={[withAlpha(palette.uiCardGlow, 0.08), 'transparent']}
-        start={{ x: 0.15, y: 0 }}
-        end={{ x: 0.85, y: 1 }}
-        style={StyleSheet.absoluteFillObject}
-      />
+      {/* Decorative gradient must NOT intercept touches — otherwise the
+          row appears non-tappable on some Android builds. */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+        <LinearGradient
+          colors={[withAlpha(palette.uiCardGlow, 0.08), 'transparent']}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.85, y: 1 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </View>
 
-      {/* Row height = image height. No extra vertical padding inside the
-          container so the visual coherence matches Item.list. */}
-      <View style={[styles.contentRow, { gap: metrics.rowGap, height: mediaSize }]}>
+      {/* contentRow mirrors Item.list exactly (gap, alignment, minHeight). */}
+      <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaSize }]}>
         <View
           style={[
             styles.mediaColumn,
@@ -204,15 +202,18 @@ export function WikiActivityList({
           style={[
             styles.infoColumn,
             {
-              height: mediaSize,
+              paddingVertical: 0,
               paddingLeft: metrics.infoPadLeft,
               paddingRight: metrics.infoPadRight,
             },
           ]}
         >
+          {/* Header: TYPE label (left) · DATE (right). The "Aprobado"
+              status was removed — every entry in this feed is already
+              approved + applied, so showing it on every row is noise.
+              Surfacing the date here frees the bottom line for the
+              actual change diff. */}
           <View style={styles.headerRow}>
-            {/* Plain label — no chip / no border / no background, per
-                visual cleanup. Type label is just text. */}
             <ThemedText
               style={[
                 styles.kindLabel,
@@ -222,56 +223,47 @@ export function WikiActivityList({
             >
               {String(entityKind || '').toUpperCase()}
             </ThemedText>
-            <View style={styles.eventChip}>
-              <View style={[styles.eventDot, { backgroundColor: eventColor }]} />
-              <ThemedText
-                style={[styles.eventLabel, { color: eventColor, fontSize: tagSize }]}
-                numberOfLines={1}
-              >
-                {event.label}
-              </ThemedText>
-            </View>
-          </View>
-
-          {/* Title (single line for compactness) */}
-          <Text
-            style={[
-              styles.name,
-              {
-                color: palette.collectorTextHeading,
-                fontFamily: Fonts.serifSemiBold || Fonts.serif,
-                fontSize: titleSize,
-                lineHeight: titleLineHeight,
-              },
-            ]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {title}
-          </Text>
-
-          {/* Bottom: change diff (left, flex) · date (right) */}
-          <View style={styles.footerRow}>
             <ThemedText
               style={[
-                styles.changeLine,
-                { color: palette.textSecondary, fontSize: Math.max(11, metaSize) },
-              ]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {changeLine}
-            </ThemedText>
-            <ThemedText
-              style={[
-                styles.meta,
-                { color: palette.collectorTextMeta, fontSize: metaSize },
+                styles.headerDate,
+                { color: palette.collectorTextMeta, fontSize: tagSize },
               ]}
               numberOfLines={1}
             >
               {activityDate}
             </ThemedText>
           </View>
+
+          {/* Title: same minHeight + centering as Item.list title block. */}
+          <View style={{ minHeight: metrics.titleBlockMinHeight, justifyContent: 'center' }}>
+            <Text
+              style={[
+                styles.name,
+                {
+                  color: palette.collectorTextHeading,
+                  fontFamily: Fonts.serifSemiBold || Fonts.serif,
+                  fontSize: titleSize,
+                  lineHeight: titleLineHeight,
+                },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {title}
+            </Text>
+          </View>
+
+          {/* Bottom: change diff (full width, single line). */}
+          <ThemedText
+            style={[
+              styles.changeLine,
+              { color: palette.textSecondary, fontSize: metaSize },
+            ]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {changeLine}
+          </ThemedText>
         </View>
       </View>
     </TouchableOpacity>
@@ -280,14 +272,14 @@ export function WikiActivityList({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    marginVertical: 5,
+    marginVertical: 6,
     overflow: 'hidden',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 14,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    elevation: 5,
   },
   contentRow: {
     flexDirection: 'row',
@@ -300,10 +292,7 @@ const styles = StyleSheet.create({
   },
   infoColumn: {
     flex: 1,
-    justifyContent: 'space-between',
-    gap: 4,
-    paddingVertical: 6,
-    paddingRight: 12,
+    gap: 3,
   },
   headerRow: {
     flexDirection: 'row',
@@ -317,39 +306,17 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     flexShrink: 1,
   },
-  eventChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  headerDate: {
+    fontWeight: '500',
     flexShrink: 0,
-  },
-  eventDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  eventLabel: {
-    fontWeight: '700',
-    letterSpacing: 0.3,
   },
   name: {
     fontWeight: '600',
     letterSpacing: 0.2,
   },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
   changeLine: {
-    flex: 1,
     fontWeight: '500',
     letterSpacing: 0.1,
     fontVariant: ['tabular-nums'],
-  },
-  meta: {
-    fontWeight: '500',
-    flexShrink: 0,
   },
 });
