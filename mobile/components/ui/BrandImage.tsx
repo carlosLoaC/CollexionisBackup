@@ -36,15 +36,26 @@ const LOGO = require('../../assets/images/logo-cx.transparent.png');
 const WORDMARK = require('../../assets/images/wordmark-tight.png');
 
 const WATERMARK_OPACITY: Record<Variant, number> = {
-  thumbnail: 0.22,
-  card: 0.26,
+  thumbnail: 0.30,
+  card: 0.22,
   hero: 0.4,
 };
 
+// Watermark sizing rule:
+// - Hero/card: brand mark stays subtle as a small lockup centered in the
+//   surface (logo + wordmark stacked). Used only as fallback when the
+//   entity has no real image.
+// - Thumbnail: tiny lockup, just enough to hint identity in list rows.
 const LOGO_FRACTION: Record<Variant, number> = {
+  thumbnail: 0.42,
+  card: 0.32,
+  hero: 0.34,
+};
+
+const WORDMARK_FRACTION: Record<Variant, number> = {
   thumbnail: 0.62,
-  card: 0.56,
-  hero: 0.42,
+  card: 0.5,
+  hero: 0.6,
 };
 
 // URLs that point to brand assets we should NOT show inside square media
@@ -113,9 +124,10 @@ export function BrandImage({
 
 function BrandMark({ variant, tint, accent }: { variant: Variant; tint: string; accent: string }) {
   const isHero = variant === 'hero';
-  const showWordmark = variant === 'hero' || variant === 'card';
+  const showWordmark = true; // every variant gets the wordmark as part of the lockup
   const opacity = WATERMARK_OPACITY[variant];
   const logoFraction = LOGO_FRACTION[variant];
+  const wordmarkFraction = WORDMARK_FRACTION[variant];
 
   const [size, setSize] = useState<number>(0);
 
@@ -126,7 +138,7 @@ function BrandMark({ variant, tint, accent }: { variant: Variant; tint: string; 
   };
 
   const logoBox = Math.max(0, Math.round(size * logoFraction));
-  const wordmarkWidth = Math.max(0, Math.round(size * 0.82));
+  const wordmarkWidth = Math.max(0, Math.round(size * wordmarkFraction));
   const wordmarkHeight = Math.max(0, Math.round(wordmarkWidth / 5.4));
 
   return (

@@ -103,12 +103,18 @@ export default function WikiScreen() {
 
 	useEffect(() => {
 		if (activePanel !== 'feed') return;
+		// Only fire the initial load once per session: when the user lands
+		// on the feed panel and we still don't have rows. Coming back from
+		// suggest/entity panels must NOT reload — the feed list lives in
+		// component state and we keep it warm so cancellations feel
+		// instantaneous instead of triggering a full re-fetch.
+		if (feedRows.length > 0) return;
 		const timer = setTimeout(() => {
 			feedPageRef.current = 1;
 			void loadFeed('initial');
 		}, 180);
 		return () => clearTimeout(timer);
-	}, [activePanel, loadFeed]);
+	}, [activePanel, loadFeed, feedRows.length]);
 
 	useEffect(() => {
 		if (activePanel === 'entity') {
@@ -241,14 +247,17 @@ export default function WikiScreen() {
 					]}
 				>
 					{suggestOptions.map((entry) => {
-						const active = suggestType === entry.key;
+						// Dropdown options are always shown neutral. Highlighting
+						// the previously chosen suggest type leaks state across
+						// the menu and visually pre-selects an option the user
+						// did not intend to pick this time around.
 						return (
 							<Pressable
 								key={entry.key}
 								onPress={() => openSuggestForm(entry.key)}
-								style={[styles.dropdownMenuItem, { borderColor: active ? palette.uiListBorder : 'transparent' }]}
+								style={[styles.dropdownMenuItem, { borderColor: 'transparent' }]}
 							>
-								<ThemedText style={[styles.dropdownMenuText, { color: active ? palette.accentGold : palette.ivoryWhite }]}>
+								<ThemedText style={[styles.dropdownMenuText, { color: palette.ivoryWhite }]}>
 									{entry.label}
 								</ThemedText>
 							</Pressable>

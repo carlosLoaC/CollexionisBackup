@@ -1,31 +1,11 @@
 import { getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
-import { CachedImage } from '@/components/ui/CachedImage';
+import { BrandImage } from '@/components/ui/BrandImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { GovernanceAuditFeedEntry } from '@collexionis/lib';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { GestureResponderEvent, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-
-// Same gray palette used by Item.list when an entity has no usable image.
-// Wiki rows reuse it so the visual contract is identical: a flat gray
-// square + "IMG" label, never a brand mark inside a list cell.
-const ITEM_LIST_GRAY = {
-  imageBg: '#888888',
-  imageBorder: '#626262',
-  secondary: '#E0E0E0',
-};
-
-// Reject SVG/brand-asset URLs the same way BrandImage does — a list row
-// must never render the wordmark or brand mark cropped square.
-const BRAND_ASSET_HINT = /(wordmark|collexionis-logo|brand-banner|logo-cx|cx-logo|logotype)/i;
-const SVG_URI = /\.svg(\?.*)?$/i;
-function isUsableMediaUrl(uri: string): boolean {
-  if (!uri) return false;
-  if (SVG_URI.test(uri)) return false;
-  if (BRAND_ASSET_HINT.test(uri)) return false;
-  return true;
-}
 
 function safeText(value: unknown): string {
   const text = String(value ?? '').trim();
@@ -156,17 +136,16 @@ export function WikiActivityList({
   const density = getFeatureDensity(screenWidth);
   const metrics = getFeatureListMetrics(screenWidth, density);
 
-  // Canonical Item.list contract: square media of `metrics.mediaWidth`,
-  // flush to the rounded container corner. No custom mini-thumbnails.
-  const mediaSize = metrics.mediaWidth;
+  // Compact square media. Wiki rows are denser than Item.list — the row
+  // height is driven entirely by the image, no extra vertical padding.
+  const mediaSize = Math.round((metrics.isXs ? 60 : metrics.isSm ? 68 : 76));
 
   const titleSize = Math.max(13, Math.round(metrics.titleSize * 0.96));
   const titleLineHeight = Math.round(titleSize * 1.2);
   const tagSize = Math.max(10, Math.round(metrics.tagSize * 0.88));
   const metaSize = Math.max(10, Math.round(metrics.metaSize * 0.96));
 
-  const rawMediaUrl = String(entry.Suggestion?.EntityImageUrl || '').trim();
-  const mediaUrl = isUsableMediaUrl(rawMediaUrl) ? rawMediaUrl : '';
+  const mediaUrl = String(entry.Suggestion?.EntityImageUrl || '').trim();
   const title = normalizeTitleWithThreeDigits(safeText(entry.Suggestion?.EntityName || entry.Suggestion?.EntityId));
   const entityKind = resolveEntityKind(entry);
   const event = resolveEventDescriptor(entry);
@@ -196,7 +175,6 @@ export function WikiActivityList({
           shadowColor: palette.collectorShadow,
           paddingLeft: 0,
           paddingRight: metrics.containerPadRight,
-          marginHorizontal: metrics.horizontalMargin,
         },
       ]}
     >
@@ -207,11 +185,9 @@ export function WikiActivityList({
         style={StyleSheet.absoluteFillObject}
       />
 
-      <View style={[styles.contentRow, { gap: metrics.rowGap, minHeight: mediaSize }]}>
-        {/* Square media — replicates Item.list exactly: flush to the
-            rounded container corner, no inner border, gray "IMG" fallback
-            when the entity has no usable image. Brand marks are reserved
-            for hero/card surfaces, never list rows. */}
+      {/* Row height = image height. No extra vertical padding inside the
+          container so the visual coherence matches Item.list. */}
+      <View style={[styles.contentRow, { gap: metrics.rowGap, height: mediaSize }]}>
         <View
           style={[
             styles.mediaColumn,
@@ -221,42 +197,31 @@ export function WikiActivityList({
             },
           ]}
         >
-          {mediaUrl ? (
-            <CachedImage source={{ uri: mediaUrl }} style={styles.image} resizeMode="cover" />
-          ) : (
-            <View style={[styles.imageFallback, { backgroundColor: ITEM_LIST_GRAY.imageBg }]}>
-              <Text style={[styles.imageFallbackText, { color: ITEM_LIST_GRAY.secondary }]}>IMG</Text>
-            </View>
-          )}
+          <BrandImage uri={mediaUrl} variant="thumbnail" style={StyleSheet.absoluteFillObject} />
         </View>
 
         <View
           style={[
             styles.infoColumn,
             {
-              minHeight: mediaSize,
+              height: mediaSize,
               paddingLeft: metrics.infoPadLeft,
               paddingRight: metrics.infoPadRight,
             },
           ]}
         >
           <View style={styles.headerRow}>
-            <View
+            {/* Plain label — no chip / no border / no background, per
+                visual cleanup. Type label is just text. */}
+            <ThemedText
               style={[
-                styles.kindChip,
-                {
-                  borderColor: withAlpha(palette.collectorAccent, 0.55),
-                  backgroundColor: withAlpha(palette.collectorAccent, 0.09),
-                },
+                styles.kindLabel,
+                { color: palette.collectorAccent, fontSize: tagSize },
               ]}
+              numberOfLines={1}
             >
-              <ThemedText
-                style={[styles.kindChipText, { color: palette.collectorAccent, fontSize: tagSize }]}
-                numberOfLines={1}
-              >
-                {entityKind}
-              </ThemedText>
-            </View>
+              {String(entityKind || '').toUpperCase()}
+            </ThemedText>
             <View style={styles.eventChip}>
               <View style={[styles.eventDot, { backgroundColor: eventColor }]} />
               <ThemedText
@@ -333,25 +298,11 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
-  image: {
-    width: '100%',
-    height: '100%',
-  },
-  imageFallback: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageFallbackText: {
-    fontSize: 9,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-  },
   infoColumn: {
     flex: 1,
     justifyContent: 'space-between',
-    gap: 6,
-    paddingVertical: 8,
+    gap: 4,
+    paddingVertical: 6,
     paddingRight: 12,
   },
   headerRow: {
@@ -360,17 +311,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  kindChip: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    flexShrink: 0,
-  },
-  kindChipText: {
+  kindLabel: {
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
+    flexShrink: 1,
   },
   eventChip: {
     flexDirection: 'row',
