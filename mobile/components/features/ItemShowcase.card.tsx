@@ -2,6 +2,7 @@ import { formatPublisherYearLine, getFeatureCardMetrics } from '@/components/fea
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { ShowcaseAura, getStatusAccent } from '@/components/features/_shared/showcase-aura';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { BrandImage } from '@/components/ui/BrandImage';
 import { CachedImage } from '@/components/ui/CachedImage';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { ConditionIcon, RarityIcon, StatusIcon } from '@/constants/iconography';
@@ -631,21 +632,7 @@ export function ItemShowcaseCard({
             {imageUrl ? (
               <CachedImage source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
             ) : (
-              <View style={[styles.imagePlaceholder, { backgroundColor: withAlpha(palette.uiCardOverlay, 0.55) }]}>
-                <Text
-                  style={{
-                    color: withAlpha(palette.uiBadgeAccentText, 0.22),
-                    fontFamily: serifFont,
-                    fontStyle: 'italic',
-                    fontSize: Math.round(imageHeight * 0.46),
-                    lineHeight: Math.round(imageHeight * 0.46),
-                    letterSpacing: 1,
-                  }}
-                  numberOfLines={1}
-                >
-                  {monogramChar}
-                </Text>
-              </View>
+              <BrandImage uri={null} variant="card" style={StyleSheet.absoluteFillObject} />
             )}
             <LinearGradient
               colors={[

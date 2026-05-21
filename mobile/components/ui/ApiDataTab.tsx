@@ -8,8 +8,8 @@ import { type ContextualHeaderProps } from '@/components/ui/ContextualHeader';
 import { useHeaderOverlay } from '@/hooks/use-header-overlay';
 import { useTabWelcomeContent } from '@/hooks/use-tab-welcome-content';
 import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
-import { Children, Fragment, ReactElement, ReactNode, isValidElement, useMemo } from 'react';
-import { ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { Children, Fragment, ReactElement, ReactNode, isValidElement, useCallback, useMemo, useRef } from 'react';
+import { NativeScrollEvent, ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 function clamp(value: number, min: number, max: number) {
@@ -53,10 +53,17 @@ type Props = {
   fixedTopSlotOffset?: number;
   header?: ContextualHeaderProps;
   subtitle?: string;
+  /**
+   * Fires when the user scrolls within `onEndReachedThreshold` pixels of
+   * the bottom. Use to trigger automatic pagination instead of "load
+   * more" buttons.
+   */
+  onEndReached?: () => void;
+  onEndReachedThreshold?: number;
   children?: ReactNode;
 };
 
-export function ApiDataTab({ title, subtitle, loading, refreshing, error, onRefresh, contentContainerStyle, fixedTopSlot, fixedTopSlotOffset = 0, header, children }: Props) {
+export function ApiDataTab({ title, subtitle, loading, refreshing, error, onRefresh, contentContainerStyle, fixedTopSlot, fixedTopSlotOffset = 0, header, onEndReached, onEndReachedThreshold = 240, children }: Props) {
   const { width, height } = useWindowDimensions();
   const { headerHeight, contentTopInset, menuHeight } = useTabLayer();
   const uiScale = clamp(width / 390, 0.88, 1.24);
@@ -92,6 +99,26 @@ export function ApiDataTab({ title, subtitle, loading, refreshing, error, onRefr
   }, [resolvedTitle, subtitle, headerSignature]);
 
   useHeaderOverlay({ ownerId: headerOwnerId, content: topLayerHeader, priority: 10, enabled: true });
+
+  // Fires `onEndReached` once per "near bottom" event. Reset when the
+  // user scrolls back up past the threshold so it can fire again on
+  // subsequent approaches.
+  const endReachedFiredRef = useRef(false);
+  const handleScroll = useCallback(
+    ({ nativeEvent }: { nativeEvent: NativeScrollEvent }) => {
+      if (!onEndReached) return;
+      const distance = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y;
+      if (distance <= onEndReachedThreshold) {
+        if (!endReachedFiredRef.current) {
+          endReachedFiredRef.current = true;
+          onEndReached();
+        }
+      } else if (distance > onEndReachedThreshold + 80) {
+        endReachedFiredRef.current = false;
+      }
+    },
+    [onEndReached, onEndReachedThreshold],
+  );
 
   return (
     <TabScreen respectLayerSpacing={false}>
@@ -147,6 +174,8 @@ export function ApiDataTab({ title, subtitle, loading, refreshing, error, onRefr
                     },
                     contentContainerStyle,
                   ]}
+                  onScroll={onEndReached ? handleScroll : undefined}
+                  scrollEventThrottle={onEndReached ? 64 : undefined}
                 >
                   <View style={{ paddingTop: injectedTopInset }}>
                     {children}

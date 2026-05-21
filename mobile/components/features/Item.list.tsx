@@ -3,6 +3,7 @@ import { getStandardListLayoutContract } from '@/components/features/card-standa
 import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { BrandImage } from '@/components/ui/BrandImage';
 import { CachedImage } from '@/components/ui/CachedImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { formatItemNumber } from '@/utils/format-item-number';
@@ -224,9 +225,7 @@ export function ItemList({
           {imageUrl ? (
             <CachedImage source={{ uri: imageUrl }} style={[styles.image, !isOwned && styles.imageMuted]} resizeMode="cover" />
           ) : (
-            <View style={[styles.imageFallback, { backgroundColor: isOwned ? withAlpha(palette.uiListHover, 0.4) : ITEM_LIST_GRAY.imageBg }]}>
-              <Text style={[styles.imageFallbackText, { color: isOwned ? palette.textSecondary : ITEM_LIST_GRAY.secondary }]}>IMG</Text>
-            </View>
+            <BrandImage uri={null} variant="thumbnail" style={StyleSheet.absoluteFillObject} />
           )}
 
           {isOwned ? <View style={[styles.mediaOverlay, { backgroundColor: withAlpha(palette.obsidianBlack, 0.18) }]} /> : null}

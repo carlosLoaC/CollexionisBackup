@@ -2,6 +2,7 @@ import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } fro
 import { getStandardListLayoutContract } from '@/components/features/card-standard';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
+import { BrandImage } from '@/components/ui/BrandImage';
 import { CachedImage } from '@/components/ui/CachedImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
@@ -214,9 +215,7 @@ export function CollectionList({
               <View style={[styles.mediaOverlay, { backgroundColor: withAlpha(palette.obsidianBlack, 0.18) }]} />
             </>
           ) : (
-            <View style={[styles.imageFallback, { backgroundColor: withAlpha(palette.uiListHover, 0.4) }]}>
-              <Text style={[styles.imageFallbackText, { color: palette.textSecondary }]}>IMG</Text>
-            </View>
+            <BrandImage uri={null} variant="thumbnail" style={StyleSheet.absoluteFillObject} />
           )}
 
           {markerLabel ? (

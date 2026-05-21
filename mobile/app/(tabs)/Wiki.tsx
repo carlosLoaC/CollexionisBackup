@@ -297,23 +297,20 @@ export default function WikiScreen() {
 			error={feedError}
 			onRefresh={() => void loadFeed('refresh')}
 			header={suggestHeader}
+			onEndReached={() => {
+				if (!feedHasMore) return;
+				if (feedLoadingMore || feedLoading || feedRefreshing) return;
+				if (safeFeedRows.length === 0) return;
+				void loadFeed('more');
+			}}
 		>
 			{safeFeedRows.map((item) => (
 				<WikiActivityList key={item.Id} entry={item} onPress={openEntity} />
 			))}
-			{feedHasMore && safeFeedRows.length > 0 ? (
-				<Pressable
-					onPress={() => {
-						if (!feedLoadingMore && !feedLoading) void loadFeed('more');
-					}}
-					style={[styles.loadMoreBtn, { borderColor: palette.uiListBorder, backgroundColor: `${palette.uiListBg}99` }]}
-				>
-					{feedLoadingMore ? (
-						<ActivityIndicator color={palette.accentGold} />
-					) : (
-						<ThemedText style={[styles.loadMoreText, { color: palette.textSecondary }]}>Cargar más</ThemedText>
-					)}
-				</Pressable>
+			{feedLoadingMore ? (
+				<View style={styles.endLoader}>
+					<ActivityIndicator color={palette.accentGold} />
+				</View>
 			) : null}
 			{suggestContextMenu}
 		</ApiDataTab>
@@ -361,5 +358,9 @@ const styles = StyleSheet.create({
 	loadMoreText: {
 		fontSize: 13,
 		fontWeight: '600',
+	},
+	endLoader: {
+		paddingVertical: 16,
+		alignItems: 'center',
 	},
 });
