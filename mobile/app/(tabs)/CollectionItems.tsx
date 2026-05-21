@@ -272,13 +272,24 @@ export default function CollectionItemsScreen() {
 	// gate downstream taps on it. We deliberately do NOT rely on React state
 	// for the shield — state propagation is too slow for the 50–80ms window
 	// between finger-down and the synthesized onPress.
-	const pinchActiveRef = useRef(false);
+	//
+	// IMPORTANT — single-source-of-truth shield: we use ONLY a timestamp ref.
+	// Previously we had a separate `pinchActiveRef` boolean that flipped true
+	// on `numberOfPointers >= 2` but was reset only inside the gesture state
+	// callback (END/CANCELLED/FAILED). When react-native-gesture-handler
+	// coalesces or drops the END event (happens routinely after a fast
+	// two-finger lift, or when the pinch is interrupted by a system overlay),
+	// the boolean stays stuck `true` forever and EVERY subsequent single-tap
+	// is silently swallowed — including legitimate NEW-copy activations.
+	// The timestamp shield is self-healing: it auto-expires after the
+	// cooldown window, no matter what the gesture handler dispatches.
 	const tapsSuppressedUntilRef = useRef(0);
 	const POST_PINCH_TAP_COOLDOWN_MS = 350;
+	const shieldTaps = useCallback(() => {
+		tapsSuppressedUntilRef.current = Date.now() + POST_PINCH_TAP_COOLDOWN_MS;
+	}, []);
 	const shouldRejectTap = useCallback(() => {
-		if (pinchActiveRef.current) return true;
-		if (Date.now() < tapsSuppressedUntilRef.current) return true;
-		return false;
+		return Date.now() < tapsSuppressedUntilRef.current;
 	}, []);
 	const shouldFocusNewOnOpenRef = useRef(String(params?.focusNew || '') === '1');
 	// Tracks the routeProgressKey for which we have already auto-scrolled to
@@ -856,34 +867,26 @@ export default function CollectionItemsScreen() {
 			const pointers = Number(nev.numberOfPointers || 0);
 
 			// Pointer-count gate: any time we see 2+ fingers in this region we
-			// treat the gesture as a pinch-in-progress and shield taps.
+			// refresh the shield window so taps stay suppressed both during
+			// the gesture and through the residual touch-up.
 			if (pointers >= 2) {
-				pinchActiveRef.current = true;
-				tapsSuppressedUntilRef.current = Date.now() + POST_PINCH_TAP_COOLDOWN_MS;
+				shieldTaps();
 			}
 
-			if (st === GestureState.BEGAN || st === GestureState.ACTIVE) {
-				if (pointers >= 2) {
-					pinchActiveRef.current = true;
-				}
-			} else if (
+			if (
 				st === GestureState.END ||
 				st === GestureState.CANCELLED ||
 				st === GestureState.FAILED
 			) {
-				pinchActiveRef.current = false;
 				// Hold the shield a bit longer so the second finger lift cannot
 				// trigger a synthesized onPress on the cell underneath it.
-				tapsSuppressedUntilRef.current = Math.max(
-					tapsSuppressedUntilRef.current,
-					Date.now() + POST_PINCH_TAP_COOLDOWN_MS,
-				);
+				shieldTaps();
 			}
 
 			if (checklistScrollingRef.current) return;
 			rawOnPinchStateChange(event as Parameters<typeof rawOnPinchStateChange>[0]);
 		},
-		[rawOnPinchStateChange],
+		[rawOnPinchStateChange, shieldTaps],
 	);
 
 	// Continuous pointer tracking: onHandlerStateChange may not fire when the
@@ -894,11 +897,10 @@ export default function CollectionItemsScreen() {
 		(event: { nativeEvent?: Record<string, unknown> }) => {
 			const pointers = Number(event.nativeEvent?.numberOfPointers || 0);
 			if (pointers >= 2) {
-				pinchActiveRef.current = true;
-				tapsSuppressedUntilRef.current = Date.now() + POST_PINCH_TAP_COOLDOWN_MS;
+				shieldTaps();
 			}
 		},
-		[],
+		[shieldTaps],
 	);
 
 	useEffect(() => {
@@ -1479,7 +1481,6 @@ export default function CollectionItemsScreen() {
 							<ViewModeTransition
 								mode={viewMode}
 								style={styles.gestureRoot}
-								fadeFrom={viewMode === 'checklist' ? 0.92 : 0.88}
 							>
 								<ContentTransition loading={loading} style={styles.gestureRoot}>
 									{error ? (
