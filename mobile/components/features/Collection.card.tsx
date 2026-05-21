@@ -438,10 +438,9 @@ export function CollectionCard({
             StyleSheet.absoluteFillObject,
             {
               borderRadius: cardRadius,
-              borderWidth: cardBorder,
+              borderWidth: Math.max(1, cardBorder),
               borderColor: palette.collectorAccent,
               opacity: freshBorderOpacity,
-              margin: -cardBorder,
             },
           ]}
         />

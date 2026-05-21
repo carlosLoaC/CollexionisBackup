@@ -108,6 +108,11 @@ function mapInventoryCopy(copy: any): DisplayItem {
   return copy as DisplayItem;
 }
 
+function isFreshCopyStatus(status: unknown): boolean {
+  const normalized = String(status || '').trim().toUpperCase();
+  return normalized === 'NEW' || normalized === 'UNCLASSIFIED';
+}
+
 function ensureCollectionSlice(
   collectionId: string,
   userCollectionId: string | null,
@@ -302,7 +307,7 @@ export async function hydrateCollection(
 
       if (ownedCopies.length > 0) {
         ownedSet.add(itemId);
-        if (ownedCopies.some((c: { Status?: string }) => c.Status === 'New' || c.Status === 'Unclassified')) {
+        if (ownedCopies.some((c: { Status?: string }) => isFreshCopyStatus(c.Status))) {
           newSet.add(itemId);
         }
       } else if (wishlistCopies.length > 0) {
@@ -457,7 +462,7 @@ export function enqueueActivateNewCopy(
   slice.copiesByItemId.set(itemId, updated);
   slice.ownedItemIds.add(itemId);
   const stillNewHere = updated.some(
-    (c) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+    (c) => isFreshCopyStatus(c.Status),
   );
   if (!stillNewHere) slice.newItemIds.delete(itemId);
   bumpCollectionRevision(slice);
@@ -478,7 +483,7 @@ export function enqueueActivateNewCopy(
     sib.copiesByItemId.set(itemId, filtered);
     const sibStillOwned = filtered.some((c) => c.Status !== 'InWishlist');
     const sibStillNew = filtered.some(
-      (c) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+      (c) => isFreshCopyStatus(c.Status),
     );
     if (!sibStillOwned) sib.ownedItemIds.delete(itemId);
     if (!sibStillNew) sib.newItemIds.delete(itemId);
@@ -680,7 +685,7 @@ function reapplyQueuedMutationsForScope(scopeKey: CollectionScopeKey): void {
       slice.copiesByItemId.set(mutation.itemId, filtered);
       const stillOwned = filtered.some((c) => c.Status !== 'InWishlist');
       const stillNew = filtered.some(
-        (c) => c.Status === 'New' || c.Status === 'Unclassified',
+        (c) => isFreshCopyStatus(c.Status),
       );
       if (!stillOwned) slice.ownedItemIds.delete(mutation.itemId);
       if (!stillNew) slice.newItemIds.delete(mutation.itemId);
@@ -848,7 +853,7 @@ async function reconcileScopeAfterAdd(
         slice.ownedItemIds.add(itemId);
       }
       const hasNew = ownedCopies.some(
-        (c: { Status?: string }) => c.Status === 'New' || c.Status === 'Unclassified',
+        (c: { Status?: string }) => isFreshCopyStatus(c.Status),
       );
       if (hasNew) slice.newItemIds.add(itemId);
     }
@@ -958,7 +963,7 @@ export function applyServerConfirmedRemoval(
     else slice.copiesByItemId.set(itemId, filtered);
     const stillOwned = filtered.some((c) => c.Status !== 'InWishlist');
     const stillNew = filtered.some(
-      (c) => c.Status === 'New' || c.Status === 'Unclassified',
+      (c) => isFreshCopyStatus(c.Status),
     );
     if (!stillOwned) slice.ownedItemIds.delete(itemId);
     if (!stillNew) slice.newItemIds.delete(itemId);
@@ -1011,7 +1016,7 @@ export function applyExternalActivation(
   target.copiesByItemId.set(itemId, updated);
   target.ownedItemIds.add(itemId);
   const stillNewHere = updated.some(
-    (c) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+    (c) => isFreshCopyStatus(c.Status),
   );
   if (!stillNewHere) target.newItemIds.delete(itemId);
   bumpCollectionRevision(target);
@@ -1028,7 +1033,7 @@ export function applyExternalActivation(
     sib.copiesByItemId.set(itemId, filtered);
     const sibStillOwned = filtered.some((c) => c.Status !== 'InWishlist');
     const sibStillNew = filtered.some(
-      (c) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+      (c) => isFreshCopyStatus(c.Status),
     );
     if (!sibStillOwned) sib.ownedItemIds.delete(itemId);
     if (!sibStillNew) sib.newItemIds.delete(itemId);

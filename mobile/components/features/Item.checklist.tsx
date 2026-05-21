@@ -18,6 +18,7 @@ export interface ItemChecklistProps {
   name?: string;
   number?: string | number;
   copiesCount?: number;
+  isNew?: boolean;
   disabled?: boolean;
   isTransitioning?: boolean;
   onAdd?: (id: string) => void;
@@ -30,6 +31,7 @@ function ItemChecklistImpl({
   id,
   number = '000',
   copiesCount = 0,
+  isNew = false,
   disabled = false,
   isTransitioning = false,
   onAdd,
@@ -46,6 +48,7 @@ function ItemChecklistImpl({
   const showBadge = extraCopies > 0;
   const badgeLabel = extraCopies > 9 ? '9+' : String(extraCopies);
   const formattedNumber = formatItemNumber(number) || '000';
+  const isFresh = hasCopies && isNew;
   const slotSize = 18;
 
   // Animación de escala al marcar como obtenido
@@ -121,6 +124,20 @@ function ItemChecklistImpl({
           },
         ]}
       >
+        {isFresh ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.freshAura,
+              {
+                borderColor: palette.collectorAccent,
+                shadowColor: palette.collectorAccent,
+                opacity: 1,
+              },
+            ]}
+          />
+        ) : null}
+
         <Text
           style={[
             styles.number,
@@ -162,6 +179,7 @@ export const ItemChecklist = React.memo(ItemChecklistImpl, (prev, next) => (
   prev.id === next.id &&
   prev.number === next.number &&
   prev.copiesCount === next.copiesCount &&
+  prev.isNew === next.isNew &&
   prev.disabled === next.disabled &&
   prev.isTransitioning === next.isTransitioning
 ));

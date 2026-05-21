@@ -1102,7 +1102,10 @@ export default function CollectionItemsScreen() {
 			const currentCopies = userItemsMap.get(itemId) || [];
 			const existingNewCopy = newItemIds.has(itemId)
 				? currentCopies.find(
-					(c: DisplayItem) => c.Status === 'New' || (c as any).Status === 'Unclassified',
+					(c: DisplayItem) => {
+						const normalized = String((c as any).Status || '').trim().toUpperCase();
+						return normalized === 'NEW' || normalized === 'UNCLASSIFIED';
+					},
 				)
 				: undefined;
 			if (existingNewCopy) {
@@ -1153,6 +1156,7 @@ export default function CollectionItemsScreen() {
 					id={itemId}
 					number={item.number || '—'}
 					copiesCount={copiesCount}
+					isNew={newItemIds.has(itemId)}
 					isTransitioning={isTransitioning}
 					onAdd={() => {
 						if (isStarCollectionSelectionActive) {

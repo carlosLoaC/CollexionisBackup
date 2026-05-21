@@ -111,10 +111,8 @@ export function ItemList({
     }
   }, [isTransitioning, isOwned, glowAnim]);
 
-  // Pulso vivo del borde cuando la fila representa una copia NEW.
-  // `useNativeDriver: false` porque interpolamos `borderColor`.
-  const freshPulseAnim = useRef(new Animated.Value(0)).current;
-
+  // NEW rows keep a static highlight border; we avoid background pulse
+  // loops to prevent list-wide perceived flicker.
   const scale = metrics.scale;
   const mediaWidth = metrics.mediaWidth;
   const rightBlockWidth = metrics.rightBlockNarrow;
@@ -140,27 +138,7 @@ export function ItemList({
   const hasVariants = variantsValue > 1;
   const variantsLabel = `${variantsValue}v`;
   const isFresh = isOwned && isNew;
-
-  useEffect(() => {
-    if (!isFresh) {
-      freshPulseAnim.stopAnimation();
-      freshPulseAnim.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(freshPulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
-        Animated.timing(freshPulseAnim, { toValue: 0, duration: 900, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [isFresh, freshPulseAnim]);
-
-  const freshBorderOpacity = freshPulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.55, 1],
-  });
+  const freshBorderOpacity = isFresh ? 1 : 0;
 
   return (
     <TouchableOpacity
