@@ -95,7 +95,12 @@ export default function OrgProfileScreen() {
       }
 
       const [orgSettings, collectionsRaw, itemsRaw, offersRaw, txRaw, wikiRaw, governanceRaw, votingFeedRaw, marketStatsRaw, serviceHealth] = await Promise.all([
-        profileApi.getOrganizationSettings(orgId).catch(() => null),
+        localFirst<any>({
+          key: `@profile/orgSettings:${orgId}`,
+          fetcher: () => profileApi.getOrganizationSettings(orgId),
+          staleMs: 30 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => null),
         localFirst<any>({
           key: `@inventory/myCollections:${actorId || 'anon'}`,
           fetcher: () => inventoryApi.getMyCollections(actorId || undefined, 1, 120),

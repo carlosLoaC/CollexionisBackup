@@ -290,11 +290,23 @@ export default function Screen() {
           try {
             let details: any = null;
             if (kind === 'collection') {
-              details = await wikiApi.getCollection(row.targetId);
+              details = await localFirst<any>({
+                key: `@wiki/collection:${row.targetId}`,
+                fetcher: () => wikiApi.getCollection(row.targetId),
+                staleMs: 24 * 60 * 60_000,
+              });
             } else if (kind === 'item') {
-              details = await wikiApi.getItem(row.targetId);
+              details = await localFirst<any>({
+                key: `@wiki/item:${row.targetId}`,
+                fetcher: () => wikiApi.getItem(row.targetId),
+                staleMs: 24 * 60 * 60_000,
+              });
             } else {
-              details = await wikiApi.getItemVersion(row.targetId);
+              details = await localFirst<any>({
+                key: `@wiki/itemVersion:${row.targetId}`,
+                fetcher: () => wikiApi.getItemVersion(row.targetId),
+                staleMs: 24 * 60 * 60_000,
+              });
             }
             if (!details) return null;
 

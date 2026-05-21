@@ -220,8 +220,18 @@ export default function MyShowcaseScreen() {
 			setError(null);
 
 			const [rawCollections, rawItems, rawReceived] = await Promise.all([
-				inventoryApi.getMyCollections(userId, 1, 500),
-				inventoryApi.getMyItems(userId, 1, 500),
+				localFirst<any>({
+					key: `@inventory/myCollections:500:${userId}`,
+					fetcher: () => inventoryApi.getMyCollections(userId, 1, 500),
+					staleMs: 10 * 60_000,
+					force: mode === 'refresh',
+				}),
+				localFirst<any>({
+					key: `@inventory/myItems:500:${userId}`,
+					fetcher: () => inventoryApi.getMyItems(userId, 1, 500),
+					staleMs: 10 * 60_000,
+					force: mode === 'refresh',
+				}),
 				localFirst<TradingOfferModel[]>({
 					key: `@trading/offersReceivedPending:${userId}`,
 					fetcher: () => tradingApi.getOffersReceivedModel(userId, 'PENDING') as Promise<TradingOfferModel[]>,
@@ -230,8 +240,8 @@ export default function MyShowcaseScreen() {
 				}).catch(() => [] as TradingOfferModel[]),
 			]);
 
-			setCollections(rawCollections.filter((entry) => marketStatuses.has(String(entry.Status || ''))));
-			setItems(rawItems.filter((entry) => marketStatuses.has(String(entry.Status || ''))));
+			setCollections((rawCollections as any[]).filter((entry: any) => marketStatuses.has(String(entry.Status || ''))));
+			setItems((rawItems as any[]).filter((entry: any) => marketStatuses.has(String(entry.Status || ''))));
 			setReceivedOffers(rawReceived);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : 'Error al cargar vitrina');

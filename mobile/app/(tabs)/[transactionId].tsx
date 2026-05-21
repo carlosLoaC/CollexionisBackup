@@ -264,7 +264,11 @@ export default function ChatThreadScreen() {
           fetcher: () => tradingApi.getMyTransactionsModel(tradingUserId) as Promise<any[]>,
           staleMs: 5 * 60_000,
         }).catch(() => []),
-        tradingApi.listGuideMeetingPlacesModel().catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/guideMeetingPlaces`,
+          fetcher: () => tradingApi.listGuideMeetingPlacesModel() as Promise<any[]>,
+          staleMs: 24 * 60 * 60_000,
+        }).catch(() => []),
       ]);
       const tx = transactions.find((item: any) => String(item?.id || '') === transactionId);
 
@@ -327,7 +331,11 @@ export default function ChatThreadScreen() {
     if (!transactionId) return;
     try {
       setGuideLoading(true);
-      const nextGuide = await tradingApi.getTransactionGuideModel(transactionId);
+      const nextGuide = await localFirst<any>({
+        key: `@trading/transactionGuide:${transactionId}`,
+        fetcher: () => tradingApi.getTransactionGuideModel(transactionId),
+        staleMs: 10 * 60_000,
+      });
       setGuide(nextGuide);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No fue posible cargar la guia.');

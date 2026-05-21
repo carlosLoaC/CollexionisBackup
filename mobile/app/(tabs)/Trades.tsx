@@ -28,7 +28,12 @@ export default function Screen() {
       console.log('[Trades] Loading with actorUserId:', actorUserId);
 
       const [market, offersRaw] = await Promise.all([
-        tradingApi.getMarketplace({ status: ['ForTrade'], limit: 80 }).catch((err) => {
+        localFirst<any>({
+          key: `@trading/marketplace:ForTrade:80`,
+          fetcher: () => tradingApi.getMarketplace({ status: ['ForTrade'], limit: 80 }),
+          staleMs: 5 * 60_000,
+          force: mode === 'refresh',
+        }).catch((err) => {
           console.log('[Trades] getMarketplace error:', err);
           return { Items: [] };
         }),

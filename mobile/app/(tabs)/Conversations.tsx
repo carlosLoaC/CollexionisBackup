@@ -193,7 +193,11 @@ export default function ConversationsScreen() {
     fetchGuideRef.current.add(transactionId);
 
     try {
-      const guide = await tradingApi.getTransactionGuideModel(transactionId);
+      const guide = await localFirst<any>({
+        key: `@trading/transactionGuide:${transactionId}`,
+        fetcher: () => tradingApi.getTransactionGuideModel(transactionId),
+        staleMs: 10 * 60_000,
+      });
       setGuidesByTransactionId((prev) => ({ ...prev, [transactionId]: guide }));
     } catch {
       setGuidesByTransactionId((prev) => ({ ...prev, [transactionId]: undefined }));

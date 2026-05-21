@@ -240,15 +240,20 @@ export default function HomeScreen() {
 					staleMs: 5 * 60_000,
 					force: mode === 'refresh',
 				}),
-				socialApi.getComposedHomeFeed({
-					page: 1,
-					limit: 20,
-					placement: 'MOBILE_HOME',
-					language: locale,
-					sessionDepth: nextSessionDepth,
-					interactionScore: nextInteractionScore,
-					fatigueScore: nextFatigueScore,
-					noveltyPreference: nextNoveltyPreference,
+				localFirst({
+					key: `@social/composedHomeFeed:MOBILE_HOME:${locale}:p1`,
+					fetcher: () => socialApi.getComposedHomeFeed({
+						page: 1,
+						limit: 20,
+						placement: 'MOBILE_HOME',
+						language: locale,
+						sessionDepth: nextSessionDepth,
+						interactionScore: nextInteractionScore,
+						fatigueScore: nextFatigueScore,
+						noveltyPreference: nextNoveltyPreference,
+					}),
+					staleMs: 2 * 60_000,
+					force: mode === 'refresh',
 				}),
 			]);
 

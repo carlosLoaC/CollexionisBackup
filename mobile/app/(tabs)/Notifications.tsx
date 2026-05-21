@@ -2,6 +2,7 @@ import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { resolveNotificationNavigation } from '@/utils/notification-navigation';
 import { emitNotificationsRefresh, subscribeNotificationsRefresh } from '@/utils/notifications-refresh-events';
 import { GovernanceNotification, notificationsApi } from '@collexionis/lib';
+import { localFirst, clearLocalSnapshot } from '@/utils/local-first-cache';
 import { NotificationsList } from '@/components/features/Notifications.list';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
@@ -100,7 +101,12 @@ export default function NotificationsScreen() {
       else setRefreshing(true);
       setError(null);
 
-      const response = await notificationsApi.listMyNotifications({ page: 1, limit: 50 });
+      const response = await localFirst<any>({
+        key: `@notifications/page1:${user?.id || 'anon'}`,
+        fetcher: () => notificationsApi.listMyNotifications({ page: 1, limit: 50 }),
+        staleMs: 2 * 60_000,
+        force: mode === 'refresh',
+      });
       const nextRows = mergeUniqueById(
         Array.isArray((response as any)?.data)
           ? (response as any).data
@@ -176,6 +182,7 @@ export default function NotificationsScreen() {
 
       try {
         await notificationsApi.markNotificationRead(entry.id);
+        await clearLocalSnapshot(`@notifications/page1:${user?.id || 'anon'}`).catch(() => {});
         emitNotificationsRefresh();
         return true;
       } catch (e) {

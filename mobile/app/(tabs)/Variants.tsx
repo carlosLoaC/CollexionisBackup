@@ -1,4 +1,5 @@
 import { inventoryApi, wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ItemVersionCard } from '@/components/features/ItemVersion.card';
 import { ItemVersionList } from '@/components/features/ItemVersion.list';
 import { ItemVersionInspector } from '@/components/inspectors/ItemVersion.inspector';
@@ -136,9 +137,19 @@ export default function Screen() {
       setError(null);
       if (inItemVersionsMode) {
         const [rawVersions, rawCopies] = await Promise.all([
-          wikiApi.getItemVersions({ itemId, page: 1, limit: 80 }).catch(() => ({ items: [] })),
+          localFirst<any>({
+            key: `@wiki/itemVersions:${itemId}:80`,
+            fetcher: () => wikiApi.getItemVersions({ itemId, page: 1, limit: 80 }),
+            staleMs: 30 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => ({ items: [] })),
           actorUserId
-            ? inventoryApi.getUserItemsForItem(itemId).catch(() => [])
+            ? localFirst<any[]>({
+                key: `@inventory/userItemsForItem:${actorUserId}:${itemId}`,
+                fetcher: () => inventoryApi.getUserItemsForItem(itemId) as Promise<any[]>,
+                staleMs: 10 * 60_000,
+                force: mode === 'refresh',
+              }).catch(() => [])
             : Promise.resolve([]),
         ]);
         const list = Array.isArray((rawVersions as any)?.items) ? (rawVersions as any).items : (Array.isArray(rawVersions) ? rawVersions : []);
@@ -152,7 +163,12 @@ export default function Screen() {
           setVariants([]);
           return;
         }
-        const raw = await inventoryApi.getUserItemVersions(actorUserId).catch(() => []);
+        const raw = await localFirst<any>({
+          key: `@inventory/userItemVersions:${actorUserId}`,
+          fetcher: () => inventoryApi.getUserItemVersions(actorUserId),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []);
         const list = Array.isArray(raw) ? raw : (Array.isArray((raw as any)?.items) ? (raw as any).items : []);
         setVariants(list.map(toPascalVariant));
       }

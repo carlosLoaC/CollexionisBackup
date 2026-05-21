@@ -240,10 +240,10 @@ export default function PublicShowcaseScreen() {
     try {
       setError(null);
       const [response, myResponse, composedFeed] = await Promise.all([
-        tradingApi.getMarketplace({
-          scope: 'public',
-          limit: 100,
-          offset: 0,
+        localFirst<any>({
+          key: `@trading/marketplace:public:100`,
+          fetcher: () => tradingApi.getMarketplace({ scope: 'public', limit: 100, offset: 0 }),
+          staleMs: 5 * 60_000,
         }),
         tradingApi
           .getMarketplace({
@@ -267,7 +267,7 @@ export default function PublicShowcaseScreen() {
       ]);
 
       const responseItems = Array.isArray(response?.items) ? response.items : [];
-      const visibleItems = responseItems.filter((entry) => ALLOWED_MARKET_STATUSES.includes(entry.status));
+      const visibleItems = responseItems.filter((entry: any) => ALLOWED_MARKET_STATUSES.includes(entry.status));
       const rankByMatch = (entry: MarketplaceItem) => {
         if (entry.matchTier === 'FM' || entry.perfectMatch) return 0;
         if (entry.matchTier === 'M' || entry.mutualMatch || entry.needsItem) return 1;

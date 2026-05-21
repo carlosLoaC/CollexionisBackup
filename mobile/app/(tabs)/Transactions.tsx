@@ -186,7 +186,12 @@ export default function TransactionsScreen() {
 			setError(null);
 
 			if (isSystemRole) {
-				const txRes = await tradingApi.getAdminTransactionsModel().catch(() => []);
+				const txRes = await localFirst<any[]>({
+					key: `@trading/adminTransactions`,
+					fetcher: () => tradingApi.getAdminTransactionsModel() as Promise<any[]>,
+					staleMs: 5 * 60_000,
+					force: mode === 'refresh',
+				}).catch(() => []);
 				const txCases: TransactionCase[] = txRes.map((tx: any, index: number) => {
 					const txId = String(tx?.id || `tx-${index}`);
 					const detail = resolveTargetDetail(tx);

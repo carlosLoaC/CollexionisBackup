@@ -1,5 +1,6 @@
 import { profileApi } from '@collexionis/lib';
 import { getMyProfileLocalFirst } from '@/utils/profile-local-first';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -41,7 +42,11 @@ export default function OrgSettingsScreen() {
 				return;
 			}
 
-			const settings = await profileApi.getOrganizationSettings(orgId).catch(() => null);
+			const settings = await localFirst<any>({
+				key: `@profile/orgSettings:${orgId}`,
+				fetcher: () => profileApi.getOrganizationSettings(orgId),
+				staleMs: 30 * 60_000,
+			}).catch(() => null);
 			if (settings) {
 				setForm({
 					language: settings.language || 'es',
