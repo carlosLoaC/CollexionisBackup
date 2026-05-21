@@ -1098,8 +1098,22 @@ export default function CollectionItemsScreen() {
 			console.log('[NEW-tap]', 'enter', { itemId, isNew: newItemIds.has(itemId) });
 			// Ghost-tap shield: never enqueue a mutation if a pinch is active
 			// or we are still inside the post-pinch cooldown.
-			if (shouldRejectTap()) return;
+			if (shouldRejectTap()) {
+				// eslint-disable-next-line no-console
+				console.log('[NEW-tap]', 'rejected:shield', {
+					now: Date.now(),
+					until: tapsSuppressedUntilRef.current,
+					remainingMs: Math.max(0, tapsSuppressedUntilRef.current - Date.now()),
+				});
+				return;
+			}
 			if (!resolvedActorId || !itemId || !collectionId) {
+				// eslint-disable-next-line no-console
+				console.log('[NEW-tap]', 'rejected:scope', {
+					hasActor: Boolean(resolvedActorId),
+					hasItem: Boolean(itemId),
+					hasCollection: Boolean(collectionId),
+				});
 				setError('Debes iniciar sesion con actor valido para agregar items');
 				return;
 			}
