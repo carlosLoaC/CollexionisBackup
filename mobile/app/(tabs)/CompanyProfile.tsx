@@ -1,7 +1,8 @@
-import { governanceApi, inventoryApi, notificationsApi, profileApi, tradingApi, wikiApi } from '@collexionis/lib';
+import { governanceApi, inventoryApi, profileApi, tradingApi, wikiApi } from '@collexionis/lib';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNotifications } from '@/contexts/NotificationsContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -10,6 +11,9 @@ import { fetchAllServicesHealth } from '@/utils/service-health';
 export default function Screen() {
   const palette = useThemePalette();
   const { user, actorId, authUserId } = useAuth();
+  // Plan Maestro 2026 §3.4: el contador de no leídas vive en
+  // NotificationsContext. Esta pantalla LEE; jamás refetchea.
+  const { unreadCount } = useNotifications();
   const actorUserId = actorId || user?.id;
   const profileAuthUserId = authUserId || user?.id;
   const [loading, setLoading] = useState(true);
@@ -38,7 +42,7 @@ export default function Screen() {
     try {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
-      const [me, collectionsRaw, itemsRaw, offersRaw, txRaw, suggestionsRaw, governanceRaw, votingFeedRaw, unreadRaw, marketStatsRaw, serviceHealth] = await Promise.all([
+      const [me, collectionsRaw, itemsRaw, offersRaw, txRaw, suggestionsRaw, governanceRaw, votingFeedRaw, marketStatsRaw, serviceHealth] = await Promise.all([
         profileApi.getProfileByAuthUserId(profileAuthUserId).catch(() => null),
         inventoryApi.getMyCollections(actorUserId, 1, 120).catch(() => ({ items: [] })),
         inventoryApi.getMyItems(actorUserId, 1, 120).catch(() => ({ items: [] })),
@@ -47,7 +51,6 @@ export default function Screen() {
         wikiApi.getAdminSuggestions({ page: 1, limit: 120 }).catch(() => ({ items: [] })),
         governanceApi.listSuggestions().catch(() => []),
         governanceApi.listMyVotingFeed().catch(() => []),
-        notificationsApi.getUnreadCount().catch(() => ({ unread: 0 })),
         tradingApi.getMarketplaceStats().catch(() => ({ totalOffers: 0 })),
         fetchAllServicesHealth().catch(() => []),
       ]);
@@ -75,7 +78,7 @@ export default function Screen() {
         wikiSuggestions: suggestions.length,
         governanceSuggestions: governance.length,
         votingFeed: votingFeed.length,
-        unreadNotifications: Number((unreadRaw as any)?.unread || 0),
+        unreadNotifications: unreadCount,
         marketplaceOffers: Number((marketStatsRaw as any)?.totalOffers || 0),
         servicesUp: healthyServices,
         servicesTotal: totalServices,
@@ -86,7 +89,7 @@ export default function Screen() {
       if (mode === 'initial') setLoading(false);
       setRefreshing(false);
     }
-  }, [actorUserId, profileAuthUserId]);
+  }, [actorUserId, profileAuthUserId, unreadCount]);
 
   useEffect(() => {
     void load('initial');

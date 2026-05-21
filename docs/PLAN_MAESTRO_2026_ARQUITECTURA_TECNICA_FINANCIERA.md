@@ -46,6 +46,47 @@ Prioridad: Cualquier decision tecnica, funcional, comercial o de marketing debe 
 - Remoto: solo smoke tests finales y verificaciones de red/dispositivo real.
 - Deploy por lotes pequenos + checklist + rollback simple.
 
+### 3.4 Composed Reads (vinculante)
+
+Metrica que minimizamos: **horas-CPU acumuladas en Render free (limite 750 h/mes
+sumadas entre todos los services)**. Latencia percibida es secundaria mientras
+no se rompa el primer paint.
+
+Reglas:
+
+- Toda pantalla de primer-paint en mobile DEBE consumir un unico endpoint
+  compuesto que devuelva el envelope completo necesario para el render inicial.
+  Las mutaciones permanecen granulares (testeables, retryables).
+- El composed endpoint es un orquestador delgado: `Promise.all` sobre Prisma
+  con queries simples e indexadas. Prohibido inventar JOINs nuevos o calculos
+  derivados que el cliente puede hacer (CPU del movil es gratis para nosotros;
+  CPU de Render no).
+- El cliente recibe DTOs casi crudos y termina el formato/orden/derivaciones
+  cosmeticas localmente.
+- Cada composed endpoint expone TTL cache de respuesta en el cliente
+  (15-60 s segun volatilidad). Esta capa es la diferencia entre un free tier
+  viable y reventarlo.
+- Ownership unico en mobile: el context dueño del slice (Notifications, Auth,
+  Trading) absorbe los datos del envelope; los demas consumidores LEEN del
+  context, jamas refetchean por su cuenta.
+- Mutaciones invalidan claves especificas del cache (no flush total).
+- Fallback granular existe pero se prueba, no se asume.
+
+Endpoints compuestos previstos (mobile-first):
+
+- `GET /composed/home` — user, plan, balance, feed, unreadCount, pendingTrades.
+- `GET /composed/library` — collections[], counters, suggestions.
+- `GET /composed/vitrina` — publicMatches, myMatches, feed, myOffers, unreadCount.
+- `GET /composed/profile/:id` — profile, settings, collections, transactions, unreadCount.
+- `GET /composed/notifications-center` — items[], unreadCount, filters.
+
+Migracion en orden de frecuencia de uso, no de antiguedad. Una pantalla por
+commit, smoke test en device, metricas antes/despues (#requests/sesion,
+tiempo wall-clock del handler, requests evitadas via TTL cache).
+
+Trade-off aceptado: ~50-150 ms peor latencia eventual a cambio de menos
+horas-CPU en Render. Mitigacion: skeleton inmediato + datos progresivos.
+
 ## 4) Producto y monetizacion (sin romper equidad)
 
 ## 4.1 Fuentes de ingresos 2026

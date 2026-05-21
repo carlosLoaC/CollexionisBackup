@@ -12,14 +12,19 @@ type NotificationsContextValue = {
 
 const NotificationsContext = createContext<NotificationsContextValue | undefined>(undefined);
 
-// MOBILE_INDUSTRIAL_CONSUMPTION_GUIDE: notifications polling allowlist = 120s
-const POLL_INTERVAL_MS = 120000;
+// MOBILE_INDUSTRIAL_CONSUMPTION_GUIDE: notifications polling allowlist = 300s
+// Plan Maestro 2026 §3.4: minimizamos horas-CPU en Render free. Idle poll
+// pasa de 120s a 300s. AppState/active sigue refrescando, pero con un
+// anti-stampede de 30s para no relanzar un fetch reciente al alternar tabs.
+const POLL_INTERVAL_MS = 300000;
+const MIN_REFRESH_INTERVAL_MS = 30000;
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { actorId } = useAuth();
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const inFlightRef = useRef(false);
+  const lastFetchAtRef = useRef(0);
 
   const refreshUnreadCount = useCallback(async () => {
     if (!actorId) {
@@ -27,12 +32,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (inFlightRef.current) return;
+    // Anti-stampede: si tenemos un valor reciente, no relanzamos el fetch.
+    // Cualquier consumidor que necesite el contador lee del context.
+    if (Date.now() - lastFetchAtRef.current < MIN_REFRESH_INTERVAL_MS) return;
 
     inFlightRef.current = true;
     setLoading(true);
     try {
       const response = await notificationsApi.getUnreadCount();
       setUnreadCount(Number(response?.unread || 0));
+      lastFetchAtRef.current = Date.now();
     } catch {
       // Keep last known count on transient failures.
     } finally {
