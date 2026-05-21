@@ -1,6 +1,7 @@
 import { formatPublisherYearLine, getCardInfoSlotGap, getFeatureCardMetrics } from '@/components/features/feature-layout';
 import { getStandardCardLayoutContract } from '@/components/features/card-standard';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
+import { ListBrushMarker, getDefaultBrushColors } from '@/components/features/ListBrushMarker';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { BrandImage } from '@/components/ui/BrandImage';
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
@@ -20,7 +21,6 @@ import {
     View,
     ViewStyle,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 export interface CollectionCardProps {
   id?: string;
@@ -204,18 +204,12 @@ export function CollectionCard({
   const gapTop = Math.round((isCompact ? 9 : isXs ? 6 : isSm ? 8 : 16) * layoutScale);
   const standardLayout = getStandardCardLayoutContract(cardMetrics);
   const slotGap = Math.max(getCardInfoSlotGap(imageHeight, 5), standardLayout.infoGap);
-  const markerTop = Math.max(6, Math.round(10 * layoutScale));
   const markerTextValue = String(markerLabel || '').slice(0, 10);
   const markerFontSize = Math.max(11, Math.round(metaFontSize * 1.12));
   const markerLineHeight = Math.max(markerFontSize + 4, Math.round(markerFontSize * 1.28));
-  const markerPadX = Math.max(10, Math.round(12 * layoutScale));
-  const markerBrushHeight = Math.max(40, Math.round(markerLineHeight + 16 * layoutScale));
-  const markerTenCharsSlotWidth = Math.round(markerFontSize * 0.64 * 10 + markerPadX * 2);
-  // Stretch the brush horizontally so it clearly reaches the right card edge.
-  const markerBrushWidth = Math.max(markerTenCharsSlotWidth, Math.round(cardWidth * 0.56));
-  const markerLeft = 0;
-  const markerStrokeWidth = Math.max(2.4, 2.4 * layoutScale);
-  const markerTextOffsetY = -2;
+  const markerBrushWidth = Math.max(96, Math.min(Math.round(cardWidth * 0.42), 128));
+  const markerBrushHeight = markerBrushWidth;
+  const markerColors = getDefaultBrushColors(palette.card, palette.uiBadgeAccentText);
 
   return (
     <TouchableOpacity
@@ -278,53 +272,16 @@ export function CollectionCard({
         />
 
         {markerTextValue ? (
-          <View style={[styles.markerAnchor, { top: markerTop, left: markerLeft }]}>
-            <View style={[styles.markerBrush, { width: markerBrushWidth, minHeight: markerBrushHeight }]}>
-              <Svg style={[styles.markerSvg, styles.markerSvgMirrored]} viewBox="0 0 300 80" preserveAspectRatio="none">
-                <Path
-                  d="M10 30 C 16 22, 26 18, 38 20 L 248 20 C 266 20, 279 23, 292 28 L 292 42 C 279 47, 266 50, 248 50 L 40 50 C 27 53, 18 50, 10 43 C 6 39, 6 34, 10 30 Z"
-                  fill={withAlpha(palette.uiBadgeAccentText, 0.92)}
-                />
-                <Path
-                  d="M20 22 C 48 15, 76 24, 106 19 C 136 14, 168 24, 200 19 C 226 16, 252 21, 282 26"
-                  stroke={withAlpha(palette.uiBadgeAccentText, 0.68)}
-                  strokeWidth={markerStrokeWidth}
-                  strokeLinecap="round"
-                  fill="none"
-                />
-                <Path
-                  d="M18 55 C 48 63, 78 52, 108 58 C 138 64, 170 53, 202 58 C 228 61, 254 56, 282 50"
-                  stroke={withAlpha(palette.uiBadgeAccentText, 0.7)}
-                  strokeWidth={markerStrokeWidth}
-                  strokeLinecap="round"
-                  fill="none"
-                />
-              </Svg>
-              <View
-                style={[
-                  styles.markerTextCenter,
-                  { width: markerTenCharsSlotWidth, transform: [{ translateY: markerTextOffsetY }] },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.markerText,
-                    {
-                      color: palette.card,
-                      fontSize: markerFontSize,
-                      lineHeight: markerLineHeight,
-                    },
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.78}
-                  ellipsizeMode="clip"
-                >
-                  {markerTextValue}
-                </Text>
-              </View>
-            </View>
-          </View>
+          <ListBrushMarker
+            label={markerTextValue}
+            textColor={markerColors.textColor}
+            brushColor={markerColors.brushColor}
+            strokeColor={markerColors.strokeColor}
+            fontSize={markerFontSize}
+            lineHeight={markerLineHeight}
+            width={markerBrushWidth}
+            height={markerBrushHeight}
+          />
         ) : null}
       </View>
 
@@ -528,43 +485,6 @@ const styles = StyleSheet.create({
   },
   placeholderText: { fontSize: 12, fontWeight: '500' },
   gradientOverlay: { ...StyleSheet.absoluteFillObject },
-  markerAnchor: {
-    position: 'absolute',
-    top: 10,
-    left: -16,
-    maxWidth: '115%',
-  },
-  markerBrush: {
-    minWidth: 88,
-    minHeight: 40,
-    justifyContent: 'center',
-    paddingHorizontal: 0,
-  },
-  markerSvg: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  markerSvgMirrored: {
-    transform: [{ scaleX: -1 }],
-  },
-  markerTextCenter: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  markerText: {
-    fontFamily: Fonts.serifSemiBold || Fonts.serif,
-    fontWeight: '700',
-    letterSpacing: 0.15,
-    marginVertical: 0,
-    lineHeight: 18,
-    textAlign: 'center',
-    textAlignVertical: 'center',
-    includeFontPadding: false,
-    width: '100%',
-  },
   contentContainer: { flex: 1 },
   title: { fontWeight: '600' },
   titleWrap: { justifyContent: 'center' },

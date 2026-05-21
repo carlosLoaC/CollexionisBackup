@@ -1,8 +1,31 @@
 import { Fonts, withAlpha } from '@/constants/globals';
+import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
+/**
+ * Heraldic corner ribbon — replaces the previous "brush stroke" marker
+ * everywhere it was used (collections cards, item cards, list rows,
+ * showcase, transactions, transfers, offers, vitrina, etc.).
+ *
+ * The public prop API is preserved so existing call sites keep working
+ * without changes:
+ *   - `label`              -> text painted on the ribbon (uppercased)
+ *   - `textColor`          -> ribbon text color (use the dark obsidian)
+ *   - `brushColor`         -> ribbon fill color (use the brand gold)
+ *   - `strokeColor`        -> shadow / accent (used as a soft drop tone
+ *                             for the folded notches)
+ *   - `fontSize`           -> font size of the ribbon text
+ *   - `lineHeight`         -> line height of the ribbon text (kept for
+ *                             API compat)
+ *   - `top`, `left`        -> ignored. The ribbon always sits in the
+ *                             top-left corner of the parent square.
+ *   - `width`              -> hint for the corner box size; the ribbon
+ *                             scales relative to it.
+ *   - `height`             -> kept for API compat, unused beyond min.
+ *   - `textOffsetY`,
+ *     `minimumFontScale`   -> ignored (kept for API compat).
+ */
 interface ListBrushMarkerProps {
   label: string;
   textColor: string;
@@ -24,68 +47,105 @@ export function ListBrushMarker({
   brushColor,
   strokeColor,
   fontSize,
-  lineHeight,
-  top = 0,
-  left = 0,
   width,
-  height,
-  textOffsetY = -2,
-  minimumFontScale = 0.78,
 }: ListBrushMarkerProps) {
   if (!label) return null;
 
-  return (
-    <View style={[styles.anchor, { top, left }]}>
-      <View style={[styles.brush, { width, minHeight: height }]}>
-        <Svg style={[styles.svg, styles.svgMirrored]} viewBox="0 0 300 80" preserveAspectRatio="none">
-          <Path
-            d="M10 30 C 16 22, 26 18, 38 20 L 248 20 C 266 20, 279 23, 292 28 L 292 42 C 279 47, 266 50, 248 50 L 40 50 C 27 53, 18 50, 10 43 C 6 39, 6 34, 10 30 Z"
-            fill={brushColor}
-          />
-          <Path
-            d="M20 22 C 48 15, 76 24, 106 19 C 136 14, 168 24, 200 19 C 226 16, 252 21, 282 26"
-            stroke={strokeColor}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            fill="none"
-          />
-          <Path
-            d="M18 55 C 48 63, 78 52, 108 58 C 138 64, 170 53, 202 58 C 228 61, 254 56, 282 50"
-            stroke={strokeColor}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            fill="none"
-          />
-        </Svg>
+  // Corner box: clipped square that hosts the rotated band.
+  const cornerSize = Math.max(72, Math.min(Math.round(width * 0.95), 128));
 
-        <View style={[styles.textCenter, { transform: [{ translateY: textOffsetY }] }]}>
-          <Text
-            style={[
-              styles.text,
-              {
-                color: textColor,
-                fontSize,
-                lineHeight,
-              },
-            ]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={minimumFontScale}
-            ellipsizeMode="clip"
-          >
-            {label.slice(0, 10)}
-          </Text>
-        </View>
+  // Band geometry. The band rotates -45deg and crosses the corner box
+  // diagonally; its width must overshoot so the rotated edges disappear
+  // behind the host's `overflow: hidden`.
+  const bandWidth = Math.round(cornerSize * 1.55);
+  const bandHeight = Math.max(20, Math.round(fontSize * 1.85));
+  const bandTop = Math.round(cornerSize * 0.18);
+  const bandLeft = -Math.round(cornerSize * 0.32);
+
+  // Folded-ribbon ear notch. Subtle but readable.
+  const notchSize = Math.max(5, Math.round(bandHeight * 0.38));
+  const notchColor = withAlpha(strokeColor, 0.85);
+
+  const text = String(label).slice(0, 14).toUpperCase();
+  const trackedFontSize = Math.max(9, Math.round(fontSize * 0.92));
+
+  return (
+    <View pointerEvents="none" style={[styles.cornerHost, { width: cornerSize, height: cornerSize }]}>
+      <View
+        style={[
+          styles.band,
+          {
+            top: bandTop,
+            left: bandLeft,
+            width: bandWidth,
+            height: bandHeight,
+          },
+        ]}
+      >
+        <LinearGradient
+          colors={[withAlpha(brushColor, 0.94), brushColor, withAlpha(brushColor, 0.82)]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+        {/* Hairline sheen on top edge — reads as polished metal. */}
+        <View style={[styles.bandSheen, { backgroundColor: withAlpha('#ffffff', 0.18) }]} />
+
+        <Text
+          style={[
+            styles.bandText,
+            {
+              color: textColor,
+              fontSize: trackedFontSize,
+              lineHeight: Math.round(trackedFontSize * 1.1),
+              fontFamily: Fonts.serifSemiBold || Fonts.serif,
+            },
+          ]}
+          numberOfLines={1}
+          ellipsizeMode="clip"
+        >
+          {text}
+        </Text>
+
+        {/* Folded-ribbon notches (left + right "ears" under the band). */}
+        <View
+          style={[
+            styles.notch,
+            styles.notchLeft,
+            {
+              borderTopWidth: notchSize,
+              borderRightWidth: notchSize,
+              borderTopColor: notchColor,
+            },
+          ]}
+        />
+        <View
+          style={[
+            styles.notch,
+            styles.notchRight,
+            {
+              borderTopWidth: notchSize,
+              borderLeftWidth: notchSize,
+              borderTopColor: notchColor,
+            },
+          ]}
+        />
       </View>
     </View>
   );
 }
 
+/**
+ * Layout metrics consumed by call sites. Preserved for backward
+ * compatibility: every existing caller reads `brushWidth` / `slotWidth`
+ * / `lineHeight` / `height` from this. We translate them into ribbon
+ * sizing so the visual still respects the available media area.
+ */
 export function buildListMarkerMetrics(mediaWidth: number, fontSize: number) {
-  const slotWidth = Math.round(fontSize * 0.58 * 10 + 12);
-  const brushWidth = Math.max(slotWidth, Math.round(mediaWidth * 0.84));
+  const brushWidth = Math.max(72, Math.min(mediaWidth, 128));
+  const slotWidth = brushWidth;
   const lineHeight = Math.max(fontSize + 2, Math.round(fontSize * 1.1));
-  const height = Math.max(30, Math.round(lineHeight + 10));
+  const height = brushWidth;
 
   return {
     slotWidth,
@@ -95,46 +155,64 @@ export function buildListMarkerMetrics(mediaWidth: number, fontSize: number) {
   };
 }
 
+/**
+ * Default tonal pairing for the ribbon: gold band with dark text.
+ * `cardColor` is the surface color of the host card (used as text color
+ * to read crisp on the gold band). `accentColor` is the brand gold.
+ */
 export function getDefaultBrushColors(cardColor: string, accentColor: string) {
   return {
     textColor: cardColor,
-    brushColor: withAlpha(accentColor, 0.92),
-    strokeColor: withAlpha(accentColor, 0.68),
+    brushColor: accentColor,
+    strokeColor: withAlpha(accentColor, 0.55),
   };
 }
 
 const styles = StyleSheet.create({
-  anchor: {
+  cornerHost: {
     position: 'absolute',
+    top: 0,
+    left: 0,
+    overflow: 'hidden',
   },
-  brush: {
-    minWidth: 64,
-    minHeight: 30,
-    justifyContent: 'center',
+  band: {
+    position: 'absolute',
     alignItems: 'center',
-  },
-  svg: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  svgMirrored: {
-    transform: [{ scaleX: -1 }],
-  },
-  textCenter: {
-    ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
-    alignItems: 'center',
+    transform: [{ rotate: '-45deg' }],
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 5,
+  },
+  bandSheen: {
+    position: 'absolute',
+    top: 0,
     left: 0,
     right: 0,
+    height: 1,
   },
-  text: {
-    fontSize: 10,
+  bandText: {
     fontWeight: '700',
-    fontFamily: Fonts.serifSemiBold || Fonts.serif,
-    letterSpacing: 0.15,
-    marginVertical: 0,
+    letterSpacing: 1.4,
     textAlign: 'center',
-    textAlignVertical: 'center',
     includeFontPadding: false,
-    width: '100%',
+  },
+  notch: {
+    position: 'absolute',
+    bottom: -1,
+    width: 0,
+    height: 0,
+    borderStyle: 'solid',
+    borderRightColor: 'transparent',
+    borderLeftColor: 'transparent',
+    borderBottomColor: 'transparent',
+  },
+  notchLeft: {
+    left: 0,
+  },
+  notchRight: {
+    right: 0,
   },
 });
