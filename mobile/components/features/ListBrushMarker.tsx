@@ -65,12 +65,16 @@ export function ListBrushMarker({
   const letterSpacing = Math.max(0.4, Math.round(trackedFontSize * 0.12 * 10) / 10);
   const bandHeight = Math.max(14, Math.round(trackedFontSize * 1.85));
 
-  // Band rotates -45deg and crosses the corner box diagonally; its
-  // width must overshoot so the rotated edges hide behind the host's
-  // `overflow: hidden`.
+  // Band rotates -45deg and crosses the corner box diagonally. To make
+  // the text read perfectly centered on the visible diagonal, the band's
+  // own geometric center MUST sit on the corner box's anti-diagonal
+  // (x === y). We pick a single offset from the corner and derive both
+  // axes from it — this is the trick that keeps the label centered
+  // regardless of ribbon size.
   const bandWidth = Math.round(cornerSize * 1.55);
-  const bandTop = Math.round(cornerSize * 0.18);
-  const bandLeft = -Math.round(cornerSize * 0.32);
+  const centerOffset = cornerSize * 0.42; // distance from corner to text center along x and y
+  const bandLeft = Math.round(centerOffset - bandWidth / 2);
+  const bandTop = Math.round(centerOffset - bandHeight / 2);
 
   // Folded-ribbon ear notch. Subtle but readable.
   const notchSize = Math.max(3, Math.round(bandHeight * 0.36));
@@ -108,10 +112,6 @@ export function ListBrushMarker({
               fontSize: trackedFontSize,
               lineHeight: Math.round(trackedFontSize * 1.1),
               letterSpacing,
-              // RN includes the trailing letterSpacing on the last char,
-              // which optically shifts the text to the left. Compensate
-              // with a matching paddingLeft so the label looks centered.
-              paddingLeft: letterSpacing,
               fontFamily: Fonts.serifSemiBold || Fonts.serif,
             },
           ]}
