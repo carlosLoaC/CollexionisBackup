@@ -4,6 +4,7 @@ import { useCurrencyRates } from '@/hooks/use-currency-rates';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { withAlpha } from '@/constants/globals';
 import { DisplayCollection, DisplayItem, inventoryApi, TradingOfferModel, tradingApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
@@ -221,7 +222,12 @@ export default function MyShowcaseScreen() {
 			const [rawCollections, rawItems, rawReceived] = await Promise.all([
 				inventoryApi.getMyCollections(userId, 1, 500),
 				inventoryApi.getMyItems(userId, 1, 500),
-				tradingApi.getOffersReceivedModel(userId, 'PENDING').catch(() => []),
+				localFirst<TradingOfferModel[]>({
+					key: `@trading/offersReceivedPending:${userId}`,
+					fetcher: () => tradingApi.getOffersReceivedModel(userId, 'PENDING') as Promise<TradingOfferModel[]>,
+					staleMs: 5 * 60_000,
+					force: mode === 'refresh',
+				}).catch(() => [] as TradingOfferModel[]),
 			]);
 
 			setCollections(rawCollections.filter((entry) => marketStatuses.has(String(entry.Status || ''))));

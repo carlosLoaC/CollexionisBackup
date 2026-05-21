@@ -38,6 +38,7 @@ import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { tEnum, tField } from '@/utils/inspector-i18n';
 import { ImageSourceModal, type ImageSource } from '@/components/ui/ImageSourceModal';
 import { tradingApi, wikiApi } from '@collexionis/lib';
+import { localFirst, clearLocalSnapshot } from '@/utils/local-first-cache';
 import type { DisplayCollection } from '@collexionis/lib/models';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -489,7 +490,11 @@ export function CollectionInspector({
           }
           return;
         }
-        const rows = await tradingApi.getMyWishlistEntries(userId);
+        const rows = await localFirst<any[]>({
+          key: `@trading/wishlistEntries:${userId}`,
+          fetcher: () => tradingApi.getMyWishlistEntries(userId) as Promise<any[]>,
+          staleMs: 10 * 60_000,
+        });
         const entry = rows.find((row: any) =>
           String(row?.targetType || '').toUpperCase() === 'COLLECTION' &&
           String(row?.targetId || '') === targetCollectionId,
@@ -614,6 +619,7 @@ export function CollectionInspector({
       }
       onWishlistChanged?.();
       emitInventoryRefresh('wishlist');
+      void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
       setWishlistActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistAddFailed'));
     } finally {
@@ -637,6 +643,7 @@ export function CollectionInspector({
       setWishlistTrackerEnabledState(false);
       onWishlistChanged?.();
       emitInventoryRefresh('wishlist');
+      void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
       setWishlistActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistRemoveFailed'));
     } finally {
@@ -660,6 +667,7 @@ export function CollectionInspector({
       setWishlistTrackerEnabledState(next);
       onWishlistChanged?.();
       emitInventoryRefresh('wishlist');
+      void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
       setWishlistActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistTrackerFailed'));
     } finally {

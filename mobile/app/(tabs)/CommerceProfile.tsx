@@ -1,5 +1,6 @@
 import { governanceApi, inventoryApi, profileApi, tradingApi, wikiApi } from '@collexionis/lib';
 import { getProfileLocalFirst } from '@/utils/profile-local-first';
+import { localFirst } from '@/utils/local-first-cache';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
@@ -45,8 +46,18 @@ export default function Screen() {
         getProfileLocalFirst(profileAuthUserId, { force: mode === 'refresh' }).catch(() => null),
         inventoryApi.getMyCollections(undefined, 1, 120).catch(() => ({ items: [] })),
         inventoryApi.getMyItems(undefined, 1, 120).catch(() => ({ items: [] })),
-        tradingApi.getMyOffersModel(undefined, 1, 120).catch(() => []),
-        tradingApi.getMyTransactionsModel(actorUserId).catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/myOffers:${actorUserId}`,
+          fetcher: () => tradingApi.getMyOffersModel(undefined, 1, 120),
+          staleMs: 5 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/myTransactions:${actorUserId}`,
+          fetcher: () => tradingApi.getMyTransactionsModel(actorUserId) as Promise<any[]>,
+          staleMs: 5 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
         wikiApi.getAdminSuggestions({ page: 1, limit: 120 }).catch(() => ({ items: [] })),
         governanceApi.listSuggestions().catch(() => []),
         governanceApi.listMyVotingFeed().catch(() => []),

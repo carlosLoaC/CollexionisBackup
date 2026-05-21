@@ -1,4 +1,5 @@
 import { governanceApi, inventoryApi, profileApi, Role, tradingApi, wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
@@ -56,8 +57,18 @@ export default function Screen() {
         const [collections, items, offers, tx, votingFeed, serviceHealth] = await Promise.all([
           inventoryApi.getMyCollections(undefined, 1, 200).catch(() => ({ items: [] })),
           inventoryApi.getMyItems(undefined, 1, 200).catch(() => ({ items: [] })),
-          tradingApi.getMyOffersModel(undefined, 1, 100).catch(() => []),
-          tradingApi.getMyTransactionsModel(undefined).catch(() => []),
+          localFirst<any[]>({
+            key: `@trading/myOffers:${actorUserId}`,
+            fetcher: () => tradingApi.getMyOffersModel(undefined, 1, 100),
+            staleMs: 5 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => []),
+          localFirst<any[]>({
+            key: `@trading/myTransactions:${actorUserId}`,
+            fetcher: () => tradingApi.getMyTransactionsModel(undefined) as Promise<any[]>,
+            staleMs: 5 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => []),
           governanceApi.listMyVotingFeed().catch(() => []),
           fetchAllServicesHealth().catch(() => []),
         ]);

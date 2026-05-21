@@ -9,6 +9,7 @@ import {
   type TransactionGuideThreadModel,
 } from '@collexionis/lib';
 import { getProfileLocalFirst } from '@/utils/profile-local-first';
+import { localFirst } from '@/utils/local-first-cache';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
@@ -210,7 +211,12 @@ export default function ConversationsScreen() {
       else setRefreshing(true);
       setError(null);
 
-      const allRaw = await tradingApi.getMyTransactionsModel(tradingUserId).catch(() => []);
+      const allRaw = await localFirst<any[]>({
+        key: `@trading/myTransactions:${tradingUserId}`,
+        fetcher: () => tradingApi.getMyTransactionsModel(tradingUserId) as Promise<any[]>,
+        staleMs: 5 * 60_000,
+        force: mode === 'refresh',
+      }).catch(() => []);
 
       const allActive = allRaw
         .map((tx) => {

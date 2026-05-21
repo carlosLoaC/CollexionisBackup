@@ -9,6 +9,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { Ionicons } from '@expo/vector-icons';
 import { tradingApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { MOTION } from '../../common/motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Animated, Easing, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -76,7 +77,11 @@ export function AppTabMenu() {
     }
 
     try {
-      const rows = await tradingApi.getMyTransactionsModel(tradingUserId).catch(() => []);
+      const rows = await localFirst<any[]>({
+        key: `@trading/myTransactions:${tradingUserId}`,
+        fetcher: () => tradingApi.getMyTransactionsModel(tradingUserId) as Promise<any[]>,
+        staleMs: 5 * 60_000,
+      }).catch(() => []);
       const nextCount = Array.isArray(rows)
         ? rows.filter((tx: any) => {
             const status = String(tx?.status || '').toUpperCase();

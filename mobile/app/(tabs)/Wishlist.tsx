@@ -274,7 +274,11 @@ export default function Screen() {
         setLoading(true);
       }
       setError(null);
-      const normalizedRows = await tradingApi.getMyWishlistEntries(userId);
+      const normalizedRows = await localFirst<any[]>({
+        key: `@trading/wishlistEntries:${userId}`,
+        fetcher: () => tradingApi.getMyWishlistEntries(userId) as Promise<any[]>,
+        staleMs: 10 * 60_000,
+      });
 
       const hydrated = await Promise.all(
         normalizedRows.map(async (row) => {

@@ -3,6 +3,7 @@ import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { Role, tradingApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -207,7 +208,12 @@ export default function TransactionsScreen() {
 				return;
 			}
 
-			const txRes = await tradingApi.getMyTransactionsModel(tradingUserId).catch(() => []);
+			const txRes = await localFirst<any[]>({
+				key: `@trading/myTransactions:${tradingUserId}`,
+				fetcher: () => tradingApi.getMyTransactionsModel(tradingUserId) as Promise<any[]>,
+				staleMs: 5 * 60_000,
+				force: mode === 'refresh',
+			}).catch(() => []);
 
 			const txCases: TransactionCase[] = txRes.map((tx: any, index: number) => {
 				const txId = String(tx?.id || `tx-${index}`);

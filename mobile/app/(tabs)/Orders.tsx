@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { tradingApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,7 +23,13 @@ export default function Screen() {
     try {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
-      const tx = await tradingApi.getMyTransactionsModel(actorUserId).catch(() => []);
+      const tx = await localFirst<any[]>({
+        key: `@trading/myTransactions:${actorUserId}`,
+        fetcher: () => tradingApi.getMyTransactionsModel(actorUserId) as Promise<any[]>,
+        staleMs: 5 * 60_000,
+        force: mode === 'refresh',
+        onLocalHit: (value) => setOrders(Array.isArray(value) ? value : []),
+      }).catch(() => []);
       setOrders(Array.isArray(tx) ? tx : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar órdenes');

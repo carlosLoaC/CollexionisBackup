@@ -3,6 +3,7 @@ import { useTabLayer } from '@/contexts/TabLayerContext';
 import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { getProfileLocalFirst, getMyProfileLocalFirst } from '@/utils/profile-local-first';
+import { localFirst } from '@/utils/local-first-cache';
 import {
   type PublicMeetingPlaceModel,
   profileApi,
@@ -258,7 +259,11 @@ export default function ChatThreadScreen() {
       setError(null);
 
       const [transactions, places] = await Promise.all([
-        tradingApi.getMyTransactionsModel(tradingUserId).catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/myTransactions:${tradingUserId}`,
+          fetcher: () => tradingApi.getMyTransactionsModel(tradingUserId) as Promise<any[]>,
+          staleMs: 5 * 60_000,
+        }).catch(() => []),
         tradingApi.listGuideMeetingPlacesModel().catch(() => []),
       ]);
       const tx = transactions.find((item: any) => String(item?.id || '') === transactionId);
