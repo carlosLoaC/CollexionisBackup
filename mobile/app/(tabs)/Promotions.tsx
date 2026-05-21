@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { governanceApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -20,7 +21,12 @@ export default function Screen() {
     try {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
-      const list = await governanceApi.listSuggestions().catch(() => []);
+      const list = await localFirst<any[]>({
+        key: `@governance/suggestions:global`,
+        fetcher: () => governanceApi.listSuggestions() as Promise<any[]>,
+        staleMs: 10 * 60_000,
+        force: mode === 'refresh',
+      }).catch(() => []);
       setEntries(Array.isArray(list) ? list : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar promociones');

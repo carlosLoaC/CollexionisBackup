@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useCallback, useEffect, useState } from 'react';
@@ -17,8 +18,18 @@ export default function Screen() {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
       const [approvedRaw, pendingRaw] = await Promise.all([
-        wikiApi.getAdminSuggestions({ status: 'APPROVED', page: 1, limit: 100 }).catch(() => ({ items: [] })),
-        wikiApi.getAdminSuggestions({ status: 'PENDING', page: 1, limit: 100 }).catch(() => ({ items: [] })),
+        localFirst<any>({
+          key: `@wiki/adminSuggestions:APPROVED:100`,
+          fetcher: () => wikiApi.getAdminSuggestions({ status: 'APPROVED', page: 1, limit: 100 }),
+          staleMs: 15 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
+        localFirst<any>({
+          key: `@wiki/adminSuggestions:PENDING:100`,
+          fetcher: () => wikiApi.getAdminSuggestions({ status: 'PENDING', page: 1, limit: 100 }),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
       ]);
       setApproved(Array.isArray(approvedRaw?.items) ? approvedRaw.items : []);
       setPending(Array.isArray(pendingRaw?.items) ? pendingRaw.items : []);

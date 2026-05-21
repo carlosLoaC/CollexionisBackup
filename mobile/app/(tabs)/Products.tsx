@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { inventoryApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,7 +23,12 @@ export default function Screen() {
     try {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
-      const raw = await inventoryApi.getMyItems(undefined, 1, 120).catch(() => ({ items: [] }));
+      const raw = await localFirst<any>({
+        key: `@inventory/myItems:${actorUserId}`,
+        fetcher: () => inventoryApi.getMyItems(undefined, 1, 120),
+        staleMs: 10 * 60_000,
+        force: mode === 'refresh',
+      }).catch(() => ({ items: [] }));
       const list = Array.isArray(raw) ? raw : (Array.isArray((raw as any)?.items) ? (raw as any).items : []);
       setProducts(list);
     } catch (e) {

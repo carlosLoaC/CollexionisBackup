@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { profileApi, wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useCallback, useEffect, useState } from 'react';
@@ -17,8 +18,18 @@ export default function Screen() {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
       const [leadersRaw, suggRaw] = await Promise.all([
-        profileApi.getLeaderboard(100).catch(() => []),
-        wikiApi.getAdminSuggestions({ page: 1, limit: 120 }).catch(() => ({ items: [] })),
+        localFirst<any[]>({
+          key: `@profile/leaderboard:100`,
+          fetcher: () => profileApi.getLeaderboard(100) as Promise<any[]>,
+          staleMs: 30 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
+        localFirst<any>({
+          key: `@wiki/adminSuggestions:120`,
+          fetcher: () => wikiApi.getAdminSuggestions({ page: 1, limit: 120 }),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
       ]);
       setLeaders(Array.isArray(leadersRaw) ? leadersRaw : []);
       setSuggestions(Array.isArray(suggRaw?.items) ? suggRaw.items : []);

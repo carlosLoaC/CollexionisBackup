@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { governanceApi, wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -22,8 +23,18 @@ export default function Screen() {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
       const [govRaw, wikiRaw] = await Promise.all([
-        governanceApi.listSuggestions().catch(() => []),
-        wikiApi.getAdminSuggestions({ page: 1, limit: 100 }).catch(() => ({ items: [] })),
+        localFirst<any[]>({
+          key: `@governance/suggestions:global`,
+          fetcher: () => governanceApi.listSuggestions() as Promise<any[]>,
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
+        localFirst<any>({
+          key: `@wiki/adminSuggestions:100`,
+          fetcher: () => wikiApi.getAdminSuggestions({ page: 1, limit: 100 }),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
       ]);
       setGov(Array.isArray(govRaw) ? govRaw : []);
       setWiki(Array.isArray(wikiRaw?.items) ? wikiRaw.items : []);

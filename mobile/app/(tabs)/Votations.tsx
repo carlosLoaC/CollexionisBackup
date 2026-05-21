@@ -1,6 +1,7 @@
 import { getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { applyOptimisticVoteUpdate } from '@/utils/voting-feed';
 import { GovernanceVotingFeedSuggestion, governanceApi } from '@collexionis/lib';
+import { localFirst, clearLocalSnapshot } from '@/utils/local-first-cache';
 import { TabWelcome } from '@/components/welcome/TabWelcome';
 import { VotingList } from '@/components/features/Voting.list';
 import { VotingInspector } from '@/components/overlays/Voting.modal';
@@ -76,7 +77,12 @@ export default function VotationsScreen() {
       if (mode === 'initial') setLoading(true);
       else setRefreshing(true);
       setError(null);
-      const response = await governanceApi.listMyVotingFeed({ mode: 'all', limit: 120 });
+      const response = await localFirst<any>({
+        key: `@governance/votingFeed:all:120:${resolvedActorId}`,
+        fetcher: () => governanceApi.listMyVotingFeed({ mode: 'all', limit: 120 }),
+        staleMs: 10 * 60_000,
+        force: mode === 'refresh',
+      });
       const nextRows = Array.isArray(response) ? response : [];
       if (process.env.NODE_ENV === 'development') {
         console.log('[VotationsTab] voting feed loaded', {
@@ -162,6 +168,7 @@ export default function VotationsScreen() {
       setRows((prev) => applyOptimisticVoteUpdate(prev, suggestionId, direction));
       try {
         await governanceApi.voteOnSuggestion(suggestionId, direction);
+        void clearLocalSnapshot(`@governance/votingFeed:all:120:${resolvedActorId}`);
         void load('refresh');
       } catch (e) {
         setError(e instanceof Error ? e.message : 'No fue posible registrar el voto');

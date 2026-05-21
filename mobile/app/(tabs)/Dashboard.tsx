@@ -55,8 +55,18 @@ export default function Screen() {
         });
       } else {
         const [collections, items, offers, tx, votingFeed, serviceHealth] = await Promise.all([
-          inventoryApi.getMyCollections(undefined, 1, 200).catch(() => ({ items: [] })),
-          inventoryApi.getMyItems(undefined, 1, 200).catch(() => ({ items: [] })),
+          localFirst<any>({
+            key: `@inventory/myCollections200:${actorUserId}`,
+            fetcher: () => inventoryApi.getMyCollections(undefined, 1, 200),
+            staleMs: 10 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => ({ items: [] })),
+          localFirst<any>({
+            key: `@inventory/myItems200:${actorUserId}`,
+            fetcher: () => inventoryApi.getMyItems(undefined, 1, 200),
+            staleMs: 10 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => ({ items: [] })),
           localFirst<any[]>({
             key: `@trading/myOffers:${actorUserId}`,
             fetcher: () => tradingApi.getMyOffersModel(undefined, 1, 100),
@@ -69,7 +79,12 @@ export default function Screen() {
             staleMs: 5 * 60_000,
             force: mode === 'refresh',
           }).catch(() => []),
-          governanceApi.listMyVotingFeed().catch(() => []),
+          localFirst<any[]>({
+            key: `@governance/myVotingFeed:${actorUserId}`,
+            fetcher: () => governanceApi.listMyVotingFeed() as Promise<any[]>,
+            staleMs: 10 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => []),
           fetchAllServicesHealth().catch(() => []),
         ]);
         const collectionsLen = Array.isArray(collections) ? collections.length : (Array.isArray(collections?.items) ? collections.items.length : 0);

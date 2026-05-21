@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { Role, tradingApi, wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,7 +27,12 @@ export default function Screen() {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
       const [sugg, tx, disputes] = await Promise.all([
-        wikiApi.getAdminSuggestions({ page: 1, limit: 80 }).catch(() => ({ items: [] })),
+        localFirst<any>({
+          key: `@wiki/adminSuggestions:80`,
+          fetcher: () => wikiApi.getAdminSuggestions({ page: 1, limit: 80 }),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
         tradingApi.getAdminTransactionsModel().catch(() => []),
         tradingApi.getAdminDisputesModel().catch(() => []),
       ]);

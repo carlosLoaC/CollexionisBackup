@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { tradingApi, wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,7 +26,12 @@ export default function Screen() {
       setError(null);
       const [disputesRaw, suggestionsRaw] = await Promise.all([
         tradingApi.getMyDisputesModel(undefined, 'OPEN').catch(() => []),
-        wikiApi.getAdminSuggestions({ status: 'PENDING', page: 1, limit: 80 }).catch(() => ({ items: [] })),
+        localFirst<any>({
+          key: `@wiki/adminSuggestions:PENDING:80`,
+          fetcher: () => wikiApi.getAdminSuggestions({ status: 'PENDING', page: 1, limit: 80 }),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
       ]);
       setOpenDisputes(Array.isArray(disputesRaw) ? disputesRaw : []);
       setPendingSuggestions(Array.isArray(suggestionsRaw?.items) ? suggestionsRaw.items : []);

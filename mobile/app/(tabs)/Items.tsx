@@ -1,5 +1,6 @@
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { profileApi, Role, wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ContentTransition } from '@/components/ui/ContentTransition';
 import { ThemedText } from '@/components/ui/themed-text';
 import { TabScreen } from '@/components/ui/TabScreen';
@@ -45,11 +46,16 @@ export default function Screen() {
       else setRefreshing(true);
       setError(null);
       setSuccess(null);
-      const response = await wikiApi.getAdminSuggestions({ page: 1, limit: 120 });
-      const items = Array.isArray(response?.items) ? response.items : [];
+      const response = await localFirst<any>({
+        key: `@wiki/adminSuggestions:120`,
+        fetcher: () => wikiApi.getAdminSuggestions({ page: 1, limit: 120 }),
+        staleMs: 10 * 60_000,
+        force: mode === 'refresh',
+      });
+      const items: any[] = Array.isArray(response?.items) ? response.items : [];
       setRows(
         items
-          .map((entry) => {
+          .map((entry: any) => {
             const entityType = String(entry?.entityType || 'collection').trim();
             const id = String(entry?.id || '').trim();
             if (!id) return null;

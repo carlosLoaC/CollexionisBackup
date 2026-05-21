@@ -96,8 +96,18 @@ export default function OrgProfileScreen() {
 
       const [orgSettings, collectionsRaw, itemsRaw, offersRaw, txRaw, wikiRaw, governanceRaw, votingFeedRaw, marketStatsRaw, serviceHealth] = await Promise.all([
         profileApi.getOrganizationSettings(orgId).catch(() => null),
-        inventoryApi.getMyCollections(actorId || undefined, 1, 120).catch(() => ({ items: [] })),
-        inventoryApi.getMyItems(actorId || undefined, 1, 120).catch(() => ({ items: [] })),
+        localFirst<any>({
+          key: `@inventory/myCollections:${actorId || 'anon'}`,
+          fetcher: () => inventoryApi.getMyCollections(actorId || undefined, 1, 120),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
+        localFirst<any>({
+          key: `@inventory/myItems:${actorId || 'anon'}`,
+          fetcher: () => inventoryApi.getMyItems(actorId || undefined, 1, 120),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
         localFirst<any[]>({
           key: `@trading/myOffers:${actorId || 'anon'}`,
           fetcher: () => tradingApi.getMyOffersModel(actorId || undefined, 1, 120),
@@ -110,9 +120,24 @@ export default function OrgProfileScreen() {
           staleMs: 5 * 60_000,
           force: mode === 'refresh',
         }).catch(() => []),
-        wikiApi.getAdminSuggestions({ page: 1, limit: 120 }).catch(() => ({ items: [] })),
-        governanceApi.listSuggestions().catch(() => []),
-        governanceApi.listMyVotingFeed().catch(() => []),
+        localFirst<any>({
+          key: `@wiki/adminSuggestions:120`,
+          fetcher: () => wikiApi.getAdminSuggestions({ page: 1, limit: 120 }),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ items: [] })),
+        localFirst<any[]>({
+          key: `@governance/suggestions:global`,
+          fetcher: () => governanceApi.listSuggestions() as Promise<any[]>,
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
+        localFirst<any[]>({
+          key: `@governance/myVotingFeed:${actorId || 'anon'}`,
+          fetcher: () => governanceApi.listMyVotingFeed() as Promise<any[]>,
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
         tradingApi.getMarketplaceStats().catch(() => ({ totalOffers: 0 })),
         fetchAllServicesHealth().catch(() => []),
       ]);
