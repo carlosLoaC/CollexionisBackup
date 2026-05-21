@@ -46,46 +46,61 @@ Prioridad: Cualquier decision tecnica, funcional, comercial o de marketing debe 
 - Remoto: solo smoke tests finales y verificaciones de red/dispositivo real.
 - Deploy por lotes pequenos + checklist + rollback simple.
 
-### 3.4 Composed Reads (vinculante)
+### 3.4 Minimización de horas-CPU Render (vinculante)
 
-Metrica que minimizamos: **horas-CPU acumuladas en Render free (limite 750 h/mes
-sumadas entre todos los services)**. Latencia percibida es secundaria mientras
-no se rompa el primer paint.
+Métrica que minimizamos: **horas-CPU acumuladas en Render free
+(límite 750 h/mes sumadas entre todos los services)**. Latencia
+percibida es secundaria mientras no se rompa el primer paint.
 
-Reglas:
+#### Realidad arquitectónica
 
-- Toda pantalla de primer-paint en mobile DEBE consumir un unico endpoint
-  compuesto que devuelva el envelope completo necesario para el render inicial.
-  Las mutaciones permanecen granulares (testeables, retryables).
-- El composed endpoint es un orquestador delgado: `Promise.all` sobre Prisma
-  con queries simples e indexadas. Prohibido inventar JOINs nuevos o calculos
-  derivados que el cliente puede hacer (CPU del movil es gratis para nosotros;
-  CPU de Render no).
-- El cliente recibe DTOs casi crudos y termina el formato/orden/derivaciones
-  cosmeticas localmente.
-- Cada composed endpoint expone TTL cache de respuesta en el cliente
-  (15-60 s segun volatilidad). Esta capa es la diferencia entre un free tier
-  viable y reventarlo.
-- Ownership unico en mobile: el context dueño del slice (Notifications, Auth,
-  Trading) absorbe los datos del envelope; los demas consumidores LEEN del
-  context, jamas refetchean por su cuenta.
-- Mutaciones invalidan claves especificas del cache (no flush total).
-- Fallback granular existe pero se prueba, no se asume.
+La aplicación está construida con microservicios independientes
+(auth, inventory, trading, social, notifications, profile, etc.),
+sin BFF/api-gateway único. Esto cambia las palancas válidas para
+minimizar horas Render:
 
-Endpoints compuestos previstos (mobile-first):
+- Crear un BFF nuevo solo para componer respuestas **suma** un
+  proceso más a Render. Costo neto: peor.
+- Que un microservicio existente componga llamando por HTTP a otros
+  microservicios ejecuta los **mismos N handlers + 1 más**. Costo
+  neto: peor.
+- Que un microservicio existente lea tablas de otros dominios
+  directamente para componer rompe el aislamiento de dominios y
+  bloquea la migración futura a un BFF real.
 
-- `GET /composed/home` — user, plan, balance, feed, unreadCount, pendingTrades.
-- `GET /composed/library` — collections[], counters, suggestions.
-- `GET /composed/vitrina` — publicMatches, myMatches, feed, myOffers, unreadCount.
-- `GET /composed/profile/:id` — profile, settings, collections, transactions, unreadCount.
-- `GET /composed/notifications-center` — items[], unreadCount, filters.
+#### Palancas válidas (en orden de impacto)
 
-Migracion en orden de frecuencia de uso, no de antiguedad. Una pantalla por
-commit, smoke test en device, metricas antes/despues (#requests/sesion,
-tiempo wall-clock del handler, requests evitadas via TTL cache).
+1. **TTL cache cliente con invalidación quirúrgica.**
+   Reduce N requests por sesión a 1, sin tocar el backend. Cada API
+   de lectura define un TTL razonable (15-60 s pantallas frecuentes,
+   3-10 min datos estables como plan/balance/profile). Mutaciones
+   invalidan claves específicas.
+2. **In-flight GET coalescer.** Ya implementado: requests
+   simultáneas idénticas comparten una sola promesa.
+3. **Ownership único cliente.** El context dueño del slice
+   (Notifications, Auth, Trading) es la única fuente de verdad;
+   las pantallas LEEN del context, jamás refetchean por su cuenta.
+4. **Reducir frecuencia de polls.** Idle polls a 300 s mínimo.
+   AppState/active solo refresca con anti-stampede (>= 30 s desde
+   el último fetch).
+5. **Diferir requests no-críticas.** Health checks, métricas de
+   panel admin, analytics: ejecutan después del primer paint, no
+   en el `Promise.all` de carga inicial.
+6. **Composed reads diferidos hasta que exista un BFF natural.**
+   Cuando migremos a Render paid o introduzcamos un Cloudflare
+   Worker gratuito como gateway, los endpoints `/composed/*`
+   vuelven a ser la palanca #1.
 
-Trade-off aceptado: ~50-150 ms peor latencia eventual a cambio de menos
-horas-CPU en Render. Mitigacion: skeleton inmediato + datos progresivos.
+#### Reglas operativas hoy
+
+- Pantallas (Vitrina, Profile, Library, Home) que hacen
+  `Promise.all` de varias lecturas: aceptable. Lo que NO es
+  aceptable es que cada apertura de la pantalla relance todas las
+  lecturas; con TTL cache las repetidas se sirven del cache.
+- Fan-outs cliente que duplican lo que ya tiene un context (p. ej.
+  `notificationsApi.getUnreadCount` cuando `NotificationsContext`
+  ya lo provee): SE ELIMINAN.
+- Mutaciones permanecen granulares.
 
 ## 4) Producto y monetizacion (sin romper equidad)
 

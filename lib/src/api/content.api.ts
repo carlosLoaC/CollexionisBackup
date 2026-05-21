@@ -40,7 +40,8 @@ export const contentApi = {
   },
 
   async getCurrencyDaily(): Promise<CurrencyDailyRatesResponse> {
-    const raw = await httpClient.get<unknown>(`${base()}/currency/daily`);
+    // Daily rates: cache 30 min. Cambian una vez al día.
+    const raw = await httpClient.get<unknown>(`${base()}/currency/daily`, undefined, { cacheTtlMs: 30 * 60_000 });
     return parseCurrencyDailyRatesResponse(raw);
   },
 
@@ -52,12 +53,17 @@ export const contentApi = {
   },
 
   async getCountries(): Promise<GeoCountry[]> {
-    const raw = await httpClient.get<unknown>(`${base()}/geo/countries`);
+    // Geo data: cambia rarísimo. Cache 1 hora.
+    const raw = await httpClient.get<unknown>(`${base()}/geo/countries`, undefined, { cacheTtlMs: 60 * 60_000 });
     return parseGeoCountries(raw);
   },
 
   async getRegions(countryCode: string): Promise<GeoRegion[]> {
-    const raw = await httpClient.get<unknown>(`${base()}/geo/regions${toQuery({ countryCode })}`);
+    const raw = await httpClient.get<unknown>(
+      `${base()}/geo/regions${toQuery({ countryCode })}`,
+      undefined,
+      { cacheTtlMs: 60 * 60_000 },
+    );
     return parseGeoRegions(raw);
   },
 

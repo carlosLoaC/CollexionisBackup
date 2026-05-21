@@ -21,19 +21,38 @@ export const notificationsApi = {
 		if (options?.limit) params.set('Limit', String(options.limit));
 
 		const suffix = params.toString();
-		return httpClient.get<GovernanceNotificationListResponse>(`${base()}${suffix ? `?${suffix}` : ''}`);
+		// Plan Maestro 2026 §3.4: lista de notificaciones cache 30 s. Mutaciones
+		// (mark-read/archive) invalidan ambos endpoints debajo.
+		return httpClient.get<GovernanceNotificationListResponse>(
+			`${base()}${suffix ? `?${suffix}` : ''}`,
+			undefined,
+			{ cacheTtlMs: 30_000 },
+		);
 	},
 
 	async getUnreadCount(): Promise<{ unread: number }> {
-		return httpClient.get<{ unread: number }>(`${base()}/unread-count`);
+		// Cache 60 s. NotificationsContext ya tiene anti-stampede de 30 s; con
+		// el cache encima, los re-monts de pantalla en la misma minuto leen del
+		// cache y no llegan a Render. Mutaciones invalidan.
+		return httpClient.get<{ unread: number }>(`${base()}/unread-count`, undefined, { cacheTtlMs: 60_000 });
 	},
 
 	async markNotificationRead(id: string): Promise<GovernanceNotification> {
-		return httpClient.patch<GovernanceNotification>(`${base()}/${id}`, { status: 'READ' });
+		return httpClient.patch<GovernanceNotification>(
+			`${base()}/${id}`,
+			{ status: 'READ' },
+			undefined,
+			{ invalidate: ['/notifications', '/unread-count'] },
+		);
 	},
 
 	async archiveNotification(id: string): Promise<GovernanceNotification> {
-		return httpClient.patch<GovernanceNotification>(`${base()}/${id}`, { status: 'ARCHIVED' });
+		return httpClient.patch<GovernanceNotification>(
+			`${base()}/${id}`,
+			{ status: 'ARCHIVED' },
+			undefined,
+			{ invalidate: ['/notifications', '/unread-count'] },
+		);
 	},
 
 	async registerPushToken(token: string, platform: 'ios' | 'android' | 'web'): Promise<void> {

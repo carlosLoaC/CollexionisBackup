@@ -253,6 +253,49 @@ export class HttpError extends Error {
 // dedup map without coordination.
 const inflightGets = new Map<string, Promise<unknown>>();
 
+// TTL response cache for opt-in GETs. Module-level (process-wide) so all
+// API surfaces share it. Only entries explicitly opted-in via
+// `httpClient.get(url, opts, { cacheTtlMs })` populate this map. Mutations
+// are responsible for invalidating their related keys via
+// `httpClient.invalidateCache(...)`. Plan Maestro 2026 §3.4 — esta es la
+// palanca #1 para minimizar horas-CPU en Render free.
+type CacheEntry<T = unknown> = {
+  expiresAt: number;
+  value: T;
+};
+const responseCache = new Map<string, CacheEntry>();
+
+// Optional cache controls layered on top of standard fetch options.
+export type GetCacheOptions = {
+  /** Cache the response for this many ms. Omit/0 = no cache. */
+  cacheTtlMs?: number;
+};
+export type MutationCacheOptions = {
+  /**
+   * After the mutation succeeds, invalidate cache entries whose URL matches
+   * any of these. String = exact URL OR substring match (we use substring
+   * because URLs typically embed paths/ids). Array = OR of substrings.
+   * Function = full predicate over each cached URL.
+   */
+  invalidate?: string | string[] | ((url: string) => boolean);
+};
+
+function purgeCache(predicate: string | string[] | ((url: string) => boolean)): void {
+  if (responseCache.size === 0) return;
+  if (typeof predicate === 'function') {
+    for (const key of Array.from(responseCache.keys())) {
+      if (predicate(key)) responseCache.delete(key);
+    }
+    return;
+  }
+  const needles = Array.isArray(predicate) ? predicate : [predicate];
+  for (const key of Array.from(responseCache.keys())) {
+    if (needles.some((needle) => key.includes(needle))) {
+      responseCache.delete(key);
+    }
+  }
+}
+
 export const httpClient = {
   /**
    * Realizar una petición HTTP
@@ -405,7 +448,17 @@ export const httpClient = {
    * or error), so back-to-back GETs to the same URL still execute in
    * sequence — only TRULY simultaneous calls share a promise.
    */
-  get<T>(url: string, options?: RequestInit): Promise<T> {
+  get<T>(url: string, options?: RequestInit, cacheOptions?: GetCacheOptions): Promise<T> {
+    // Cache hit: serve from memory if not expired. Skips coalescer too —
+    // a cached response is the cheapest possible answer.
+    const ttl = cacheOptions?.cacheTtlMs ?? 0;
+    if (ttl > 0) {
+      const cached = responseCache.get(url) as CacheEntry<T> | undefined;
+      if (cached && cached.expiresAt > Date.now()) {
+        return Promise.resolve(cached.value);
+      }
+    }
+
     const inflight = inflightGets.get(url) as Promise<T> | undefined;
     if (inflight) return inflight;
     const promise = this.request<T>(url, { ...options, method: 'GET' }).finally(() => {
@@ -415,47 +468,88 @@ export const httpClient = {
         inflightGets.delete(url);
       }
     });
+    if (ttl > 0) {
+      // Store on success only. We don't cache rejected promises; let the
+      // next call re-attempt naturally.
+      promise
+        .then((value) => {
+          responseCache.set(url, { expiresAt: Date.now() + ttl, value });
+        })
+        .catch(() => {
+          /* noop */
+        });
+    }
     inflightGets.set(url, promise as unknown as Promise<unknown>);
     return promise;
   },
 
   /**
+   * Manually invalidate cached GET responses. Mutations should call this
+   * with the URL substrings whose data they affect, so subsequent reads
+   * re-fetch instead of reusing stale state.
+   *
+   * Examples:
+   *   httpClient.invalidateCache('/api/inventory/user-collections');
+   *   httpClient.invalidateCache(['/notifications', '/transactions']);
+   *   httpClient.invalidateCache((url) => url.includes('/wishlist'));
+   */
+  invalidateCache(predicate: string | string[] | ((url: string) => boolean)): void {
+    purgeCache(predicate);
+  },
+
+  /**
    * POST request
    */
-  post<T>(url: string, data?: unknown, options?: RequestInit): Promise<T> {
-    return this.request<T>(url, {
+  post<T>(url: string, data?: unknown, options?: RequestInit, cacheOptions?: MutationCacheOptions): Promise<T> {
+    const promise = this.request<T>(url, {
       ...options,
       method: 'POST',
       body: data ? JSON.stringify(data) : undefined,
     });
+    if (cacheOptions?.invalidate) {
+      promise.then(() => purgeCache(cacheOptions.invalidate!)).catch(() => {});
+    }
+    return promise;
   },
 
   /**
    * PUT request
    */
-  put<T>(url: string, data?: unknown, options?: RequestInit): Promise<T> {
-    return this.request<T>(url, {
+  put<T>(url: string, data?: unknown, options?: RequestInit, cacheOptions?: MutationCacheOptions): Promise<T> {
+    const promise = this.request<T>(url, {
       ...options,
       method: 'PUT',
       body: data ? JSON.stringify(data) : undefined,
     });
+    if (cacheOptions?.invalidate) {
+      promise.then(() => purgeCache(cacheOptions.invalidate!)).catch(() => {});
+    }
+    return promise;
   },
 
   /**
    * PATCH request
    */
-  patch<T>(url: string, data?: unknown, options?: RequestInit): Promise<T> {
-    return this.request<T>(url, {
+  patch<T>(url: string, data?: unknown, options?: RequestInit, cacheOptions?: MutationCacheOptions): Promise<T> {
+    const promise = this.request<T>(url, {
       ...options,
       method: 'PATCH',
       body: data ? JSON.stringify(data) : undefined,
     });
+    if (cacheOptions?.invalidate) {
+      promise.then(() => purgeCache(cacheOptions.invalidate!)).catch(() => {});
+    }
+    return promise;
   },
 
   /**
    * DELETE request
    */
-  delete<T>(url: string, options?: RequestInit): Promise<T> {
-    return this.request<T>(url, { ...options, method: 'DELETE' });
+  delete<T>(url: string, options?: RequestInit, cacheOptions?: MutationCacheOptions): Promise<T> {
+    const promise = this.request<T>(url, { ...options, method: 'DELETE' });
+    if (cacheOptions?.invalidate) {
+      promise.then(() => purgeCache(cacheOptions.invalidate!)).catch(() => {});
+    }
+    return promise;
   },
 };
