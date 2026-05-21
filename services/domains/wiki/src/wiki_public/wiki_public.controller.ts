@@ -1,4 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
+import { serializeBigInt } from '../common/bigint-serializer';
 import { PrismaService } from '../prisma.service';
 
 type EntityType = 'COLLECTION' | 'ITEM' | 'ITEM_VERSION' | 'COLLECTION_TAG' | 'COLLECTION_TYPE' | 'PUBLISHER';
@@ -82,7 +83,7 @@ export class WikiPublicController {
 
     const narrative = buildNarrative(entityType, header, related, timeline);
 
-    return { entityType, entityId, header, narrative, related, timeline };
+    return serializeBigInt({ entityType, entityId, header, narrative, related, timeline });
   }
 
   private async fetchHeaderAndRelated(entityType: EntityType, entityId: string): Promise<{

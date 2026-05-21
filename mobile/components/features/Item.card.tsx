@@ -1,5 +1,6 @@
 import { getStandardCardLayoutContract } from '@/components/features/card-standard';
 import { formatPublisherYearLine, getFeatureCardMetrics } from '@/components/features/feature-layout';
+import { getDefaultBrushColors, ListBrushMarker } from '@/components/features/ListBrushMarker';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { BrandImage } from '@/components/ui/BrandImage';
@@ -164,6 +165,13 @@ export function ItemCard({
   const badgeInset = Math.max(6, Math.round(10 * layoutScale));
   const badgePadX = Math.max(6, Math.round(9 * layoutScale));
   const badgePadY = Math.max(3, Math.round(4 * layoutScale));
+  const markerTextValue = String(nickname || statusLabel || '').slice(0, 10);
+  const markerFontSize = Math.max(11, Math.round(badgeFontSize * 1.02));
+  const markerLineHeight = Math.max(markerFontSize + 4, Math.round(markerFontSize * 1.28));
+  const markerBrushHeight = Math.max(40, Math.round(markerLineHeight + 16 * layoutScale));
+  const markerTenCharsSlotWidth = Math.round(markerFontSize * 0.64 * 10 + 24);
+  const markerBrushWidth = Math.max(markerTenCharsSlotWidth, Math.round(cardWidth * 0.56));
+  const markerColors = getDefaultBrushColors(isOwned ? palette.card : ITEM_GRAY.bgTop, palette.uiBadgeAccentText);
 
   const numberLabel = formatItemNumber(number);
   const titleText = numberLabel ? `${numberLabel} - ${name}` : name;
@@ -313,6 +321,21 @@ export function ItemCard({
             >
               <Text style={[styles.badgeText, { color: palette.uiBadgeAccentText, fontSize: badgeFontSize }]}>{copiesLabel}</Text>
             </View>
+          ) : null}
+
+          {markerTextValue ? (
+            <ListBrushMarker
+              label={markerTextValue}
+              textColor={markerColors.textColor}
+              brushColor={markerColors.brushColor}
+              strokeColor={markerColors.strokeColor}
+              fontSize={markerFontSize}
+              lineHeight={markerLineHeight}
+              top={Math.max(6, Math.round(10 * layoutScale))}
+              left={0}
+              width={markerBrushWidth}
+              height={markerBrushHeight}
+            />
           ) : null}
         </View>
 
