@@ -1,4 +1,3 @@
-import { buildListMarkerMetrics, getDefaultBrushColors, ListBrushMarker } from '@/components/features/ListBrushMarker';
 import { getStandardListLayoutContract } from '@/components/features/card-standard';
 import { formatPublisherYearLine, getFeatureDensity, getFeatureListMetrics } from '@/components/features/feature-layout';
 import { CardFinish } from '@/components/features/_shared/CardFinish';
@@ -130,10 +129,6 @@ export function ItemList({
   const counterPaddingX = Math.max(4, Math.round(5 * scale));
   const normalizedNumber = formatItemNumber(number);
   const titleText = normalizedNumber ? `${normalizedNumber} - ${name || 'Sin nombre'}` : name || 'Sin nombre';
-  const markerTextValue = String(nickname || '').trim().slice(0, 10);
-  const markerFontSize = Math.round((isXs ? 7 : isSm ? 8 : 9) * scale);
-  const markerMetrics = buildListMarkerMetrics(mediaWidth, markerFontSize);
-  const markerColors = getDefaultBrushColors(palette.card, palette.uiBadgeAccentText);
   const topMetaLine = collectionName || '—';
   const bottomMetaLine = formatPublisherYearLine(manufacturer, year) || rarity || '—';
   const copiesValue = Math.max(0, userCopies);
@@ -232,21 +227,6 @@ export function ItemList({
 
           {!isOwned ? (
             <View style={[styles.missingOverlay, { backgroundColor: ITEM_LIST_GRAY.imageVeil }]} />
-          ) : null}
-
-          {markerTextValue ? (
-            <ListBrushMarker
-              label={markerTextValue}
-              textColor={markerColors.textColor}
-              brushColor={markerColors.brushColor}
-              strokeColor={markerColors.strokeColor}
-              fontSize={markerFontSize}
-              lineHeight={markerMetrics.lineHeight}
-              top={Math.max(6, Math.round(8 * scale))}
-              left={0}
-              width={markerMetrics.brushWidth}
-              height={markerMetrics.height}
-            />
           ) : null}
         </View>
 

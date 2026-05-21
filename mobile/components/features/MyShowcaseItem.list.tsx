@@ -1,4 +1,3 @@
-import { buildListMarkerMetrics, getDefaultBrushColors, ListBrushMarker } from '@/components/features/ListBrushMarker';
 import { formatPublisherYearLine, getFeatureDensity, getFeatureScale } from '@/components/features/feature-layout';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { Fonts, withAlpha } from '@/constants/globals';
@@ -56,10 +55,6 @@ export function MyShowcaseItemList({
   const titleLineHeight = Math.round(titleSize * 1.12);
   const titleBlockMinHeight = titleLineHeight * 2;
   const metaSize = Math.round((isXs ? 10 : 10.5) * scale);
-  const markerFontSize = Math.round((isXs ? 7 : isSm ? 8 : 9) * scale);
-  const markerMetrics = buildListMarkerMetrics(mediaWidth, markerFontSize);
-  const markerColors = getDefaultBrushColors(palette.card, palette.uiBadgeAccentText);
-  const markerLabel = String(nickname || tagName || '').slice(0, 10);
   const normalizedNumber = formatItemNumber(number);
   const titleText = normalizedNumber ? `${normalizedNumber} - ${name || 'Sin nombre'}` : name || 'Sin nombre';
   const rightBlockWidth = Math.round((isXs ? 84 : isSm ? 90 : 98) * scale);
@@ -95,21 +90,6 @@ export function MyShowcaseItemList({
             </View>
           )}
           <View style={[styles.mediaOverlay, { backgroundColor: withAlpha(palette.obsidianBlack, 0.18) }]} />
-
-          {markerLabel ? (
-            <ListBrushMarker
-              label={markerLabel}
-              textColor={markerColors.textColor}
-              brushColor={markerColors.brushColor}
-              strokeColor={markerColors.strokeColor}
-              fontSize={markerFontSize}
-              lineHeight={markerMetrics.lineHeight}
-              top={Math.max(6, Math.round(8 * scale))}
-              left={0}
-              width={markerMetrics.brushWidth}
-              height={markerMetrics.height}
-            />
-          ) : null}
         </View>
 
         <View
