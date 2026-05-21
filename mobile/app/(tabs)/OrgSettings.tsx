@@ -1,4 +1,5 @@
 import { profileApi } from '@collexionis/lib';
+import { getMyProfileLocalFirst } from '@/utils/profile-local-first';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -31,7 +32,7 @@ export default function OrgSettingsScreen() {
 			setLoading(true);
 			setError(null);
 			setSuccess(null);
-			const me = await profileApi.getProfileByAuthUserId(user.id);
+			const me = await getMyProfileLocalFirst(user.id);
 			const orgId = me?.actor?.organizationId || null;
 			setOrganizationId(orgId);
 

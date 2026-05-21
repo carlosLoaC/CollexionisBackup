@@ -1,4 +1,5 @@
 import { profileApi } from '@collexionis/lib';
+import { getMyProfileLocalFirst } from './profile-local-first';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 
@@ -97,7 +98,7 @@ async function resolveProfile(authUserId: string): Promise<ProfileCacheEntry | n
   const cached = profileCache.get(authUserId);
   if (cached?.profileId) return cached;
 
-  const profile = await profileApi.getProfileByAuthUserId(authUserId).catch(() => null);
+  const profile = await getMyProfileLocalFirst(authUserId).catch(() => null);
   if (!profile?.id) return null;
 
   const resolved: ProfileCacheEntry = {

@@ -1,4 +1,5 @@
 import { contentApi, profileApi } from '@collexionis/lib';
+import { getMyProfileLocalFirst } from '@/utils/profile-local-first';
 import { useCallback, useEffect, useState } from 'react';
 import { detectDefaultCurrency } from '@/utils/locale-currency';
 
@@ -135,7 +136,7 @@ export function useCurrencyRates(profileAuthUserId?: string | null) {
     }
 
     try {
-      const profile = await profileApi.getProfileByAuthUserId(profileAuthUserId);
+      const profile = await getMyProfileLocalFirst(profileAuthUserId);
       const stored = String(profile?.userSettings?.preferredCurrency || '').trim().toUpperCase();
       // If the server still carries the bare schema default ("USD") but the
       // device locale suggests another currency, prefer the device locale so

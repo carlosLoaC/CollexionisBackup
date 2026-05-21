@@ -1,4 +1,5 @@
 import { profileApi } from '@collexionis/lib';
+import { getMyProfileLocalFirst } from '@/utils/profile-local-first';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -237,7 +238,13 @@ export function SettingsContent() {
 	const loadProfileData = useCallback(async () => {
 		if (!user?.id) return;
 		try {
-			const profile = await profileApi.getProfileByAuthUserId(user.id);
+			const profile = await getMyProfileLocalFirst(user.id, {
+				onLocalHit: (snap) => {
+					setProfileData(snap);
+					setPreferredCurrency((snap as any)?.userSettings?.preferredCurrency || 'USD');
+					setNotificationsEnabled((snap as any)?.userSettings?.notificationsEnabled ?? true);
+				},
+			});
 			setProfileData(profile);
 			setPreferredCurrency(profile?.userSettings?.preferredCurrency || 'USD');
 			setNotificationsEnabled(profile?.userSettings?.notificationsEnabled ?? true);

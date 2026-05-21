@@ -1,4 +1,5 @@
 import { governanceApi, inventoryApi, profileApi, tradingApi, wikiApi } from '@collexionis/lib';
+import { getProfileLocalFirst } from '@/utils/profile-local-first';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
@@ -41,7 +42,7 @@ export default function Screen() {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
       const [me, collectionsRaw, itemsRaw, offersRaw, txRaw, wikiRaw, governanceRaw, votingFeedRaw, marketStatsRaw, serviceHealth] = await Promise.all([
-        profileApi.getProfileByAuthUserId(profileAuthUserId).catch(() => null),
+        getProfileLocalFirst(profileAuthUserId, { force: mode === 'refresh' }).catch(() => null),
         inventoryApi.getMyCollections(undefined, 1, 120).catch(() => ({ items: [] })),
         inventoryApi.getMyItems(undefined, 1, 120).catch(() => ({ items: [] })),
         tradingApi.getMyOffersModel(undefined, 1, 120).catch(() => []),

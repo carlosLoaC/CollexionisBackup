@@ -1,4 +1,5 @@
 import { profileApi, storageApi } from '@collexionis/lib';
+import { getMyProfileLocalFirst } from '@/utils/profile-local-first';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -208,7 +209,7 @@ export default function PreferencesScreen() {
       setSuccess(null);
 
       const [me, achievements] = await Promise.all([
-        profileApi.getProfileByAuthUserId(user.id).catch(() => null),
+        getMyProfileLocalFirst(user.id, { force: mode === 'refresh' }).catch(() => null),
         profileApi.getAllAchievements().catch(() => []),
       ]);
 

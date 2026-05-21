@@ -8,6 +8,7 @@ import {
     type TransactionGuideStepKey,
   type TransactionGuideThreadModel,
 } from '@collexionis/lib';
+import { getProfileLocalFirst } from '@/utils/profile-local-first';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
@@ -172,7 +173,7 @@ export default function ConversationsScreen() {
     fetchProfileRef.current.add(userId);
 
     try {
-      const profile = await profileApi.getProfileByAuthUserId(userId);
+      const profile = await getProfileLocalFirst(userId);
       if (!profile) return;
       setCounterpartProfiles((prev) => ({
         ...prev,

@@ -14,6 +14,7 @@ import { useThemePalette } from '@/hooks/use-theme-palette';
 import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { billingApi, socialApi } from '@collexionis/lib';
 import type { HomeFeedCard, PlanInfo } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
 import type { ComponentProps } from 'react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -226,8 +227,19 @@ export default function HomeScreen() {
 			const nextNoveltyPreference = FEED_NOVELTY_PREFERENCE;
 
 			const [planResult, tokenResult, homeFeedResult] = await Promise.allSettled([
-				billingApi.getPlanInfo(actorId),
-				billingApi.getTokenBalance(actorId),
+				localFirst<PlanInfo>({
+					key: `@wallet/plan:${actorId}`,
+					fetcher: () => billingApi.getPlanInfo(actorId),
+					staleMs: 24 * 60 * 60_000,
+					force: mode === 'refresh',
+					onLocalHit: (value) => setPlanInfo(value),
+				}),
+				localFirst({
+					key: `@wallet/balance:${actorId}`,
+					fetcher: () => billingApi.getTokenBalance(actorId),
+					staleMs: 5 * 60_000,
+					force: mode === 'refresh',
+				}),
 				socialApi.getComposedHomeFeed({
 					page: 1,
 					limit: 20,

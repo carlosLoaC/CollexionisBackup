@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { profileApi } from '@collexionis/lib';
+import { getMyProfileLocalFirst } from '@/utils/profile-local-first';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -58,7 +59,7 @@ export default function AchievementsScreen() {
       else setRefreshing(true);
 
       setError(null);
-      const me = await profileApi.getProfileByAuthUserId(user.id);
+      const me = await getMyProfileLocalFirst(user.id, { force: mode === 'refresh' });
       const allAchievements = await profileApi.getAllAchievements();
       const profileAchievements = me?.id
         ? await profileApi.getProfileAchievements(me.id).catch(() => me?.profileAchievements || [])

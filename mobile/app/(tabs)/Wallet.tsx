@@ -7,6 +7,7 @@ import type { BillingPlanInfo, BillingTokenBalance, BillingTokenTransaction } fr
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { analytics } from '@/utils/analytics';
+import { localFirst, loadLocalSnapshot } from '@/utils/local-first-cache';
 
 // Sandbox flag for closed-testing: when true, upgrade CTAs are disabled
 // and shown as "Modo prueba" to avoid real-money flow during beta. Flip to
@@ -35,10 +36,33 @@ export default function Screen() {
 				if (mode === 'initial') setLoading(true);
 				else setRefreshing(true);
 				setError(null);
+				// Plan Maestro 2026 §3.5 — local-first: en cold-start (initial)
+				// pintamos desde disco al instante (onLocalHit) y dejamos que
+				// la red revalide en background. En refresh forzamos red.
+				const force = mode === 'refresh';
 				const [b, p, h] = await Promise.all([
-					billingApi.getTokenBalance(actorId).catch(() => null),
-					billingApi.getPlanInfo(actorId).catch(() => null),
-					billingApi.getTokenHistory(actorId).catch(() => [] as BillingTokenTransaction[]),
+					localFirst<BillingTokenBalance>({
+						key: `@wallet/balance:${actorId}`,
+						fetcher: () => billingApi.getTokenBalance(actorId),
+						staleMs: 5 * 60_000,
+						force,
+						onLocalHit: (value) => setBalance(value),
+					}).catch(() => null),
+					localFirst<BillingPlanInfo>({
+						key: `@wallet/plan:${actorId}`,
+						fetcher: () => billingApi.getPlanInfo(actorId),
+						staleMs: 24 * 60 * 60_000,
+						force,
+						onLocalHit: (value) => setPlan(value),
+					}).catch(() => null),
+					localFirst<BillingTokenTransaction[]>({
+						key: `@wallet/history:${actorId}`,
+						fetcher: () => billingApi.getTokenHistory(actorId),
+						staleMs: 5 * 60_000,
+						force,
+						onLocalHit: (value) =>
+							setHistory(Array.isArray(value) ? value : []),
+					}).catch(() => [] as BillingTokenTransaction[]),
 				]);
 				setBalance(b);
 				setPlan(p);
@@ -52,6 +76,23 @@ export default function Screen() {
 		},
 		[actorId],
 	);
+
+	// Cold-start: pinta inmediato desde disco antes incluso de iniciar load().
+	// Si no hay snapshot, load('initial') sigue su flujo normal.
+	useEffect(() => {
+		if (!actorId) return;
+		void (async () => {
+			const [bSnap, pSnap, hSnap] = await Promise.all([
+				loadLocalSnapshot<BillingTokenBalance>(`@wallet/balance:${actorId}`),
+				loadLocalSnapshot<BillingPlanInfo>(`@wallet/plan:${actorId}`),
+				loadLocalSnapshot<BillingTokenTransaction[]>(`@wallet/history:${actorId}`),
+			]);
+			if (bSnap) setBalance(bSnap.value);
+			if (pSnap) setPlan(pSnap.value);
+			if (hSnap && Array.isArray(hSnap.value)) setHistory(hSnap.value);
+			if (bSnap || pSnap || hSnap) setLoading(false);
+		})();
+	}, [actorId]);
 
 	useEffect(() => {
 		void load('initial');

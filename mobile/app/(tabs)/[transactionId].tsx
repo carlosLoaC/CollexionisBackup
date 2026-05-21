@@ -2,6 +2,7 @@ import { Fonts, withAlpha } from '@/constants/globals';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
+import { getProfileLocalFirst, getMyProfileLocalFirst } from '@/utils/profile-local-first';
 import {
   type PublicMeetingPlaceModel,
   profileApi,
@@ -296,14 +297,14 @@ export default function ChatThreadScreen() {
 
       setMeetingPlaces(Array.isArray(places) ? places : []);
 
-      const profile = await profileApi.getProfileByAuthUserId(counterpartId).catch(() => null);
+      const profile = await getProfileLocalFirst(counterpartId).catch(() => null);
       if (profile) {
         setCounterpartProfile({
           displayName: firstText(profile.displayName, profile.actor?.nickname, hintedName),
           username: firstText(profile.username),
         });
       }
-      const me = await profileApi.getProfileByAuthUserId(tradingUserId || '').catch(() => null);
+      const me = await getMyProfileLocalFirst(tradingUserId || '').catch(() => null);
       if (me) {
         setViewerProfile({
           displayName: firstText((me as any).displayName, (me as any).actor?.nickname),

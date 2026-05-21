@@ -1,5 +1,6 @@
 import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { contentApi, GeoCity, GeoCountry, GeoRegion, profileApi, storageApi } from '@collexionis/lib';
+import { getMyProfileLocalFirst, saveMyProfileSnapshot } from '@/utils/profile-local-first';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
@@ -135,7 +136,15 @@ export default function ProfileScreen() {
       setError(null);
       setSuccess(null);
 
-      const me = await profileApi.getProfileByAuthUserId(user.id).catch(() => null);
+      const me = await getMyProfileLocalFirst(user.id, {
+        force: mode === 'refresh',
+        onLocalHit: (snap) => {
+          setProfile(snap);
+          if (Array.isArray((snap as any)?.profileAchievements)) {
+            setAchievementCount((snap as any).profileAchievements.length);
+          }
+        },
+      }).catch(() => null);
 
       setProfile(me);
       const profileAchievements = Array.isArray(me?.profileAchievements) ? me.profileAchievements.length : null;

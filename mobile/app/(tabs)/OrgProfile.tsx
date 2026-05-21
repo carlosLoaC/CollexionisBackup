@@ -1,4 +1,5 @@
 import { governanceApi, inventoryApi, profileApi, tradingApi, wikiApi } from '@collexionis/lib';
+import { getProfileLocalFirst } from '@/utils/profile-local-first';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
@@ -63,7 +64,7 @@ export default function OrgProfileScreen() {
       else setRefreshing(true);
       setError(null);
 
-      const me = await profileApi.getProfileByAuthUserId(resolvedAuthUserId);
+      const me = await getProfileLocalFirst(resolvedAuthUserId, { force: mode === 'refresh' });
       const orgId = me?.actor?.organizationId || null;
       setOrganizationId(orgId);
       setOrganizationName(

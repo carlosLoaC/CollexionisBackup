@@ -17,6 +17,7 @@ import { shouldRefreshForTopic, subscribeInventoryRefresh } from '@/utils/invent
 import { billingApi, tradingApi, wikiApi } from '@collexionis/lib';
 import type { PlanInfo, TokenBalance } from '@collexionis/lib';
 import { useIsFocused } from '@react-navigation/native';
+import { localFirst, saveLocalSnapshot } from '@/utils/local-first-cache';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
@@ -132,9 +133,21 @@ export default function Screen() {
 
   useEffect(() => {
     if (!userId) return;
+    // Plan Maestro 2026 §3.5 — local-first: pinta desde disco al instante
+    // y revalida en background cuando el snapshot está stale.
     Promise.all([
-      billingApi.getPlanInfo(userId),
-      billingApi.getTokenBalance(userId),
+      localFirst<PlanInfo>({
+        key: `@wallet/plan:${userId}`,
+        fetcher: () => billingApi.getPlanInfo(userId),
+        staleMs: 24 * 60 * 60_000,
+        onLocalHit: (value) => setPlanInfo(value),
+      }),
+      localFirst<TokenBalance>({
+        key: `@wallet/balance:${userId}`,
+        fetcher: () => billingApi.getTokenBalance(userId),
+        staleMs: 5 * 60_000,
+        onLocalHit: (value) => setTokenBalance(value),
+      }),
     ])
       .then(([plan, tokens]) => {
         setPlanInfo(plan);
@@ -176,7 +189,12 @@ export default function Screen() {
     try {
       await billingApi.chargeTokens('DEBIT_ADVISOR_QUERY', undefined, 'Wishlist Advisor query');
       setAdvisorResponse(`${t('wishlist.advisor.response')}: "${advisorQuery.trim()}"`);
-      setTokenBalance((prev) => (prev ? { ...prev, balance: Math.max(0, prev.balance - 2) } : prev));
+      setTokenBalance((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, balance: Math.max(0, prev.balance - 2) };
+        if (userId) void saveLocalSnapshot(`@wallet/balance:${userId}`, next);
+        return next;
+      });
       setAdvisorQuery('');
     } catch (e: any) {
       const msg: string = e?.message ?? '';
@@ -197,7 +215,12 @@ export default function Screen() {
     }
     try {
       await billingApi.chargeTokens('DEBIT_AGENT_ACTIVATION', undefined, 'Wishlist Agent activation');
-      setTokenBalance((prev) => (prev ? { ...prev, balance: Math.max(0, prev.balance - 5) } : prev));
+      setTokenBalance((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, balance: Math.max(0, prev.balance - 5) };
+        if (userId) void saveLocalSnapshot(`@wallet/balance:${userId}`, next);
+        return next;
+      });
       Alert.alert(t('wishlist.advisor.agentTitle'), 'Agente activado exitosamente.');
     } catch (e: any) {
       Alert.alert('Error', e?.message ?? 'Error al activar el Agente');
