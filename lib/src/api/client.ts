@@ -248,6 +248,11 @@ export class HttpError extends Error {
 /**
  * Cliente HTTP base con manejo de errores estandarizado
  */
+// In-flight GET coalescer. See `httpClient.get` for the policy. Module-level
+// so every consumer (every API surface in lib/src/api/*) shares the same
+// dedup map without coordination.
+const inflightGets = new Map<string, Promise<unknown>>();
+
 export const httpClient = {
   /**
    * Realizar una petición HTTP
@@ -376,10 +381,42 @@ export const httpClient = {
   },
 
   /**
-   * GET request
+   * GET request.
+   *
+   * In-flight coalescing: if an identical GET (same URL) is already in
+   * flight, the second caller receives the SAME pending promise instead of
+   * issuing a redundant network request. This single-handedly kills the
+   * "abrir biblioteca → 3× /user-collections" class of duplicates that
+   * happen when multiple components / hooks mount in the same render tick
+   * and each schedules its own hydration before any of them have had time
+   * to flip a `loading` flag.
+   *
+   * Scope: GET only. Mutating methods (POST/PUT/PATCH/DELETE) MUST never
+   * coalesce — two consecutive PATCHes are two distinct user intents and
+   * the server is the authority on ordering.
+   *
+   * Key: URL alone. We deliberately do NOT include actor/token in the key:
+   *   - The auth providers are read inside `request()` per attempt, so
+   *     changing actor mid-flight is already handled at the auth layer.
+   *   - Including a header read here would force every GET into an extra
+   *     async hop just to compute a cache key, defeating the purpose.
+   *
+   * The map is purged the moment the underlying request settles (success
+   * or error), so back-to-back GETs to the same URL still execute in
+   * sequence — only TRULY simultaneous calls share a promise.
    */
   get<T>(url: string, options?: RequestInit): Promise<T> {
-    return this.request<T>(url, { ...options, method: 'GET' });
+    const inflight = inflightGets.get(url) as Promise<T> | undefined;
+    if (inflight) return inflight;
+    const promise = this.request<T>(url, { ...options, method: 'GET' }).finally(() => {
+      // Only clear if still the same promise — guards against a slow
+      // settle racing a fresh fetch that already replaced it.
+      if (inflightGets.get(url) === promise) {
+        inflightGets.delete(url);
+      }
+    });
+    inflightGets.set(url, promise as unknown as Promise<unknown>);
+    return promise;
   },
 
   /**

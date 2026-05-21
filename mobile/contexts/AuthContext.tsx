@@ -173,8 +173,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 	 * AsyncStorage so we don't fight the user), we treat it as unset and seed
 	 * once from the device locale. Saving the settings screen marks the flag so
 	 * later logins never override an explicit user choice.
+	 *
+	 * One-shot guard: the master flag `@locale_seeded:<authUserId>` short-
+	 * circuits ALL seeding (currency, language, country) after the first
+	 * successful pass. Without this, every login was firing 2 PATCHes
+	 * (`/individual/{id}` + `/individual/{id}/settings`) because the
+	 * server response of `getProfileByAuthUserId` doesn't always echo back
+	 * `userSettings.language` or `countryCode` in the same shape we wrote
+	 * them, leaving `needsLanguage`/`needsCountry` permanently true. The
+	 * user owns explicit changes via the Preferences screen; we should
+	 * never re-seed defaults on top.
 	 */
 	const seedLocaleDefaultsIntoProfile = async (authUserId: string): Promise<void> => {
+		const masterSeededFlag = await AsyncStorage.getItem(`@locale_seeded:${authUserId}`).catch(() => null);
+		if (masterSeededFlag) return;
+
 		const profile = await profileApi.getProfileByAuthUserId(authUserId).catch(() => null);
 		if (!profile?.id) return;
 
@@ -190,7 +203,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 		const needsLanguage = !String((profile as any)?.userSettings?.language || '').trim();
 		const needsCountry = !String((profile as any)?.countryCode || '').trim();
 
-		if (!needsCurrency && !needsLanguage && !needsCountry) return;
+		if (!needsCurrency && !needsLanguage && !needsCountry) {
+			// Profile already coherent — mark seeded so we never round-trip
+			// these PATCHes again on future logins.
+			await AsyncStorage.setItem(`@locale_seeded:${authUserId}`, '1').catch(() => null);
+			return;
+		}
 
 		try {
 			if (needsCountry && detectedRegion) {
@@ -200,17 +218,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 			const settingsPayload: Record<string, unknown> = {};
 			if (needsCurrency) settingsPayload.preferredCurrency = detectedCurrency;
 			if (needsLanguage && detectedLanguage) settingsPayload.language = detectedLanguage;
-			if (Object.keys(settingsPayload).length === 0) return;
-
-			if ((profile as any)?.userSettings?.id) {
-				await profileApi.updateProfileSettings(profile.id, settingsPayload as any);
-			} else {
-				await profileApi.createProfileSettings(profile.id, settingsPayload as any);
+			if (Object.keys(settingsPayload).length > 0) {
+				if ((profile as any)?.userSettings?.id) {
+					await profileApi.updateProfileSettings(profile.id, settingsPayload as any);
+				} else {
+					await profileApi.createProfileSettings(profile.id, settingsPayload as any);
+				}
 			}
 
 			if (needsCurrency) {
 				await AsyncStorage.setItem(`@currency_seeded:${authUserId}`, '1').catch(() => null);
 			}
+			// Master flag: regardless of which fields we patched, we made
+			// the one-time defaults pass for this account. Later changes
+			// happen via the Preferences screen, never via this seed.
+			await AsyncStorage.setItem(`@locale_seeded:${authUserId}`, '1').catch(() => null);
 		} catch {
 			// best-effort
 		}
