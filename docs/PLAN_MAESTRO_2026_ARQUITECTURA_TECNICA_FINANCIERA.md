@@ -102,6 +102,52 @@ minimizar horas Render:
   ya lo provee): SE ELIMINAN.
 - Mutaciones permanecen granulares.
 
+### 3.5 Local-first como modelo dominante (vinculante)
+
+Para todo dominio cuyos datos sean **propiedad del usuario que los lee**
+(inventory, wishlist, settings, profile propio, wallet/balance projection),
+el modelo es local-first:
+
+- **Hidratación instantánea desde AsyncStorage al startup.** Pinta UI en
+  ms, sin red.
+- **Sync inicial solo si stale.** Pull al server SOLO cuando el snapshot
+  local supera el `STALE_THRESHOLD_MS` (defaults: inventory 24 h,
+  settings 7 d, wallet 5 min, profile 24 h).
+- **Mutaciones optimistas.** Cambian el store local inmediatamente y van
+  a la outbox persistente (`mobile/utils/mutation-outbox.ts` + colas
+  por dominio). El usuario ve el cambio en ms; el PATCH/POST se procesa
+  en background con retry.
+- **Pull-to-refresh manual** sigue disponible para forzar sync.
+- **Multi-device:** al login en otro dispositivo el sync inicial trae
+  el server-state. Outbox pendiente del device viejo se concilia al
+  reconectar (resolución last-write-wins por defecto; conflicto
+  reportado al usuario solo si el server rechaza).
+
+#### Tiers de dominio
+
+- **Tier A — Local-first puro:** inventory, wishlist, settings, profile
+  propio. STALE_THRESHOLD largo (24 h+). Cero refetch automático en
+  re-aperturas de pantalla.
+- **Tier B — TTL cache:** datos compartidos/derivados que cambian
+  externamente (currency rates, geo, wiki catalog, marketplace stats,
+  social feed). TTL 30 s a 1 h según volatilidad.
+- **Tier C — Refetch siempre:** chat activo, marketplace público en
+  tiempo real cuando el usuario lo está mirando. Caso minoritario.
+- **Tier D — Realtime (diferido):** WebSocket / Supabase Realtime.
+  Pendiente de Render paid o gateway alternativo.
+
+#### Reglas duras
+
+- Persistir snapshots tras cada cambio (debounced) con timestamp.
+- `bootstrap*Store()` al startup hidrata desde AsyncStorage antes de
+  cualquier render.
+- Mutaciones afectan local + outbox SIEMPRE; nunca esperan al server
+  para reflejar en UI.
+- Endpoints `?since=<timestamp>` se introducen cuando el pull completo
+  empiece a doler (no antes — YAGNI).
+- Si AsyncStorage se vuelve insuficiente (>5 MB sostenido), migramos
+  a `expo-sqlite`. Hoy AsyncStorage es suficiente.
+
 ## 4) Producto y monetizacion (sin romper equidad)
 
 ## 4.1 Fuentes de ingresos 2026

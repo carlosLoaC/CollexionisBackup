@@ -14,7 +14,14 @@ import type { DisplayItem } from '@collexionis/lib/models';
 
 import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 
-import { loadPersistedQueue, persistQueue } from './persistence';
+import {
+  loadPersistedQueue,
+  persistQueue,
+  loadPersistedLibrary,
+  persistLibrary,
+  loadPersistedCollection,
+  persistCollection,
+} from './persistence';
 import type {
   CollectionScopeKey,
   CollectionSlice,
@@ -44,6 +51,13 @@ const NETWORK_TIMEOUT_MS = 12000;
 const SYNC_DEBOUNCE_MS = 600;
 const MAX_ATTEMPTS = 6;
 
+// Plan Maestro 2026 §3.5 — local-first staleness thresholds.
+// Pasada esta ventana, la próxima hydración hace pull al server. Antes,
+// el snapshot persistido se considera autoritativo y no se hace red.
+const LIBRARY_STALE_THRESHOLD_MS = 24 * 60 * 60_000; // 24 h
+const COLLECTION_STALE_THRESHOLD_MS = 24 * 60 * 60_000; // 24 h
+const SNAPSHOT_PERSIST_DEBOUNCE_MS = 400;
+
 const state: InternalState = {
   library: {
     collections: [],
@@ -62,6 +76,9 @@ const subscribers = new Set<() => void>();
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let queuePersistTimer: ReturnType<typeof setTimeout> | null = null;
 let bootstrapPromise: Promise<void> | null = null;
+let bootstrappedActorId: string | null = null;
+let libraryPersistTimer: ReturnType<typeof setTimeout> | null = null;
+const collectionPersistTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function notify(): void {
   state.revision += 1;
@@ -72,6 +89,15 @@ function notify(): void {
       // Subscribers must not break each other.
     }
   });
+  // Plan Maestro 2026 §3.5 — local-first: any state change that survived
+  // notify() should also flow to disk so cold-start sees the latest user
+  // intent. Debounce inside the schedulers collapses bursts.
+  if (bootstrappedActorId) {
+    if (state.library.hydratedAt > 0) schedulePersistLibrary();
+    state.collections.forEach((slice) => {
+      if (slice.hydratedAt > 0) schedulePersistCollection(slice);
+    });
+  }
 }
 
 function schedulePersist(): void {
@@ -80,6 +106,65 @@ function schedulePersist(): void {
     queuePersistTimer = null;
     void persistQueue(state.queue);
   }, 250);
+}
+
+// ─── Snapshot persistence (Plan Maestro 2026 §3.5) ─────────────────────────
+
+function schedulePersistLibrary(): void {
+  if (!bootstrappedActorId) return;
+  if (libraryPersistTimer) clearTimeout(libraryPersistTimer);
+  const actorId = bootstrappedActorId;
+  libraryPersistTimer = setTimeout(() => {
+    libraryPersistTimer = null;
+    void persistLibrary(actorId, {
+      collections: state.library.collections as unknown[],
+      hydratedAt: state.library.hydratedAt,
+    });
+  }, SNAPSHOT_PERSIST_DEBOUNCE_MS);
+}
+
+function schedulePersistCollection(slice: CollectionSlice): void {
+  if (!bootstrappedActorId) return;
+  const actorId = bootstrappedActorId;
+  const scopeKey = slice.scopeKey;
+  const existing = collectionPersistTimers.get(scopeKey);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    collectionPersistTimers.delete(scopeKey);
+    const copiesByItem: Record<string, unknown[]> = {};
+    slice.copiesByItemId.forEach((copies, itemId) => {
+      copiesByItem[itemId] = copies as unknown[];
+    });
+    void persistCollection(actorId, scopeKey, {
+      collectionId: slice.collectionId,
+      userCollectionId: slice.userCollectionId,
+      collection: slice.collection,
+      userCollectionSnapshot: slice.userCollectionSnapshot,
+      items: slice.items as unknown[],
+      copiesByItem,
+      ownedItemIds: Array.from(slice.ownedItemIds),
+      wishlistItemIds: Array.from(slice.wishlistItemIds),
+      newItemIds: Array.from(slice.newItemIds),
+      hydratedAt: slice.hydratedAt,
+    });
+  }, SNAPSHOT_PERSIST_DEBOUNCE_MS);
+  collectionPersistTimers.set(scopeKey, timer);
+}
+
+function isLibraryFresh(): boolean {
+  return (
+    state.library.status === 'ready' &&
+    state.library.hydratedAt > 0 &&
+    Date.now() - state.library.hydratedAt < LIBRARY_STALE_THRESHOLD_MS
+  );
+}
+
+function isCollectionFresh(slice: CollectionSlice): boolean {
+  return (
+    slice.status === 'ready' &&
+    slice.hydratedAt > 0 &&
+    Date.now() - slice.hydratedAt < COLLECTION_STALE_THRESHOLD_MS
+  );
 }
 
 function scheduleSync(): void {
@@ -151,16 +236,64 @@ function genId(prefix: string): string {
 // ─── Bootstrap (cold-start) ────────────────────────────────────────────────
 
 /**
- * Loads the persisted mutation queue from AsyncStorage. Safe to call multiple
- * times (idempotent via the cached promise).
+ * Loads the persisted mutation queue and snapshots from AsyncStorage. Safe
+ * to call multiple times for the same actor (idempotent via cached
+ * promise). When called with a different actor we discard the previous
+ * inCases requiring a fresh bootstrap pass:
+  //  - actor changed (multi-account device).
+  //  - first call was actor-less and now we have one (need to load that
+  //    actor's library/collection snapshots).
+  const needsReboot =
+    bootstrapPromise !== null &&
+    requested !== null &&
+    bootstrappedActorId !== requested;
+  if (needsReboot
+ * Plan Maestro 2026 §3.5: this is the moment where local-first kicks in.
+ * After this completes, library + open collections are already populated
+ * from disk; subsequent hydrations only touch the network if the snapshot
+ * is older than the stale threshold.
  */
-export function bootstrapInventoryStore(): Promise<void> {
+export function bootstrapInventoryStore(actorId?: string | null): Promise<void> {
+  const requested = actorId ? String(actorId) : null;
+  // If the actor changed (login -> different user), reset and bootstrap fresh.
+  if (bootstrappedActorId !== null && requested !== null && bootstrappedActorId !== requested) {
+    state.library = {
+      collections: [],
+      status: 'cold',
+      error: null,
+      hydratedAt: 0,
+      revision: state.library.revision + 1,
+    };
+    state.collections.clear();
+    bootstrapPromise = null;
+    bootstrappedActorId = null;
+  }
   if (!bootstrapPromise) {
+    bootstrappedActorId = requested;
     bootstrapPromise = (async () => {
+      // 1. Mutation queue — must come first so any in-flight mutations are
+      //    re-applied on top of restored snapshots below.
       const persisted = await loadPersistedQueue();
       if (persisted.length > 0) {
         state.queue.push(...persisted);
-        notify();
+      }
+
+      if (requested) {
+        // 2. Library snapshot.
+        const lib = await loadPersistedLibrary(requested);
+        if (lib && Array.isArray(lib.collections)) {
+          state.library.collections = lib.collections as LibrarySlice['collections'];
+          state.library.status = 'ready';
+          state.library.hydratedAt = lib.hydratedAt;
+          state.library.error = null;
+          state.library.revision += 1;
+        }
+        // 3. Per-scope collection snapshots: we don't preload them all here
+        //    (could be many); they're loaded lazily on first hydrateCollection.
+      }
+
+      notify();
+      if (state.queue.length > 0) {
         scheduleSync();
       }
     })();
@@ -171,8 +304,15 @@ export function bootstrapInventoryStore(): Promise<void> {
 // ─── Hydration ─────────────────────────────────────────────────────────────
 
 /**
- * Single-shot library hydration. Subsequent calls without `force: true` are
- * no-ops once a successful hydration is in cache.
+ * Local-first library hydration (Plan Maestro 2026 §3.5).
+ *
+ * Behavior:
+ *  - If a fresh persisted snapshot exists (< STALE_THRESHOLD_MS old): no-op.
+ *    The bootstrap already populated `state.library` from disk.
+ *  - If `force: true` (pull-to-refresh) OR the snapshot is stale: pulls from
+ *    the server and overwrites + persists.
+ *  - Subsequent calls without `force` while data is fresh do nothing —
+ *    re-mounting the screen does NOT cost a Render handler.
  */
 export async function hydrateLibrary(
   actorId: string | null | undefined,
@@ -184,9 +324,13 @@ export async function hydrateLibrary(
     notify();
     return;
   }
+  // Ensure bootstrap has run for this actor so persisted snapshots are
+  // already in-memory before we decide whether to skip the network.
+  await bootstrapInventoryStore(actorId);
+
   if (!options?.force) {
-    if (state.library.status === 'ready') return;
     if (state.library.status === 'loading') return;
+    if (isLibraryFresh()) return; // local-first: serve from disk, no network.
   }
   state.library.status = 'loading';
   state.library.error = null;
@@ -208,17 +352,30 @@ export async function hydrateLibrary(
     state.library.status = 'ready';
     state.library.hydratedAt = Date.now();
     state.library.revision += 1;
+    schedulePersistLibrary();
     notify();
   } catch (err) {
-    state.library.status = 'error';
-    state.library.error = err instanceof Error ? err.message : 'Library load failed';
+    // If we have a stale-but-usable snapshot, prefer it over surfacing the
+    // error: local-first is also failure-resilient.
+    if (state.library.collections.length > 0 && state.library.hydratedAt > 0) {
+      state.library.status = 'ready';
+      state.library.error = null;
+    } else {
+      state.library.status = 'error';
+      state.library.error = err instanceof Error ? err.message : 'Library load failed';
+    }
     notify();
   }
 }
 
 /**
- * Single-shot collection hydration. Re-applies any queued mutations on top
- * of the server snapshot so optimistic state survives the merge.
+ * Local-first collection hydration (Plan Maestro 2026 §3.5).
+ *
+ *  - Lazily loads the persisted snapshot for this scope on first access.
+ *  - If the snapshot is fresh (< stale threshold), no network call is made.
+ *  - On a forced refresh or stale snapshot, fetches from server, replaces
+ *    the slice, persists it, and re-applies queued mutations on top so
+ *    optimistic state survives the merge.
  */
 export async function hydrateCollection(
   scope: { collectionId: string; userCollectionId?: string | null },
@@ -236,9 +393,38 @@ export async function hydrateCollection(
     notify();
     return;
   }
+
+  // Ensure bootstrap (queue + library) has run for this actor.
+  await bootstrapInventoryStore(actorId);
+
+  // Lazy-load the persisted snapshot for this scope on first cold access.
+  if (slice.status === 'cold' && slice.hydratedAt === 0) {
+    const persisted = await loadPersistedCollection(actorId, slice.scopeKey);
+    if (persisted && persisted.collectionId === collectionId) {
+      slice.collection = persisted.collection;
+      slice.userCollectionSnapshot = persisted.userCollectionSnapshot;
+      slice.items = persisted.items as any[];
+      slice.ownedItemIds = new Set(persisted.ownedItemIds);
+      slice.wishlistItemIds = new Set(persisted.wishlistItemIds);
+      slice.newItemIds = new Set(persisted.newItemIds);
+      const copyMap = new Map<string, DisplayItem[]>();
+      for (const [itemId, copies] of Object.entries(persisted.copiesByItem || {})) {
+        copyMap.set(itemId, (copies as DisplayItem[]) || []);
+      }
+      slice.copiesByItemId = copyMap;
+      slice.status = 'ready';
+      slice.hydratedAt = persisted.hydratedAt;
+      slice.error = null;
+      bumpCollectionRevision(slice);
+      // Re-apply pending queue on top of the restored snapshot.
+      reapplyQueuedMutationsForScope(slice.scopeKey);
+      notify();
+    }
+  }
+
   if (!options?.force) {
-    if (slice.status === 'ready') return;
     if (slice.status === 'loading') return;
+    if (isCollectionFresh(slice)) return; // local-first: serve from disk.
   }
   slice.status = 'loading';
   slice.error = null;
@@ -369,10 +555,18 @@ export async function hydrateCollection(
     // Re-apply any queued mutations that target this scope so optimistic
     // state survives the snapshot replacement.
     reapplyQueuedMutationsForScope(slice.scopeKey);
+    schedulePersistCollection(slice);
     notify();
   } catch (err) {
-    slice.status = 'error';
-    slice.error = err instanceof Error ? err.message : 'Collection load failed';
+    // If we already have a usable snapshot in memory, prefer it over an
+    // error state — local-first stays online when the network blinks.
+    if (slice.hydratedAt > 0 && slice.items.length > 0) {
+      slice.status = 'ready';
+      slice.error = null;
+    } else {
+      slice.status = 'error';
+      slice.error = err instanceof Error ? err.message : 'Collection load failed';
+    }
     bumpCollectionRevision(slice);
     notify();
   }
