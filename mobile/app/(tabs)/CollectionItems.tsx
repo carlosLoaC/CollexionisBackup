@@ -284,6 +284,13 @@ export default function CollectionItemsScreen() {
 	// The timestamp shield is self-healing: it auto-expires after the
 	// cooldown window, no matter what the gesture handler dispatches.
 	const tapsSuppressedUntilRef = useRef(0);
+	// Tracks whether the CURRENT gesture sequence has actually seen 2+
+	// pointers. We only arm the post-gesture cooldown if it did — otherwise
+	// every single-finger tap that triggers FAILED/CANCELLED on the pinch
+	// handler (which is normal: one finger never satisfies a pinch) would
+	// arm 350ms of suppression and reject the very next legitimate tap
+	// (e.g. NEW activation). Self-resets on END/CANCELLED/FAILED.
+	const pinchHadMultiTouchRef = useRef(false);
 	const POST_PINCH_TAP_COOLDOWN_MS = 350;
 	const shieldTaps = useCallback(() => {
 		tapsSuppressedUntilRef.current = Date.now() + POST_PINCH_TAP_COOLDOWN_MS;
@@ -868,8 +875,11 @@ export default function CollectionItemsScreen() {
 
 			// Pointer-count gate: any time we see 2+ fingers in this region we
 			// refresh the shield window so taps stay suppressed both during
-			// the gesture and through the residual touch-up.
+			// the gesture and through the residual touch-up. Also remember
+			// that this sequence escalated to multi-touch so we know whether
+			// to honor the post-gesture cooldown on END below.
 			if (pointers >= 2) {
+				pinchHadMultiTouchRef.current = true;
 				shieldTaps();
 			}
 
@@ -878,9 +888,16 @@ export default function CollectionItemsScreen() {
 				st === GestureState.CANCELLED ||
 				st === GestureState.FAILED
 			) {
-				// Hold the shield a bit longer so the second finger lift cannot
-				// trigger a synthesized onPress on the cell underneath it.
-				shieldTaps();
+				// Only hold the post-gesture cooldown if this sequence ever
+				// had 2+ fingers. A single-finger tap that just happens to
+				// flow through this handler (FAILED is the normal terminal
+				// state for a 1-pointer touch on a pinch handler) must NOT
+				// arm the shield, otherwise the very next tap is silently
+				// swallowed.
+				if (pinchHadMultiTouchRef.current) {
+					shieldTaps();
+				}
+				pinchHadMultiTouchRef.current = false;
 			}
 
 			if (checklistScrollingRef.current) return;
@@ -897,6 +914,7 @@ export default function CollectionItemsScreen() {
 		(event: { nativeEvent?: Record<string, unknown> }) => {
 			const pointers = Number(event.nativeEvent?.numberOfPointers || 0);
 			if (pointers >= 2) {
+				pinchHadMultiTouchRef.current = true;
 				shieldTaps();
 			}
 		},
