@@ -1,5 +1,6 @@
 import { Colors, Fonts, withAlpha } from '@/constants/globals';
 import { profileApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,7 +23,12 @@ export default function Screen() {
     try {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
-      const leaderboard = await profileApi.getLeaderboard(100).catch(() => []);
+      const leaderboard = await localFirst<any[]>({
+        key: `@profile/leaderboard:100`,
+        fetcher: () => profileApi.getLeaderboard(100) as Promise<any[]>,
+        staleMs: 30 * 60_000,
+        force: mode === 'refresh',
+      }).catch(() => []);
       setBoard(Array.isArray(leaderboard) ? leaderboard : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar reputación');

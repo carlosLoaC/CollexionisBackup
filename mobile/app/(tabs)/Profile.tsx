@@ -1,6 +1,7 @@
 import { useCollectorResponsive } from '@/hooks/use-collector-responsive';
 import { contentApi, GeoCity, GeoCountry, GeoRegion, profileApi, storageApi } from '@collexionis/lib';
 import { getMyProfileLocalFirst, saveMyProfileSnapshot } from '@/utils/profile-local-first';
+import { localFirst } from '@/utils/local-first-cache';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { ThemedText } from '@/components/ui/themed-text';
 import { useAuth } from '@/contexts/AuthContext';
@@ -71,7 +72,11 @@ export default function ProfileScreen() {
   const loadCountries = useCallback(async () => {
     try {
       setLoadingCountries(true);
-      const result = await contentApi.getCountries();
+      const result = await localFirst<any[]>({
+        key: `@content/countries`,
+        fetcher: () => contentApi.getCountries() as Promise<any[]>,
+        staleMs: 7 * 24 * 60 * 60_000,
+      });
       const next = result
         .filter((entry) => entry?.isoCode && entry?.name)
         .sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -91,7 +96,11 @@ export default function ProfileScreen() {
 
     try {
       setLoadingRegions(true);
-      const result = await contentApi.getRegions(countryCode);
+      const result = await localFirst<any[]>({
+        key: `@content/regions:${countryCode}`,
+        fetcher: () => contentApi.getRegions(countryCode) as Promise<any[]>,
+        staleMs: 7 * 24 * 60 * 60_000,
+      });
       const next = result
         .filter((entry) => entry?.stateCode && entry?.name)
         .sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -111,7 +120,11 @@ export default function ProfileScreen() {
 
     try {
       setLoadingCities(true);
-      const result = await contentApi.getCities(countryCode, stateCode);
+      const result = await localFirst<any[]>({
+        key: `@content/cities:${countryCode}:${stateCode}`,
+        fetcher: () => contentApi.getCities(countryCode, stateCode) as Promise<any[]>,
+        staleMs: 7 * 24 * 60 * 60_000,
+      });
       const next = result
         .filter((entry) => entry?.name)
         .sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -177,7 +190,11 @@ export default function ProfileScreen() {
 
   useEffect(() => {
     let active = true;
-    void profileApi.getAllAchievements()
+    void localFirst<any[]>({
+      key: `@profile/allAchievements`,
+      fetcher: () => profileApi.getAllAchievements() as Promise<any[]>,
+      staleMs: 24 * 60 * 60_000,
+    })
       .then((achievements) => {
         if (!active) return;
         setAchievementCount(Array.isArray(achievements) ? achievements.length : 0);

@@ -25,7 +25,12 @@ export default function Screen() {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
       const [disputesRaw, suggestionsRaw] = await Promise.all([
-        tradingApi.getMyDisputesModel(undefined, 'OPEN').catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/myDisputes:OPEN:${actorUserId}`,
+          fetcher: () => tradingApi.getMyDisputesModel(undefined, 'OPEN') as Promise<any[]>,
+          staleMs: 5 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
         localFirst<any>({
           key: `@wiki/adminSuggestions:PENDING:80`,
           fetcher: () => wikiApi.getAdminSuggestions({ status: 'PENDING', page: 1, limit: 80 }),

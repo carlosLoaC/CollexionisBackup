@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { profileApi, Role } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,7 +26,12 @@ export default function Screen() {
       if (mode === 'initial') setLoading(true);
       else setRefreshing(true);
       setError(null);
-      const response = await profileApi.getAdminProfiles({ page: 1, limit: 120 });
+      const response = await localFirst<any>({
+        key: `@profile/adminProfiles:120`,
+        fetcher: () => profileApi.getAdminProfiles({ page: 1, limit: 120 }),
+        staleMs: 15 * 60_000,
+        force: mode === 'refresh',
+      });
       setRows(Array.isArray(response?.items) ? response.items : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar usuarios');

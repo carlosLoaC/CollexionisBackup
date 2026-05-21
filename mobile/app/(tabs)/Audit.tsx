@@ -33,8 +33,18 @@ export default function Screen() {
           staleMs: 10 * 60_000,
           force: mode === 'refresh',
         }).catch(() => ({ items: [] })),
-        tradingApi.getAdminTransactionsModel().catch(() => []),
-        tradingApi.getAdminDisputesModel().catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/adminTransactions`,
+          fetcher: () => tradingApi.getAdminTransactionsModel() as Promise<any[]>,
+          staleMs: 5 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
+        localFirst<any[]>({
+          key: `@trading/adminDisputes:all`,
+          fetcher: () => tradingApi.getAdminDisputesModel() as Promise<any[]>,
+          staleMs: 5 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => []),
       ]);
       const events: EventRow[] = [];
       for (const entry of Array.isArray(sugg?.items) ? sugg.items : []) {

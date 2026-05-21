@@ -72,7 +72,12 @@ export default function Screen() {
           staleMs: 10 * 60_000,
           force: mode === 'refresh',
         }).catch(() => []),
-        tradingApi.getMarketplaceStats().catch(() => ({ totalOffers: 0, activeOffers: 0, avgPrice: 0 })),
+        localFirst<any>({
+          key: `@trading/marketplaceStats:global`,
+          fetcher: () => tradingApi.getMarketplaceStats(),
+          staleMs: 10 * 60_000,
+          force: mode === 'refresh',
+        }).catch(() => ({ totalOffers: 0, activeOffers: 0, avgPrice: 0 })),
         fetchAllServicesHealth().catch(() => []),
       ]);
       const collections = Array.isArray(collectionsRaw)

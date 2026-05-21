@@ -1,5 +1,6 @@
 import { Colors } from '@/constants/globals';
 import { Role, wikiApi } from '@collexionis/lib';
+import { localFirst } from '@/utils/local-first-cache';
 import { ThemedText } from '@/components/ui/themed-text';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,7 +25,12 @@ export default function Screen() {
     try {
       if (mode === 'initial') setLoading(true); else setRefreshing(true);
       setError(null);
-      const response = await wikiApi.getCollections({ page: 1, limit: 120 });
+      const response = await localFirst<any>({
+        key: `@wiki/collections:120`,
+        fetcher: () => wikiApi.getCollections({ page: 1, limit: 120 }),
+        staleMs: 30 * 60_000,
+        force: mode === 'refresh',
+      });
       const items = Array.isArray(response) ? response : (Array.isArray(response?.items) ? response.items : []);
       setCollections(items);
     } catch (e) {

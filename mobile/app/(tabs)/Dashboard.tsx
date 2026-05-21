@@ -32,11 +32,36 @@ export default function Screen() {
 
       if (role === Role.SYSTEM) {
         const [profiles, tx, disputes, suggestions, governance, serviceHealth] = await Promise.all([
-          profileApi.getAdminProfiles({ page: 1, limit: 200 }).catch(() => ({ items: [], total: 0 })),
-          tradingApi.getAdminTransactionsModel().catch(() => []),
-          tradingApi.getAdminDisputesModel('OPEN').catch(() => []),
-          wikiApi.getAdminSuggestions({ page: 1, limit: 200 }).catch(() => ({ items: [] })),
-          governanceApi.listSuggestions().catch(() => []),
+          localFirst<any>({
+            key: `@profile/adminProfiles:200`,
+            fetcher: () => profileApi.getAdminProfiles({ page: 1, limit: 200 }),
+            staleMs: 15 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => ({ items: [], total: 0 })),
+          localFirst<any[]>({
+            key: `@trading/adminTransactions`,
+            fetcher: () => tradingApi.getAdminTransactionsModel() as Promise<any[]>,
+            staleMs: 5 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => []),
+          localFirst<any[]>({
+            key: `@trading/adminDisputes:OPEN`,
+            fetcher: () => tradingApi.getAdminDisputesModel('OPEN') as Promise<any[]>,
+            staleMs: 5 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => []),
+          localFirst<any>({
+            key: `@wiki/adminSuggestions:200`,
+            fetcher: () => wikiApi.getAdminSuggestions({ page: 1, limit: 200 }),
+            staleMs: 10 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => ({ items: [] })),
+          localFirst<any[]>({
+            key: `@governance/suggestions:global`,
+            fetcher: () => governanceApi.listSuggestions() as Promise<any[]>,
+            staleMs: 10 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => []),
           fetchAllServicesHealth().catch(() => []),
         ]);
         const profileItems = Array.isArray(profiles?.items) ? profiles.items : [];

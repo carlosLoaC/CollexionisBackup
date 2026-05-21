@@ -8,6 +8,7 @@ import { useI18n } from '@/contexts/I18nContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { profileApi } from '@collexionis/lib';
 import { getMyProfileLocalFirst } from '@/utils/profile-local-first';
+import { localFirst } from '@/utils/local-first-cache';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -60,9 +61,19 @@ export default function AchievementsScreen() {
 
       setError(null);
       const me = await getMyProfileLocalFirst(user.id, { force: mode === 'refresh' });
-      const allAchievements = await profileApi.getAllAchievements();
+      const allAchievements = await localFirst<any[]>({
+        key: `@profile/allAchievements`,
+        fetcher: () => profileApi.getAllAchievements() as Promise<any[]>,
+        staleMs: 24 * 60 * 60_000,
+        force: mode === 'refresh',
+      }).catch(() => []);
       const profileAchievements = me?.id
-        ? await profileApi.getProfileAchievements(me.id).catch(() => me?.profileAchievements || [])
+        ? await localFirst<any[]>({
+            key: `@profile/profileAchievements:${me.id}`,
+            fetcher: () => profileApi.getProfileAchievements(me.id as string) as Promise<any[]>,
+            staleMs: 30 * 60_000,
+            force: mode === 'refresh',
+          }).catch(() => me?.profileAchievements || [])
         : me?.profileAchievements || [];
 
       const unlockedList = dedupeAchievements(Array.isArray(profileAchievements) ? profileAchievements : [], true);
