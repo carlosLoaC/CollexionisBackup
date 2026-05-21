@@ -1054,6 +1054,8 @@ export default function CollectionItemsScreen() {
 				isTransitioning={isTransitioning}
 				density={density}
 				onSelect={() => {
+					// eslint-disable-next-line no-console
+					console.log('[NEW-tap]', 'list.onSelect', { itemId, isNew: newItemIds.has(itemId) });
 					if (isStarCollectionSelectionActive) {
 						handleToggleStarCollectionSelection(itemId);
 						return;
@@ -1089,6 +1091,11 @@ export default function CollectionItemsScreen() {
 
 	const handleChecklistAdd = useCallback(
 		async (itemId: string) => {
+			// TEMP DIAG (remove once NEW activation is verified): trace every
+			// entry point so we can confirm the bundle is up to date and see
+			// which branch the tap takes.
+			// eslint-disable-next-line no-console
+			console.log('[NEW-tap]', 'enter', { itemId, isNew: newItemIds.has(itemId) });
 			// Ghost-tap shield: never enqueue a mutation if a pinch is active
 			// or we are still inside the post-pinch cooldown.
 			if (shouldRejectTap()) return;
@@ -1119,6 +1126,14 @@ export default function CollectionItemsScreen() {
 					},
 				)
 				: undefined;
+			// eslint-disable-next-line no-console
+			console.log('[NEW-tap]', 'branch', {
+				itemId,
+				isNewSet: newItemIds.has(itemId),
+				copies: currentCopies.length,
+				statuses: currentCopies.map((c: DisplayItem) => (c as any).Status),
+				existingNewCopyId: existingNewCopy ? String(existingNewCopy.Id || '') : null,
+			});
 			if (existingNewCopy) {
 				const copyId = String(existingNewCopy.Id || '');
 				if (!copyId) return;
@@ -1170,6 +1185,8 @@ export default function CollectionItemsScreen() {
 					isNew={newItemIds.has(itemId)}
 					isTransitioning={isTransitioning}
 					onAdd={() => {
+						// eslint-disable-next-line no-console
+						console.log('[NEW-tap]', 'checklist.onAdd', { itemId, isNew: newItemIds.has(itemId) });
 						if (isStarCollectionSelectionActive) {
 							handleToggleStarCollectionSelection(itemId);
 							return;
@@ -1232,6 +1249,8 @@ export default function CollectionItemsScreen() {
 				imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
 				containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
 				onSelect={() => {
+					// eslint-disable-next-line no-console
+					console.log('[NEW-tap]', 'card.onSelect', { itemId, isNew: newItemIds.has(itemId) });
 					if (isStarCollectionSelectionActive) {
 						handleToggleStarCollectionSelection(itemId);
 						return;
