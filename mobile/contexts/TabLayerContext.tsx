@@ -100,6 +100,15 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
         delete next[ownerId];
         return next;
       }
+      const existing = prev[ownerId];
+      if (
+        existing &&
+        existing.content === content &&
+        existing.priority === priority &&
+        existing.tabKey === tabKey
+      ) {
+        return prev;
+      }
       overlaySeqRef.current += 1;
       next[ownerId] = {
         content,

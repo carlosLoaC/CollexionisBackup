@@ -66,18 +66,23 @@ export function useHeaderOverlay({ ownerId, content, priority = 10, enabled = tr
   // decided.
   const isReady = enabled && content !== null && content !== undefined;
 
-  // Lifecycle registration: register on mount, keep registered until unmount.
-  // Critical for tab navigation — clearing on blur creates a transparent gap
-  // during the navigation transition while the incoming tab is not yet focused.
-  // The registry's tab-scoped selector (in AppTabHeader) routes the overlay
-  // belonging to the active tab to the visible slot, so old tabs never paint.
+  // Lifecycle registration: update in place whenever content changes.
+  // Important: do NOT clear+re-register on every change, otherwise the header
+  // briefly falls back to default content and reads as a visible flicker.
   useEffect(() => {
-    if (!isReady) return;
+    if (!isReady) {
+      clearHeaderOverlayContent(normalizedOwnerId);
+      return;
+    }
     setHeaderOverlayContent(content, normalizedOwnerId, { priority, tabKey: resolvedTabKey });
+  }, [clearHeaderOverlayContent, content, isReady, normalizedOwnerId, priority, resolvedTabKey, setHeaderOverlayContent]);
+
+  // Unmount cleanup only.
+  useEffect(() => {
     return () => {
       clearHeaderOverlayContent(normalizedOwnerId);
     };
-  }, [clearHeaderOverlayContent, content, isReady, normalizedOwnerId, priority, resolvedTabKey, setHeaderOverlayContent]);
+  }, [clearHeaderOverlayContent, normalizedOwnerId]);
 
   // Focus bump: re-set the same content so its seq advances above other
   // mounted-but-blurred tabs. No cleanup on blur — the entry survives until

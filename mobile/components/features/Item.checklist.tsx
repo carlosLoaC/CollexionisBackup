@@ -53,6 +53,7 @@ function ItemChecklistImpl({
 
   // Animación de escala al marcar como obtenido
   const scaleAnim = useRef(new Animated.Value(1)).current;
+  const freshPulseAnim = useRef(new Animated.Value(0)).current;
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressStartRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -85,6 +86,22 @@ function ItemChecklistImpl({
       ]).start();
     }
   }, [isTransitioning, hasCopies, scaleAnim]);
+
+  useEffect(() => {
+    if (!isFresh) {
+      freshPulseAnim.stopAnimation();
+      freshPulseAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(freshPulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(freshPulseAnim, { toValue: 0, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [freshPulseAnim, isFresh]);
 
   useEffect(() => cancelPendingLongPress, [cancelPendingLongPress]);
 
@@ -125,14 +142,14 @@ function ItemChecklistImpl({
         ]}
       >
         {isFresh ? (
-          <View
+          <Animated.View
             pointerEvents="none"
             style={[
               styles.freshAura,
               {
                 borderColor: palette.collectorAccent,
                 shadowColor: palette.collectorAccent,
-                opacity: 1,
+                opacity: freshPulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
               },
             ]}
           />

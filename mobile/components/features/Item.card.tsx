@@ -176,7 +176,28 @@ export function ItemCard({
   const copiesLabel = extraCopies > 0 ? `×${extraCopies}` : '✓';
   const isFresh = isOwned && isNew;
 
-  const freshBorderOpacity = isFresh ? 1 : 0;
+  const freshPulseAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!isFresh) {
+      freshPulseAnim.stopAnimation();
+      freshPulseAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(freshPulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+        Animated.timing(freshPulseAnim, { toValue: 0, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isFresh, freshPulseAnim]);
+
+  const freshBorderOpacity = freshPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.55, 1],
+  });
 
   return (
     <TouchableOpacity
