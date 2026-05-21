@@ -1058,6 +1058,15 @@ export default function CollectionItemsScreen() {
 						handleToggleStarCollectionSelection(itemId);
 						return;
 					}
+					// Priority: if there is a NEW copy waiting to be activated, the
+					// tap MUST activate it — even if the catalog item has multiple
+					// variants. The variants panel is for choosing which variant
+					// to ADD; activation of an already-owned NEW copy never needs
+					// that prompt (the variant of that copy is already decided).
+					if (newItemIds.has(itemId)) {
+						void handleChecklistAdd(itemId);
+						return;
+					}
 					const variantsTotal = Math.max(0, Number(item?.variantsCount ?? 0) || 0);
 					if (variantsTotal > 1) {
 						openItemVersionsPanel(item);
@@ -1165,6 +1174,12 @@ export default function CollectionItemsScreen() {
 							handleToggleStarCollectionSelection(itemId);
 							return;
 						}
+						// NEW copy activation takes precedence over the variants
+						// chooser (the copy already has its variant assigned).
+						if (newItemIds.has(itemId)) {
+							void handleChecklistAdd(itemId);
+							return;
+						}
 						const variantsTotal = Math.max(0, Number(item?.variantsCount ?? 0) || 0);
 						if (variantsTotal > 1) {
 							openItemVersionsPanel(item);
@@ -1219,6 +1234,12 @@ export default function CollectionItemsScreen() {
 				onSelect={() => {
 					if (isStarCollectionSelectionActive) {
 						handleToggleStarCollectionSelection(itemId);
+						return;
+					}
+					// NEW copy activation takes precedence over the variants
+					// chooser (the copy already has its variant assigned).
+					if (newItemIds.has(itemId)) {
+						void handleChecklistAdd(itemId);
 						return;
 					}
 					const variantsTotal = Math.max(0, Number(item?.variantsCount ?? 0) || 0);
