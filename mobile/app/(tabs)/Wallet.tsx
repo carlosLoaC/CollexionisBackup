@@ -10,9 +10,9 @@ import { analytics } from '@/utils/analytics';
 import { localFirst, loadLocalSnapshot } from '@/utils/local-first-cache';
 
 // Sandbox flag for closed-testing: when true, upgrade CTAs are disabled
-// and shown as "Modo prueba" to avoid real-money flow during beta. Flip to
-// 'false' once Stripe live is wired and we are ready to monetize.
-const BILLING_SANDBOX = String(process.env.EXPO_PUBLIC_BILLING_SANDBOX ?? 'true').toLowerCase() !== 'false';
+// and shown as "Modo prueba". Default is live-ready (false) so real
+// end-to-end tests can run without editing code.
+const BILLING_SANDBOX = String(process.env.EXPO_PUBLIC_BILLING_SANDBOX ?? 'false').toLowerCase() === 'true';
 const CHECKOUT_SUCCESS_URL = process.env.EXPO_PUBLIC_BILLING_SUCCESS_URL || 'https://collexionis.com/billing/success';
 const CHECKOUT_CANCEL_URL = process.env.EXPO_PUBLIC_BILLING_CANCEL_URL || 'https://collexionis.com/billing/cancel';
 
@@ -104,7 +104,7 @@ export default function Screen() {
 			if (BILLING_SANDBOX) {
 				Alert.alert(
 					'Modo prueba',
-					'Estamos en beta cerrada. La compra real se habilitará al pasar a producción. Tu interés ya quedó registrado.',
+					'Sandbox activo. Desactiva EXPO_PUBLIC_BILLING_SANDBOX para ejecutar pagos reales controlados.',
 				);
 				return;
 			}
@@ -162,7 +162,7 @@ export default function Screen() {
 			) : null}
 
 			{/* Upgrade CTAs — Plan Maestro 2026. Hidden behind BILLING_SANDBOX
-			    until Stripe live is wired; the CTA still emits analytics so we
+			    until provider live is enabled; the CTA still emits analytics so we
 			    can measure intent during the closed-testing cohort. */}
 			<View style={styles.ctaGroup}>
 				{BILLING_SANDBOX ? (

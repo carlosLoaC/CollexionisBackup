@@ -13,6 +13,7 @@ import { attachInventoryImages, buildInventoryImagesPayload, hasInventoryImageMu
 import { PrismaService } from '../prisma.service';
 
 const TRADING_API_URL = process.env.TRADING_API_URL || 'http://localhost:3008';
+const BILLING_API_URL = process.env.BILLING_API_URL || 'http://localhost:3013';
 const SYSTEM_API_KEY = process.env.SYSTEM_API_KEY || '';
 
 @Injectable()
@@ -28,6 +29,74 @@ export class UserCollectionService {
     if (value === undefined) return undefined;
     if (value === null) return null;
     return value.trim().slice(0, 10);
+  }
+
+  private resolvePublicationPriceCop(args: {
+    existingCurrency?: string | null;
+    dtoCurrency?: unknown;
+    existingEstimated?: unknown;
+    dtoEstimated?: unknown;
+    existingPricePaid?: unknown;
+    dtoPricePaid?: unknown;
+  }): number {
+    const currency = String(args.dtoCurrency ?? args.existingCurrency ?? '').trim().toUpperCase();
+    if (currency && currency !== 'COP') return 0;
+
+    const estimated = Number(args.dtoEstimated ?? args.existingEstimated);
+    if (Number.isFinite(estimated) && estimated > 0) return Math.round(estimated);
+
+    const paid = Number(args.dtoPricePaid ?? args.existingPricePaid);
+    if (Number.isFinite(paid) && paid > 0) return Math.round(paid);
+
+    return 0;
+  }
+
+  private async chargePublicationFeeOrThrow(params: {
+    authUserId: string;
+    listingRef: string;
+    listingType: 'ForSale' | 'ForAuction';
+    priceCop: number;
+  }): Promise<void> {
+    const response = await withColdStartRetry(
+      async () => {
+        const res = await fetchWithTimeout(
+          `${BILLING_API_URL}/api/economy/marketplace/publication-fee`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(SYSTEM_API_KEY ? { 'x-system-api-key': SYSTEM_API_KEY } : {}),
+            },
+            body: JSON.stringify({
+              authUserId: params.authUserId,
+              listingRef: params.listingRef,
+              listingType: params.listingType,
+              priceCop: params.priceCop,
+            }),
+            timeoutMs: 60_000,
+            serviceName: 'billing-api',
+          },
+        );
+
+        if (!res.ok && (res.status >= 500 || res.status === 408 || res.status === 425 || res.status === 429)) {
+          throw new Error(`publication-fee-status-${res.status}`);
+        }
+        return res;
+      },
+      { attempts: 3, baseDelayMs: 2_000, maxDelayMs: 8_000, label: 'inventory.publication-fee.collection' },
+    );
+
+    if (!response.ok) {
+      let detail = '';
+      try {
+        detail = await response.text();
+      } catch {
+        detail = '';
+      }
+      throw new BadRequestException(
+        detail || 'No fue posible cobrar la tarifa de publicación. Verifica tu saldo de créditos.',
+      );
+    }
   }
 
   async create(dto: CreateUserCollectionDto, options?: { lite?: boolean }): Promise<UserCollectionResponseDto> {
@@ -439,6 +508,25 @@ export class UserCollectionService {
     // Stamp ListedAt when first transitioning into a marketplace status
     if (willBeListed && !wasListed) updateData.ListedAt = new Date();
     else if (!willBeListed && wasListed) updateData.ListedAt = null;
+
+    const enteringPaidListing = !wasListed && (nextStatus === 'ForSale' || nextStatus === 'ForAuction');
+    if (enteringPaidListing) {
+      const priceCop = this.resolvePublicationPriceCop({
+        existingCurrency: String((existing as any).Currency || ''),
+        dtoCurrency: updateCurrency,
+        existingEstimated: (existing as any).CurrentEstimatedValue,
+        dtoEstimated: updateCurrentEstimatedValue,
+        existingPricePaid: (existing as any).PricePaid,
+        dtoPricePaid: updatePricePaid,
+      });
+
+      await this.chargePublicationFeeOrThrow({
+        authUserId: String((existing as any).UserId),
+        listingRef: String(id),
+        listingType: nextStatus as 'ForSale' | 'ForAuction',
+        priceCop,
+      });
+    }
 
     await this.prismaService.userCollection.update({
       where: { Id: id },

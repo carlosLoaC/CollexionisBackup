@@ -15,6 +15,7 @@ type ItemVersionListProps = {
   rarity?: string;
   userStatus?: 'NONE' | 'OWNED' | 'MULTIPLE' | 'WISHLISTED';
   userCopies?: number;
+  wishlistBadge?: 'advisor' | 'agent' | null;
   density?: 'xs' | 'sm' | 'md' | 'lg';
   onSelect?: () => void;
   onLongPress?: (event: GestureResponderEvent) => void;

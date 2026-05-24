@@ -159,7 +159,10 @@ export function WikiActivityList({
   return (
     <TouchableOpacity
       activeOpacity={0.88}
-      onPress={canNavigate ? () => onPress!({ type: wikiType!, id: targetEntityId }) : undefined}
+      onPress={canNavigate ? () => {
+        console.log('[wiki-feed] openEntity', { type: wikiType, id: targetEntityId, entityType: entry.Suggestion?.EntityType });
+        onPress!({ type: wikiType!, id: targetEntityId });
+      } : undefined}
       onLongPress={onLongPress}
       delayLongPress={delayLongPress}
       style={[

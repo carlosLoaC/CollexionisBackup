@@ -37,6 +37,10 @@ export interface CollectionCardProps {
   completionPercentage?: number;
   isNew?: boolean;
   isCollectionNew?: boolean;
+  /** When the card represents a wishlisted collection (not owned), render a
+   *  small icon badge in the top-right image area indicating advisor/agent
+   *  tracking status. */
+  wishlistBadge?: 'advisor' | 'agent' | null;
   /** Optional discrete price line. When provided, replaces the progress
    *  block so market context shows value without disturbing library layout. */
   priceLine?: string;
@@ -66,6 +70,7 @@ export function CollectionCard({
   completionPercentage,
   isNew = false,
   isCollectionNew = false,
+  wishlistBadge = null,
   priceLine,
   priceStatusIcon,
   onSelect,
@@ -282,6 +287,30 @@ export function CollectionCard({
             width={markerBrushWidth}
             height={markerBrushHeight}
           />
+        ) : null}
+
+        {wishlistBadge ? (
+          <View
+            style={{
+              position: 'absolute',
+              right: 10,
+              top: 10,
+              paddingHorizontal: 7,
+              paddingVertical: 5,
+              borderRadius: 999,
+              backgroundColor: withAlpha(palette.uiBadgeBg, 0.88),
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: palette.uiBadgeBorder,
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
+            {wishlistBadge === 'agent' ? (
+              <MaterialCommunityIcons name="incognito" size={14} color={palette.uiBadgeAccentText} />
+            ) : (
+              <Ionicons name="megaphone" size={14} color={palette.uiBadgeAccentText} />
+            )}
+          </View>
         ) : null}
       </View>
 

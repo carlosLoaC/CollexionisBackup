@@ -15,6 +15,12 @@ const ITEM_INCLUDE = {
   versions: {
     orderBy: { createdAt: 'desc' as const },
   },
+  collection: {
+    include: {
+      publisher: true,
+      collectionTag: true,
+    },
+  },
 };
 
 @Injectable()

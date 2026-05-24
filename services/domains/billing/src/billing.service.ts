@@ -1,46 +1,52 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import * as crypto from 'node:crypto';
 import type {
   BillingChargeTokensResponse,
+  BillingCheckoutSession,
+  BillingCreateCheckoutRequest,
   BillingCurrentSubscription,
   BillingPlanInfo,
+  BillingPortalRequest,
   BillingProvisionActorResponse,
   BillingTokenBalance,
   BillingTokenTransaction,
+  SubscriptionStatus,
   SubscriptionPlan,
 } from '@collexionis/lib';
+import { PrismaService } from './prisma.service';
+import { SettingsService } from './settings/settings.service';
 
 type Plan = 'starter' | 'pro' | 'enterprise';
 type Country = 'CO' | 'MX' | 'BR' | 'AR' | 'CL';
 type Rail = 'wallet_bundle' | 'direct_charge';
 
-type BetaLedgerState = {
-  balance: number;
-  history: BillingTokenTransaction[];
-};
-
 const DEFAULT_SUBSCRIPTION_PLAN: SubscriptionPlan = 'FREE';
-const betaLedgerByActor = new Map<string, BetaLedgerState>();
 
 function getPlanConfig(plan: SubscriptionPlan): BillingPlanInfo['config'] {
+  // Source of truth: services/domains/billing/policies/token-pricing.v2.json
+  // (entitlements block). Kept here as plain constants so the BFF response
+  // remains synchronous; recalibrations must update BOTH places in lockstep.
   switch (plan) {
     case 'PLUS':
       return {
         wishlistSlotsLimit: 250,
-        monthlyTokenGrant: 120,
+        monthlyTokenGrant: 500,
         advisorEnabled: true,
         agentEnabled: false,
-        amountMonthlyUSD: 9,
+        amountMonthlyUSD: 4.99,
       };
     case 'PRO':
       return {
         wishlistSlotsLimit: 1000,
-        monthlyTokenGrant: 320,
+        monthlyTokenGrant: 1500,
         advisorEnabled: true,
         agentEnabled: true,
-        amountMonthlyUSD: 19,
+        amountMonthlyUSD: 9.99,
       };
     case 'FREE':
     default:
+      // FREE without pioneer achievement: 0 monthly grant.
+      // PIONEER achievement grants a one-time 2000 tk via EconomyService.
       return {
         wishlistSlotsLimit: 50,
         monthlyTokenGrant: 0,
@@ -53,6 +59,11 @@ function getPlanConfig(plan: SubscriptionPlan): BillingPlanInfo['config'] {
 
 @Injectable()
 export class BillingService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
+
   private readonly plans = {
     starter: {
       monthlyPriceUsd: 0,
@@ -75,39 +86,143 @@ export class BillingService {
   private commissionEstimatesCounter = 0;
   private lastQuoteNetMarginUsd = 0;
 
-  private ensureLedger(actorId: string): BetaLedgerState {
+  private readonly defaultCopByPlan: Record<'PLUS' | 'PRO', number> = {
+    PLUS: 20_000,
+    PRO: 40_000,
+  };
+
+  private normalizeActorId(actorId: string): string {
     const normalizedActorId = String(actorId || '').trim();
     if (!normalizedActorId) {
       throw new BadRequestException('actorId is required');
     }
-    const existing = betaLedgerByActor.get(normalizedActorId);
-    if (existing) return existing;
-    const created: BetaLedgerState = { balance: 0, history: [] };
-    betaLedgerByActor.set(normalizedActorId, created);
-    return created;
+    return normalizedActorId;
   }
 
-  getPlanInfo(actorId: string): BillingPlanInfo {
-    const state = this.ensureLedger(actorId);
-    const subscriptionPlan = DEFAULT_SUBSCRIPTION_PLAN;
+  private mapEconomySubscriptionStatus(status?: string | null): SubscriptionStatus | null {
+    switch (status) {
+      case 'ACTIVE':
+        return 'ACTIVE';
+      case 'TRIALING':
+        return 'TRIALING';
+      case 'PAST_DUE':
+        return 'PAST_DUE';
+      case 'CANCELED':
+        return 'CANCELED';
+      case 'EXPIRED':
+        return 'UNPAID';
+      default:
+        return null;
+    }
+  }
+
+  private mapPlanTierToSubscriptionPlan(tier?: string | null): SubscriptionPlan {
+    if (tier === 'PLUS' || tier === 'PRO') return tier;
+    return 'FREE';
+  }
+
+  private async resolveCheckoutAmountCop(
+    plan: Exclude<SubscriptionPlan, 'FREE'>,
+    interval: 'month' | 'year',
+  ): Promise<number> {
+    const runtimePriceMap = await this.settings.getJson<Record<'PLUS' | 'PRO', number>>(
+      'billing.subscription_price_cop',
+      this.defaultCopByPlan,
+    );
+    const monthly = runtimePriceMap[plan] ?? this.defaultCopByPlan[plan];
+    if (interval === 'year') {
+      // Annual checkout currently applies one month equivalent x12.
+      return monthly * 12;
+    }
+    return monthly;
+  }
+
+  private normalizePublicUrl(urlValue: string, field: string): string {
+    const normalized = String(urlValue || '').trim();
+    if (!normalized) throw new BadRequestException(`${field} is required`);
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.protocol !== 'https:') {
+        throw new BadRequestException(`${field} must be https`);
+      }
+      return parsed.toString();
+    } catch {
+      throw new BadRequestException(`${field} is invalid`);
+    }
+  }
+
+  private buildWompiCheckoutUrl(input: {
+    amountCopCents: number;
+    reference: string;
+    redirectUrl: string;
+  }): string {
+    const publicKey = String(process.env.WOMPI_PUBLIC_KEY || '').trim();
+    if (!publicKey) {
+      throw new InternalServerErrorException('WOMPI_PUBLIC_KEY is required');
+    }
+
+    const baseUrl = String(process.env.WOMPI_CHECKOUT_URL || 'https://checkout.wompi.co/p/').trim();
+    const query = new URLSearchParams({
+      'public-key': publicKey,
+      currency: 'COP',
+      'amount-in-cents': String(input.amountCopCents),
+      reference: input.reference,
+      'redirect-url': input.redirectUrl,
+    });
+
+    const integritySecret = String(process.env.WOMPI_INTEGRITY_SECRET || '').trim();
+    if (integritySecret) {
+      const raw = `${input.reference}${input.amountCopCents}COP${integritySecret}`;
+      const signature = crypto.createHash('sha256').update(raw).digest('hex');
+      query.set('signature:integrity', signature);
+    }
+
+    return `${baseUrl}?${query.toString()}`;
+  }
+
+  async getPlanInfo(actorId: string): Promise<BillingPlanInfo> {
+    const normalizedActorId = this.normalizeActorId(actorId);
+    const [subscription, actor] = await Promise.all([
+      this.prisma.economySubscription.findFirst({
+        where: {
+          AuthUserId: normalizedActorId,
+          Status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] },
+        },
+        orderBy: { CreatedAt: 'desc' },
+        select: {
+          Status: true,
+          CurrentCycleEnd: true,
+          Plan: { select: { Tier: true } },
+        },
+      }),
+      this.prisma.actor.findUnique({
+        where: { id: normalizedActorId },
+        select: { wishlistSlotsLimit: true, wishlistSlotsUsed: true },
+      }),
+    ]);
+
+    const subscriptionPlan = this.mapPlanTierToSubscriptionPlan(subscription?.Plan?.Tier);
+    const mappedStatus = this.mapEconomySubscriptionStatus(subscription?.Status);
     const config = getPlanConfig(subscriptionPlan);
+
     return {
       subscriptionPlan,
-      subscriptionStatus: subscriptionPlan === 'FREE' ? null : 'ACTIVE',
+      subscriptionStatus: mappedStatus,
       trialEndsAt: null,
-      subscriptionEndsAt: null,
+      subscriptionEndsAt: subscription?.CurrentCycleEnd?.toISOString() ?? null,
       stripeCustomerId: null,
-      wishlistSlotsLimit: config.wishlistSlotsLimit,
-      wishlistSlotsUsed: 0,
-      isInTrial: false,
+      wishlistSlotsLimit: actor?.wishlistSlotsLimit ?? config.wishlistSlotsLimit,
+      wishlistSlotsUsed: actor?.wishlistSlotsUsed ?? 0,
+      isInTrial: mappedStatus === 'TRIALING',
       config,
     };
   }
 
-  getCurrentSubscription(actorId: string): BillingCurrentSubscription {
-    const planInfo = this.getPlanInfo(actorId);
+  async getCurrentSubscription(actorId: string): Promise<BillingCurrentSubscription> {
+    const normalizedActorId = this.normalizeActorId(actorId);
+    const planInfo = await this.getPlanInfo(normalizedActorId);
     return {
-      actorId,
+      actorId: normalizedActorId,
       plan: planInfo.subscriptionPlan,
       status: planInfo.subscriptionStatus ?? 'ACTIVE',
       trialEndsAt: planInfo.trialEndsAt,
@@ -116,49 +231,140 @@ export class BillingService {
     };
   }
 
-  getTokenBalance(actorId: string): BillingTokenBalance {
-    const state = this.ensureLedger(actorId);
+  async getTokenBalance(actorId: string): Promise<BillingTokenBalance> {
+    const normalizedActorId = this.normalizeActorId(actorId);
+    const latest = await this.prisma.economyTokenLedger.findFirst({
+      where: { AuthUserId: normalizedActorId },
+      orderBy: { CreatedAt: 'desc' },
+      select: { BalanceAfter: true },
+    });
     return {
-      actorId,
-      balance: state.balance,
+      actorId: normalizedActorId,
+      balance: latest?.BalanceAfter ?? 0,
     };
   }
 
-  getTokenHistory(actorId: string): BillingTokenTransaction[] {
-    const state = this.ensureLedger(actorId);
-    return [...state.history];
-  }
-
-  chargeTokens(actorId: string, input: { kind: string; referenceId?: string; description?: string }): BillingChargeTokensResponse {
-    const state = this.ensureLedger(actorId);
-    const delta = -1;
-    const balanceAfter = state.balance + delta;
-
-    if (balanceAfter < 0) {
-      throw new BadRequestException('Insufficient tokens');
-    }
-
-    state.balance = balanceAfter;
-    state.history.unshift({
-      id: `tok_${Date.now()}`,
-      actorId,
-      kind: input.kind,
-      delta,
-      balanceAfter,
-      description: input.description ?? null,
-      createdAt: new Date().toISOString(),
+  async getTokenHistory(actorId: string): Promise<BillingTokenTransaction[]> {
+    const normalizedActorId = this.normalizeActorId(actorId);
+    const rows = await this.prisma.economyTokenLedger.findMany({
+      where: { AuthUserId: normalizedActorId },
+      orderBy: { CreatedAt: 'desc' },
+      take: 200,
+      select: {
+        Id: true,
+        Reason: true,
+        Delta: true,
+        BalanceAfter: true,
+        Operation: true,
+        CreatedAt: true,
+      },
     });
 
-    return { balanceAfter };
+    return rows.map((row) => ({
+      id: row.Id,
+      actorId: normalizedActorId,
+      kind: row.Reason,
+      delta: row.Delta,
+      balanceAfter: row.BalanceAfter,
+      description: row.Operation || null,
+      createdAt: row.CreatedAt.toISOString(),
+    }));
   }
 
-  provisionNewActor(actorId: string, profileId: string): BillingProvisionActorResponse {
-    this.ensureLedger(actorId);
+  async chargeTokens(actorId: string, input: { kind: string; referenceId?: string; description?: string }): Promise<BillingChargeTokensResponse> {
+    const normalizedActorId = this.normalizeActorId(actorId);
+    return this.prisma.$transaction(async (tx) => {
+      const latest = await tx.economyTokenLedger.findFirst({
+        where: { AuthUserId: normalizedActorId },
+        orderBy: { CreatedAt: 'desc' },
+        select: { BalanceAfter: true },
+      });
+      const balanceBefore = latest?.BalanceAfter ?? 0;
+      const delta = -1;
+      const balanceAfter = balanceBefore + delta;
+
+      if (balanceAfter < 0) {
+        throw new BadRequestException('Insufficient tokens');
+      }
+
+      await tx.economyTokenLedger.create({
+        data: {
+          AuthUserId: normalizedActorId,
+          Delta: delta,
+          BalanceAfter: balanceAfter,
+          Reason: 'ADJUSTMENT_MANUAL',
+          Operation: input.description ?? `legacy.${input.kind}`,
+          PricingVersion: 'legacy-billing-bridge',
+          Metadata: {
+            kind: input.kind,
+            referenceId: input.referenceId ?? null,
+            bridge: 'billing.chargeTokens',
+          },
+        },
+      });
+
+      return { balanceAfter };
+    });
+  }
+
+  async provisionNewActor(actorId: string, profileId: string): Promise<BillingProvisionActorResponse> {
+    const normalizedActorId = this.normalizeActorId(actorId);
     return {
-      actorId,
+      actorId: normalizedActorId,
       profileId,
       success: true,
     };
+  }
+
+  async createCheckoutSession(
+    actorId: string,
+    input: BillingCreateCheckoutRequest,
+  ): Promise<BillingCheckoutSession> {
+    const normalizedActorId = this.normalizeActorId(actorId);
+    if (input.plan !== 'PLUS' && input.plan !== 'PRO') {
+      throw new BadRequestException('Only PLUS and PRO are purchasable in checkout');
+    }
+
+    const successUrl = this.normalizePublicUrl(input.successUrl, 'successUrl');
+    const cancelUrl = this.normalizePublicUrl(input.cancelUrl, 'cancelUrl');
+    const amountCop = await this.resolveCheckoutAmountCop(input.plan, input.interval);
+    const amountCopCents = amountCop * 100;
+    const idempotencyKey = crypto.randomUUID();
+    const reference = `COLX-${input.plan}-${Date.now()}`;
+
+    await this.prisma.paymentIntent.create({
+      data: {
+        AuthUserId: normalizedActorId,
+        Provider: 'WOMPI',
+        Method: null,
+        Status: 'PENDING',
+        AmountCopCents: BigInt(amountCopCents),
+        IdempotencyKey: idempotencyKey,
+        Purpose: input.plan === 'PLUS' ? 'SUBSCRIPTION_PLUS' : 'SUBSCRIPTION_PRO',
+        PurposeRefId: null,
+        ProviderReference: reference,
+        RedirectUrl: successUrl,
+        RawRequest: {
+          plan: input.plan,
+          interval: input.interval,
+          successUrl,
+          cancelUrl,
+        },
+      },
+    });
+
+    return {
+      url: this.buildWompiCheckoutUrl({
+        amountCopCents,
+        reference,
+        redirectUrl: successUrl,
+      }),
+    };
+  }
+
+  async createBillingPortalSession(input: BillingPortalRequest): Promise<{ url: string }> {
+    const returnUrl = this.normalizePublicUrl(input.returnUrl, 'returnUrl');
+    return { url: returnUrl };
   }
 
   getPlans() {

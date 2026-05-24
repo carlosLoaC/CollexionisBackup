@@ -65,6 +65,10 @@ export interface ItemCardProps {
   owned?: boolean;
   isActive?: boolean;
   isTransitioning?: boolean;
+  /** When the card represents a wishlisted target (not owned), render a
+   *  small icon badge in the top-right image area indicating advisor/agent
+   *  tracking status. */
+  wishlistBadge?: 'advisor' | 'agent' | null;
   actionLabel?: string;
   actionDisabled?: boolean;
   onAction?: () => void;
@@ -94,6 +98,7 @@ export function ItemCard({
   owned = false,
   isActive,
   isTransitioning = false,
+  wishlistBadge = null,
   hideVariantsLine = false,
   priceLine,
   priceStatusIcon,
@@ -310,6 +315,31 @@ export function ItemCard({
               ]}
             >
               <Text style={[styles.badgeText, { color: palette.uiBadgeAccentText, fontSize: badgeFontSize }]}>{copiesLabel}</Text>
+            </View>
+          ) : null}
+
+          {!showCopies && wishlistBadge ? (
+            <View
+              style={[
+                styles.badge,
+                styles.rightBadge,
+                {
+                  right: badgeInset,
+                  top: badgeInset,
+                  paddingHorizontal: badgePadX,
+                  paddingVertical: badgePadY,
+                  backgroundColor: withAlpha(palette.uiBadgeBg, 0.88),
+                  borderColor: palette.uiBadgeBorder,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                },
+              ]}
+            >
+              {wishlistBadge === 'agent' ? (
+                <MaterialCommunityIcons name="incognito" size={Math.max(12, badgeFontSize + 2)} color={palette.uiBadgeAccentText} />
+              ) : (
+                <Ionicons name="megaphone" size={Math.max(12, badgeFontSize + 2)} color={palette.uiBadgeAccentText} />
+              )}
             </View>
           ) : null}
 

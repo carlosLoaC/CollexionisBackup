@@ -8,6 +8,7 @@ import {
   ConflictException,
     ForbiddenException,
     Injectable,
+    InternalServerErrorException,
     Logger,
     NotFoundException,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { PrismaService } from '../prisma.service';
 import { applyMarketStatsIncrementally } from './market-stats-incremental.util';
 
 const NOTIFICATIONS_INTERNAL_URL = process.env.NOTIFICATIONS_API_URL || 'http://localhost:3010';
+const BILLING_INTERNAL_URL = process.env.BILLING_INTERNAL_URL || 'http://localhost:3013';
 const SYSTEM_API_KEY = process.env.SYSTEM_API_KEY || '';
 
 type ResolvedAsset = {
@@ -40,11 +42,136 @@ type DisputeViewStatus = 'OPEN' | 'RESOLVED' | 'REJECTED' | 'CANCELLED';
 type GuideDeliveryMode = 'PRESENCIAL' | 'ENVIO';
 type GuideDayStatus = 'VOY_EN_CAMINO' | 'SURGIO_PROBLEMA_REAGENDAR' | 'YA_EN_LUGAR' | 'ENTREGA_CONFIRMADA';
 
+type MarketplaceCommissionRuntimeCounters = {
+  AttemptTotal: number;
+  RetryTotal: number;
+  SuccessTotal: number;
+  ErrorTotal: number;
+  TimeoutTotal: number;
+  TransientHttpTotal: number;
+};
+
 @Injectable()
 export class TransactionsService {
   private readonly logger = new Logger(TransactionsService.name);
+  private readonly commissionCounters: MarketplaceCommissionRuntimeCounters = {
+    AttemptTotal: 0,
+    RetryTotal: 0,
+    SuccessTotal: 0,
+    ErrorTotal: 0,
+    TimeoutTotal: 0,
+    TransientHttpTotal: 0,
+  };
 
   constructor(private readonly prisma: PrismaService) {}
+
+  getCommissionRuntimeCounters(): MarketplaceCommissionRuntimeCounters {
+    return { ...this.commissionCounters };
+  }
+
+  private incrementCommissionCounter(counter: keyof MarketplaceCommissionRuntimeCounters): void {
+    this.commissionCounters[counter] += 1;
+  }
+
+  private async sleep(ms: number): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private async postCommissionWithRetry(input: {
+    sellerAuthUserId: string;
+    saleAmountCop: number;
+    offerId: string;
+  }): Promise<Response> {
+    const attempts = 3;
+    const timeoutMs = 8_000;
+    let lastError: unknown = null;
+
+    this.incrementCommissionCounter('AttemptTotal');
+
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      const controller = new AbortController();
+      const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(`${BILLING_INTERNAL_URL}/api/economy/marketplace/commission`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(SYSTEM_API_KEY ? { 'x-system-api-key': SYSTEM_API_KEY } : {}),
+          },
+          body: JSON.stringify({
+            authUserId: input.sellerAuthUserId,
+            saleAmountCop: input.saleAmountCop,
+            offerId: input.offerId,
+            metadata: {
+              source: 'trading.transactions.confirm',
+              attempt,
+            },
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutHandle);
+
+        if (response.ok) return response;
+
+        // Retry only transient statuses (cold start / overload / upstream hiccups).
+        if ([408, 425, 429].includes(response.status) || response.status >= 500) {
+          this.incrementCommissionCounter('TransientHttpTotal');
+          lastError = new Error(`billing commission transient status=${response.status}`);
+          if (attempt < attempts) {
+            this.incrementCommissionCounter('RetryTotal');
+            await this.sleep(300 * 2 ** (attempt - 1));
+            continue;
+          }
+        }
+
+        return response;
+      } catch (error) {
+        clearTimeout(timeoutHandle);
+        if (error instanceof Error && error.name === 'AbortError') {
+          this.incrementCommissionCounter('TimeoutTotal');
+        }
+        lastError = error;
+        if (attempt < attempts) {
+          this.incrementCommissionCounter('RetryTotal');
+          await this.sleep(300 * 2 ** (attempt - 1));
+          continue;
+        }
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new Error('billing commission call failed after retries');
+  }
+
+  private async chargeMarketplaceCommissionOrThrow(input: {
+    sellerAuthUserId: string;
+    saleAmountCop: number;
+    offerId: string;
+  }): Promise<void> {
+    let response: Response;
+    try {
+      response = await this.postCommissionWithRetry(input);
+    } catch (error) {
+      this.incrementCommissionCounter('ErrorTotal');
+      throw error;
+    }
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      this.incrementCommissionCounter('ErrorTotal');
+      if (response.status >= 400 && response.status < 500) {
+        throw new BadRequestException(
+          detail || 'No fue posible cobrar la comisión de marketplace para completar la transacción.',
+        );
+      }
+      throw new InternalServerErrorException(
+        detail || 'Falló el cobro interno de comisión de marketplace.',
+      );
+    }
+
+    this.incrementCommissionCounter('SuccessTotal');
+  }
 
   private async resolveUserAliases(userId: string): Promise<string[]> {
     return [userId];
@@ -724,6 +851,15 @@ export class TransactionsService {
         const price = Number(offer?.OfferedAmount as any);
         const currency = String(offer?.Currency || 'USD');
         if (Number.isFinite(price) && price > 0) {
+          const isPurchaseLike = offer?.OfferType === 'PURCHASE' || offer?.OfferType === 'BID';
+          if (isPurchaseLike && currency.toUpperCase() === 'COP') {
+            await this.chargeMarketplaceCommissionOrThrow({
+              sellerAuthUserId: updatedTransaction.CounterpartyUserId,
+              saleAmountCop: Math.round(price),
+              offerId: updatedTransaction.OfferId,
+            });
+          }
+
           try {
             await applyMarketStatsIncrementally(tx, {
               transactionId,

@@ -9,7 +9,9 @@ const rootDir = process.cwd();
 const migrationsDir = process.env.MIGRATIONS_DIR || path.join(rootDir, 'migrations');
 const migrationFile = process.env.MIGRATION_FILE || path.join(migrationsDir, 'migration.sql');
 const historyDir = process.env.MIGRATION_HISTORY_DIR || path.join(migrationsDir, 'history');
-const envFile = process.env.MIGRATION_ENV_FILE || path.join(rootDir, 'services', 'trading', '.env.dev');
+const envFile =
+  process.env.MIGRATION_ENV_FILE
+  || path.join(rootDir, 'services', 'domains', 'trading', '.env.dev');
 
 function fail(message) {
   console.error(`❌ ${message}`);

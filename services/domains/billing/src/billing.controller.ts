@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsUrl, Max, Min } from 'class-validator';
 import { BadRequestException, Body, Controller, Get, Headers, Post, Query } from '@nestjs/common';
 import { Param } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -62,6 +62,25 @@ class ChargeTokensDto {
   description?: string;
 }
 
+class CreateCheckoutDto {
+  @IsIn(['PLUS', 'PRO'])
+  plan!: 'PLUS' | 'PRO';
+
+  @IsIn(['month', 'year'])
+  interval!: 'month' | 'year';
+
+  @IsUrl({ require_protocol: true }, { message: 'successUrl must be a valid URL' })
+  successUrl!: string;
+
+  @IsUrl({ require_protocol: true }, { message: 'cancelUrl must be a valid URL' })
+  cancelUrl!: string;
+}
+
+class BillingPortalDto {
+  @IsUrl({ require_protocol: true }, { message: 'returnUrl must be a valid URL' })
+  returnUrl!: string;
+}
+
 @ApiTags('Billing')
 @Controller('billing')
 export class BillingController {
@@ -114,15 +133,18 @@ export class BillingController {
   }
 
   @Post('subscription/checkout')
-  @ApiOperation({ summary: 'Create a checkout session placeholder for beta' })
-  createCheckout() {
-    return { url: '/wallet/checkout-disabled-beta' };
+  @ApiOperation({ summary: 'Create a checkout session for PLUS/PRO purchases' })
+  createCheckout(
+    @Headers('x-actor-id') actorId: string,
+    @Body() body: CreateCheckoutDto,
+  ) {
+    return this.billingService.createCheckoutSession(actorId, body);
   }
 
   @Post('subscription/portal')
-  @ApiOperation({ summary: 'Create a billing portal placeholder for beta' })
-  createPortal() {
-    return { url: '/wallet/portal-disabled-beta' };
+  @ApiOperation({ summary: 'Create a billing portal return session' })
+  createPortal(@Body() body: BillingPortalDto) {
+    return this.billingService.createBillingPortalSession(body);
   }
 
   @Get('tokens/balance/:actorId')

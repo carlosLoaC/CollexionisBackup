@@ -9,14 +9,6 @@ on:
       - 'lib/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
-  push:
-    branches: [main]
-    paths:
-      - 'services/domains/**'
-      - 'services/platform/**'
-      - 'lib/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
   workflow_dispatch:
     inputs:
       services:

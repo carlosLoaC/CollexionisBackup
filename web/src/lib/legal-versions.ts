@@ -150,11 +150,11 @@ export const LEGAL_VERSIONS: Readonly<Record<LegalDocumentId, LegalDocumentVersi
   ECONOMY: {
     id: 'ECONOMY',
     version: '1.0.0',
-    effectiveDate: '2026-04-22',
+    effectiveDate: '2026-05-23',
     humanDate: {
-      es: '22 de abril de 2026',
-      en: 'April 22, 2026',
-      pt: '22 de abril de 2026',
+      es: '23 de mayo de 2026',
+      en: 'May 23, 2026',
+      pt: '23 de maio de 2026',
     },
     url: `${LEGAL_BASE_URL}/legal/economy`,
     title: {

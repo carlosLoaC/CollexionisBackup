@@ -15,12 +15,12 @@ const REQUIRED_SCHEMA_CHECKS: SchemaCheck[] = [
     query: `SELECT to_regclass('public."EconomyTokenLedger"') IS NOT NULL AS "exists";`,
   },
   {
-    label: 'table public."EconomyPaymentIntent"',
-    query: `SELECT to_regclass('public."EconomyPaymentIntent"') IS NOT NULL AS "exists";`,
+    label: 'table public."PaymentIntent"',
+    query: `SELECT to_regclass('public."PaymentIntent"') IS NOT NULL AS "exists";`,
   },
   {
-    label: 'table public."EconomyPaymentFunnelEvent"',
-    query: `SELECT to_regclass('public."EconomyPaymentFunnelEvent"') IS NOT NULL AS "exists";`,
+    label: 'table public."PaymentWebhookEvent"',
+    query: `SELECT to_regclass('public."PaymentWebhookEvent"') IS NOT NULL AS "exists";`,
   },
   {
     label: 'table public."EconomyAchievementUnlock"',
@@ -70,6 +70,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       connectionTimeoutMillis: Number.isFinite(connectTimeoutMs) ? connectTimeoutMs : 15000,
       max: poolMax,
       ssl,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+      idleTimeoutMillis: 30_000,
+    });
+    pool.on('error', (err) => {
+      // eslint-disable-next-line no-console
+      console.warn('[prisma-pool] idle client error (recovered)', (err as Error)?.message ?? err);
     });
     const adapter = new PrismaPg(pool);
     super({ adapter });

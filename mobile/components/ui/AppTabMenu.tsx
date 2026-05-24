@@ -99,6 +99,11 @@ export function AppTabMenu() {
     const parts = pathname.split('/').filter(Boolean);
     return parts[parts.length - 1] || 'Home';
   }, [pathname]);
+  const [optimisticActiveTab, setOptimisticActiveTab] = useState(activeTab);
+
+  useEffect(() => {
+    setOptimisticActiveTab(activeTab);
+  }, [activeTab]);
 
   const allItems = useMemo(() => getMenuItemsForRole(role), [role]);
   const rows = useMemo(() => groupMenuItemsInRows(allItems), [allItems]);
@@ -248,6 +253,13 @@ export function AppTabMenu() {
       setMenuVisualHeight(finalSafeHeight);
     });
   }, [collapsedVisibleHeight, extraHeight, menuProgressValue, menuVisualHeightValue, setMenuExpandProgress, setMenuVisualHeight]);
+
+  const handleTabPress = useCallback((tabKey: string) => {
+    setOptimisticActiveTab(tabKey);
+    emitTabPress(tabKey);
+    router.navigate(`/(tabs)/${tabKey}` as never);
+    snapProgress(0);
+  }, [router, snapProgress]);
 
   // Keep a ref always pointing to the latest snapProgress so panResponder
   // (which is memoized) never calls a stale closure.
@@ -498,7 +510,7 @@ export function AppTabMenu() {
         {...(hasExtraRows ? panResponder.panHandlers : undefined)}
       >
         {firstRow.map((item) => {
-          const focused = item.key === activeTab;
+          const focused = item.key === optimisticActiveTab;
           const tint = focused ? activeTint : inactiveTint;
           const isHome = item.key === 'Home';
           const resolvedLabel = isHome ? '' : resolveMenuLabel(item.key, item.label);
@@ -522,11 +534,7 @@ export function AppTabMenu() {
           return (
             <Pressable
               key={item.key}
-              onPress={() => {
-                emitTabPress(item.key);
-                router.navigate(`/(tabs)/${item.key}` as never);
-                snapProgress(0);
-              }}
+              onPress={() => handleTabPress(item.key)}
               style={[styles.item, isHome ? styles.homeItem : null, { paddingVertical: itemVerticalPadding, gap: itemGap }]}
             >
               {isHome ? (
@@ -606,7 +614,7 @@ export function AppTabMenu() {
                 ]}
               >
               {row.map((item) => {
-                const focused = item.key === activeTab;
+                const focused = item.key === optimisticActiveTab;
                 const tint = focused ? activeTint : inactiveTint;
                 const isHome = item.key === 'Home';
                 const resolvedLabel = isHome ? '' : resolveMenuLabel(item.key, item.label);
@@ -629,11 +637,7 @@ export function AppTabMenu() {
                 return (
                   <Pressable
                     key={item.key}
-                    onPress={() => {
-                      emitTabPress(item.key);
-                      router.navigate(`/(tabs)/${item.key}` as never);
-                      snapProgress(0);
-                    }}
+                    onPress={() => handleTabPress(item.key)}
                     style={[styles.item, isHome ? styles.homeItem : null, { paddingVertical: itemVerticalPadding, gap: itemGap }]}
                   >
                     {isHome ? (

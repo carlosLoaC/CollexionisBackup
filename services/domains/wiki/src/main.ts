@@ -7,6 +7,23 @@ import { SwaggerModule } from '@nestjs/swagger';
 import 'reflect-metadata';
 import { AppModule } from './app.module';
 
+// Global BigInt JSON safety net (Plan Maestro 2026 — reliability):
+// Prisma models in shared.prisma use BigInt for counters
+// (totalListingDurationSeconds, xp, tokenBalance, etc.). Express'
+// JSON.stringify cannot serialize BigInt → 500. We polyfill toJSON
+// once at bootstrap so EVERY response is safe, not only the ones we
+// remembered to wrap with serializeBigInt(). Encode as string to
+// preserve precision over 2^53.
+if (typeof (BigInt.prototype as any).toJSON !== 'function') {
+  Object.defineProperty(BigInt.prototype, 'toJSON', {
+    value: function toJSON() {
+      return this.toString();
+    },
+    writable: true,
+    configurable: true,
+  });
+}
+
 function assertHttpUrl(name: string, value: string, { requireHttps }: { requireHttps: boolean }) {
   let url: URL;
   try {

@@ -273,6 +273,8 @@ export interface WishlistEntryModel {
   actorId?: string;
   targetType: 'COLLECTION' | 'ITEM' | 'ITEM_VERSION';
   targetId: string;
+  advisorConsumptionLedgerId?: string | null;
+  agentConsumptionLedgerId?: string | null;
   notes?: string | null;
   trackerEnabled: boolean;
   trackerLastRunAt?: string | null;

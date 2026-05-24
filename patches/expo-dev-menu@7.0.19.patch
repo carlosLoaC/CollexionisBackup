@@ -1,0 +1,33 @@
+diff --git a/android/src/main/java/expo/modules/devmenu/compose/BindingView.kt b/android/src/main/java/expo/modules/devmenu/compose/BindingView.kt
+index 9399258d31cee12bea05b192962566e0135295ff..ff9cce65cc68ac8eee0436ae5bc22ed61745b736 100644
+--- a/android/src/main/java/expo/modules/devmenu/compose/BindingView.kt
++++ b/android/src/main/java/expo/modules/devmenu/compose/BindingView.kt
+@@ -21,16 +21,18 @@ class BindingView(context: Context, lazyViewModel: Lazy<DevMenuViewModel>) : Lin
+         setContent {
+           AppTheme {
+             DevMenuBottomSheet(viewModel.state, viewModel::onAction)
+-            MovableFloatingActionButton(
+-              state = viewModel.state,
+-              onRefreshPress = {
+-                lazyViewModel.value.onAction(DevMenuAction.Reload)
+-              },
+-              onOpenMenuPress = {
+-                // TODO: @behenate For some reason doing onAction(DevMenuAction.Open) only works after a first refresh / opening the menu for the first time
+-                DevMenuManager.openMenu(context as Activity)
+-              }
+-            )
++            // Collexionis patch: FAB removed at source — we never want the
++            // expo-dev-menu floating "robot" overlay in our dev builds.
++            // Reference kept commented for upstream diff visibility.
++            // MovableFloatingActionButton(
++            //   state = viewModel.state,
++            //   onRefreshPress = {
++            //     lazyViewModel.value.onAction(DevMenuAction.Reload)
++            //   },
++            //   onOpenMenuPress = {
++            //     DevMenuManager.openMenu(context as Activity)
++            //   }
++            // )
+           }
+         }
+       }

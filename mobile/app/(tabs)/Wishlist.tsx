@@ -1,13 +1,12 @@
-import { AdSlotBanner } from '@/components/ads/AdSlotBanner';
 import { CollectionCard } from '@/components/features/Collection.card';
 import { CollectionList } from '@/components/features/Collection.list';
 import { ItemCard } from '@/components/features/Item.card';
 import { ItemList } from '@/components/features/Item.list';
 import { ItemVersionCard } from '@/components/features/ItemVersion.card';
 import { ItemVersionList } from '@/components/features/ItemVersion.list';
-import { WishlistTrackerButton } from '@/components/features/WishlistTracker.button';
 import { CollectionInspector } from '@/components/inspectors/Collection.inspector';
 import { ItemInspector } from '@/components/inspectors/Item.inspector';
+import type { WishlistChangedPatch } from '@/common/hooks/useItemInspector';
 import { useTabLayer } from '@/contexts/TabLayerContext';
 import { useWishlistViewMode } from '@/contexts/WishlistViewModeContext';
 import { useHeaderOverlay } from '@/hooks/use-header-overlay';
@@ -17,28 +16,22 @@ import { shouldRefreshForTopic, subscribeInventoryRefresh } from '@/utils/invent
 import { billingApi, tradingApi, wikiApi } from '@collexionis/lib';
 import type { PlanInfo, TokenBalance } from '@collexionis/lib';
 import { useIsFocused } from '@react-navigation/native';
-import { localFirst, saveLocalSnapshot } from '@/utils/local-first-cache';
+import { localFirst } from '@/utils/local-first-cache';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
+import type { ContextualChip } from '@/components/ui/ContextualHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
 import { ViewModeTransition } from '@/components/ui/ViewModeTransition';
-import { withAlpha } from '@/constants/globals';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
 import { useRouter } from 'expo-router';
 import { useThemePalette } from '@/hooks/use-theme-palette';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -51,6 +44,7 @@ type WishlistEntry = {
   wishlistId: string;
   targetId: string;
   trackerEnabled: boolean;
+  agentEnabled: boolean;
   data: any;
 };
 
@@ -72,6 +66,10 @@ export default function Screen() {
   const isXs = density === 'xs';
   const isSm = density === 'sm';
   const [entries, setEntries] = useState<WishlistEntry[]>([]);
+  const entriesRef = useRef<WishlistEntry[]>([]);
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [collectionInspector, setCollectionInspector] = useState<any | null>(null);
@@ -122,11 +120,6 @@ export default function Screen() {
     return params;
   }, []);
 
-  // ── Advisor / Agent state ──────────────────────────────────────────────────
-  const [advisorOpen, setAdvisorOpen] = useState(false);
-  const [advisorQuery, setAdvisorQuery] = useState('');
-  const [advisorResponse, setAdvisorResponse] = useState<string | null>(null);
-  const [advisorLoading, setAdvisorLoading] = useState(false);
   const headerOwnerId = 'Tab:Wishlist';
   const [planInfo, setPlanInfo] = useState<PlanInfo | null>(null);
   const [tokenBalance, setTokenBalance] = useState<TokenBalance | null>(null);
@@ -158,19 +151,38 @@ export default function Screen() {
 
   const currentPlan = planInfo?.subscriptionPlan ?? 'FREE';
 
-  const wishlistChips = useMemo(() => {
+  const wishlistChips = useMemo<ContextualChip[]>(() => {
     const balance = tokenBalance?.balance ?? 0;
+    const agentsCount = entries.filter((e) => e.agentEnabled).length;
+    const advisorsCount = entries.filter((e) => e.trackerEnabled && !e.agentEnabled).length;
     return [
       {
-        key: 'wallet',
-        icon: 'wallet' as const,
+        key: 'advisors',
+        icon: 'megaphone',
+        iconFamily: 'ionicons' as const,
+        label: '',
+        value: advisorsCount,
+        tone: 'info' as const,
+      },
+      {
+        key: 'agents',
+        icon: 'incognito',
+        iconFamily: 'material' as const,
+        label: '',
+        value: agentsCount,
+        tone: 'info' as const,
+      },
+      {
+        key: 'tokens',
+        icon: 'coins',
+        iconFamily: 'fontawesome5' as const,
         label: '',
         value: balance,
         tone: 'cta' as const,
         onPress: () => router.navigate('/(tabs)/Wallet' as never),
       },
     ];
-  }, [tokenBalance?.balance, router]);
+  }, [tokenBalance?.balance, entries, currentPlan, router]);
 
   const wishlistHeaderOverlay = useMemo(
     () => <CollectorLayerHeader title="menu.items.Wishlist" header={{ chips: wishlistChips }} />,
@@ -178,54 +190,6 @@ export default function Screen() {
   );
 
   useHeaderOverlay({ ownerId: headerOwnerId, content: wishlistHeaderOverlay, priority: 10 });
-
-  const handleAdvisorQuery = async () => {
-    if (!advisorQuery.trim() || advisorLoading) return;
-    if (currentPlan === 'FREE') {
-      Alert.alert(t('wishlist.advisor.requiresPlan'));
-      return;
-    }
-    setAdvisorLoading(true);
-    try {
-      await billingApi.chargeTokens('DEBIT_ADVISOR_QUERY', undefined, 'Wishlist Advisor query');
-      setAdvisorResponse(`${t('wishlist.advisor.response')}: "${advisorQuery.trim()}"`);
-      setTokenBalance((prev) => {
-        if (!prev) return prev;
-        const next = { ...prev, balance: Math.max(0, prev.balance - 2) };
-        if (userId) void saveLocalSnapshot(`@wallet/balance:${userId}`, next);
-        return next;
-      });
-      setAdvisorQuery('');
-    } catch (e: any) {
-      const msg: string = e?.message ?? '';
-      if (msg.toLowerCase().includes('insuf') || msg.toLowerCase().includes('insufficient')) {
-        Alert.alert(t('wishlist.advisor.insuffTokens'));
-      } else {
-        Alert.alert('Error', msg || 'Error al consultar el Advisor');
-      }
-    } finally {
-      setAdvisorLoading(false);
-    }
-  };
-
-  const handleAgentActivate = async () => {
-    if (currentPlan !== 'PRO') {
-      Alert.alert(t('wishlist.advisor.agentRequiresPro'));
-      return;
-    }
-    try {
-      await billingApi.chargeTokens('DEBIT_AGENT_ACTIVATION', undefined, 'Wishlist Agent activation');
-      setTokenBalance((prev) => {
-        if (!prev) return prev;
-        const next = { ...prev, balance: Math.max(0, prev.balance - 5) };
-        if (userId) void saveLocalSnapshot(`@wallet/balance:${userId}`, next);
-        return next;
-      });
-      Alert.alert(t('wishlist.advisor.agentTitle'), 'Agente activado exitosamente.');
-    } catch (e: any) {
-      Alert.alert('Error', e?.message ?? 'Error al activar el Agente');
-    }
-  };
 
   const handleOpenCollectionInspector = (entry: WishlistEntry, origin: { x: number; y: number }) => {
     setCollectionInspector(entry.data || null);
@@ -270,20 +234,24 @@ export default function Screen() {
       return;
     }
     try {
-      if (showLoader) {
-        setLoading(true);
-      }
+      // Plan Maestro §3.5 stale-while-revalidate: solo mostramos loader si NO
+      // tenemos entries pintadas todavia. Si ya hay cards en pantalla, la
+      // revalidacion ocurre silenciosa y reemplazamos al final (sin
+      // remontar el shell, sin parpadear).
+      setLoading((prev) => (showLoader && entriesRef.current.length === 0 ? true : prev));
       setError(null);
       const normalizedRows = await localFirst<any[]>({
         key: `@trading/wishlistEntries:${userId}`,
         fetcher: () => tradingApi.getMyWishlistEntries(userId) as Promise<any[]>,
         staleMs: 10 * 60_000,
       });
+      console.log('[wishlist] normalizedRows count', normalizedRows?.length ?? 0, 'sample', normalizedRows?.[0]);
 
       const hydrated = await Promise.all(
         normalizedRows.map(async (row) => {
           const kind = normalizeWishlistKind(row.targetType);
           if (!kind) {
+            console.warn('[wishlist] dropped: unknown targetType', { targetType: row.targetType, row });
             return null;
           }
 
@@ -308,7 +276,49 @@ export default function Screen() {
                 staleMs: 24 * 60 * 60_000,
               });
             }
-            if (!details) return null;
+            if (!details) {
+              console.warn('[wishlist] dropped: details null', { kind, targetId: row.targetId });
+              return null;
+            }
+
+            // Normaliza la forma para que las cards de Wishlist consuman el
+            // mismo contrato que Library / CollectionItems (campos planos:
+            // collectionName, publisherName, tagName, year, variantsCount).
+            const flattenItemDetails = (raw: any, sourceItem?: any) => {
+              const itemRow = sourceItem || raw || {};
+              const collection = itemRow?.collection || raw?.collection || {};
+              const publisher = collection?.publisher || {};
+              const collectionTag = collection?.collectionTag || {};
+              const versions = Array.isArray(itemRow?.versions) ? itemRow.versions : [];
+              return {
+                ...raw,
+                collectionId: raw?.collectionId || itemRow?.collectionId || collection?.id,
+                collectionName: raw?.collectionName || collection?.name,
+                publisherName: raw?.publisherName || publisher?.name,
+                tagName: raw?.tagName || collectionTag?.name || raw?.collectionTagName,
+                collectionTagName: raw?.collectionTagName || collectionTag?.name,
+                year: raw?.year ?? itemRow?.year ?? collection?.year,
+                variantsCount: raw?.variantsCount ?? versions.length,
+              };
+            };
+            const flattenCollectionDetails = (raw: any) => {
+              const publisher = raw?.publisher || {};
+              const collectionTag = raw?.collectionTag || {};
+              return {
+                ...raw,
+                publisherName: raw?.publisherName || publisher?.name,
+                tagName: raw?.tagName || collectionTag?.name || raw?.collectionTagName,
+                collectionTagName: raw?.collectionTagName || collectionTag?.name,
+                totalItemsCount: raw?.totalItemsCount ?? raw?.totalItems,
+              };
+            };
+
+            const normalizedDetails =
+              kind === 'collection'
+                ? flattenCollectionDetails(details)
+                : kind === 'item'
+                  ? flattenItemDetails(details, details)
+                  : flattenItemDetails(details, details?.item);
 
             return {
               key: `${kind}:${row.id}`,
@@ -316,15 +326,18 @@ export default function Screen() {
               wishlistId: row.id,
               targetId: row.targetId,
               trackerEnabled: row.trackerEnabled,
-              data: details,
+              agentEnabled: Boolean(row.trackerAllowAutoBid || row.trackerAllowAutoPurchase || row.trackerAllowAutoTrade),
+              data: normalizedDetails,
             } as WishlistEntry;
-          } catch {
+          } catch (e) {
+            console.warn('[wishlist] dropped: fetch error', { kind, targetId: row.targetId, err: (e as any)?.message ?? String(e) });
             return null;
           }
         }),
       );
 
       const nextEntries = hydrated.filter((entry): entry is WishlistEntry => Boolean(entry));
+      console.log('[wishlist] hydrated', { kept: nextEntries.length, dropped: normalizedRows.length - nextEntries.length });
       nextEntries.sort((left, right) => listCollator.compare(getWishlistEntryName(left), getWishlistEntryName(right)));
       setEntries(nextEntries);
     } catch (err) {
@@ -338,6 +351,38 @@ export default function Screen() {
 
   useEffect(() => {
     fetchWishlist({ showLoader: true });
+  }, [fetchWishlist]);
+
+  // ── Optimistic mutations ───────────────────────────────────────────────
+  // Apply local patches sent by inspectors so toggles / removes update the
+  // grid + chip counters instantly, without a full network refetch.
+  const applyWishlistPatch = useCallback((patch?: WishlistChangedPatch) => {
+    if (!patch) {
+      void fetchWishlist();
+      return;
+    }
+    if (patch.kind === 'removed') {
+      setEntries((prev) => prev.filter((e) => e.wishlistId !== patch.wishlistId));
+      return;
+    }
+    if (patch.kind === 'updated') {
+      setEntries((prev) =>
+        prev.map((e) =>
+          e.wishlistId === patch.wishlistId
+            ? {
+                ...e,
+                trackerEnabled: patch.trackerEnabled ?? e.trackerEnabled,
+                agentEnabled: patch.agentEnabled ?? e.agentEnabled,
+              }
+            : e,
+        ),
+      );
+      return;
+    }
+    // 'added' from inspector cannot be hydrated locally (we don't have the
+    // wiki details preloaded); fall back to a background refetch so the new
+    // card appears, but the rest of the grid keeps its in-memory state.
+    void fetchWishlist();
   }, [fetchWishlist]);
 
   useEffect(() => {
@@ -362,35 +407,8 @@ export default function Screen() {
   const hasResults = entries.length > 0;
 
   const listHeaderComponent = useMemo(
-    () => (
-      <>
-        {listHeaderSpacer}
-        {hasResults ? (
-          <AdSlotBanner
-            placement="MOBILE_WISHLIST"
-            actorId={userId}
-            plan={currentPlan}
-            style={{ marginHorizontal: 14, marginBottom: 6 }}
-          />
-        ) : null}
-      </>
-    ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listHeaderSpacer, userId, currentPlan, hasResults],
-  );
-
-  const toggleTrackerForEntry = useCallback(
-    async (entry: WishlistEntry) => {
-      if (!userId) return;
-      const nextValue = !entry.trackerEnabled;
-      setEntries((prev) => prev.map((row) => (row.wishlistId === entry.wishlistId ? { ...row, trackerEnabled: nextValue } : row)));
-      try {
-        await tradingApi.updateWishlistTracker(entry.wishlistId, userId, { trackerEnabled: nextValue });
-      } catch {
-        setEntries((prev) => prev.map((row) => (row.wishlistId === entry.wishlistId ? { ...row, trackerEnabled: entry.trackerEnabled } : row)));
-      }
-    },
-    [userId],
+    () => listHeaderSpacer,
+    [listHeaderSpacer],
   );
 
   const renderCardEntry = ({ item }: { item: WishlistEntry }) => {
@@ -404,49 +422,54 @@ export default function Screen() {
       const details = item.data || {};
       const name = details.name;
       const collectionId = details.id;
-
+      const badge: 'advisor' | 'agent' | null = item.agentEnabled
+        ? 'agent'
+        : item.trackerEnabled
+          ? 'advisor'
+          : null;
       return (
-        <View style={styles.entryShell}>
-          <CollectionCard
-            name={name}
-            tagName={
-              details.collectionTag?.name ||
-              details.tagName ||
-              details.collectionTagName
-            }
-            imageUrl={details.imageUrl}
-            manufacturer={details.publisherName}
-            year={details.year}
-            size={isSingleColumn ? 'md' : 'compact'}
-            cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
-            imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
-            containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
-            nickname={undefined}
-            onSelect={() => {
-              if (!collectionId) return;
-              router.push({
-                pathname: '/CollectionItems',
-                params: buildCollectionItemsParams({
-                  collectionId: String(collectionId),
-                  collectionName: name,
-                  ownedItemsCount: details.ownedItemsCount,
-                  totalItemsCount: details.totalItemsCount ?? details.collection?.totalItems,
-                  copiesCount: details.copiesCount,
-                }),
-              } as any);
-            }}
-            onLongPress={(event) =>
-              handleOpenCollectionInspector(item, {
-                x: event.nativeEvent.pageX,
-                y: event.nativeEvent.pageY,
-              })
-            }
-            delayLongPress={180}
-          />
-          <View style={styles.trackerWrapCard}>
-            <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} />
-          </View>
-        </View>
+        <CollectionCard
+          id={collectionId ? String(collectionId) : undefined}
+          name={name}
+          tagName={
+            details.collectionTag?.name ||
+            details.tagName ||
+            details.collectionTagName
+          }
+          imageUrl={details.imageUrl}
+          manufacturer={details.publisherName}
+          year={details.year}
+          copiesCount={0}
+          ownedItemsCount={0}
+          itemsCount={details.totalItemsCount ?? details.collection?.totalItems ?? 0}
+          completionPercentage={0}
+          size={isSingleColumn ? 'md' : 'compact'}
+          cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
+          imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
+          containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
+          nickname={undefined}
+          wishlistBadge={badge}
+          onSelect={() => {
+            if (!collectionId) return;
+            router.push({
+              pathname: '/CollectionItems',
+              params: buildCollectionItemsParams({
+                collectionId: String(collectionId),
+                collectionName: name,
+                ownedItemsCount: details.ownedItemsCount,
+                totalItemsCount: details.totalItemsCount ?? details.collection?.totalItems,
+                copiesCount: details.copiesCount,
+              }),
+            } as any);
+          }}
+          onLongPress={(event) =>
+            handleOpenCollectionInspector(item, {
+              x: event.nativeEvent.pageX,
+              y: event.nativeEvent.pageY,
+            })
+          }
+          delayLongPress={180}
+        />
       );
     }
 
@@ -459,49 +482,14 @@ export default function Screen() {
     const condition = details.condition;
     const displayName = isVersion ? details.versionName || details.name || `Version ${details.versionCode || ''}` : details.name || `Item ${details.number || ''}`;
     const displayNumber = isVersion ? details.versionCode || details.number : details.number;
-
+    const badge: 'advisor' | 'agent' | null = item.agentEnabled
+      ? 'agent'
+      : item.trackerEnabled
+        ? 'advisor'
+        : null;
     if (isVersion) {
       return (
-        <View style={styles.entryShell}>
-          <ItemVersionCard
-            name={displayName}
-            number={displayNumber}
-            imageUrl={details.imageUrl}
-            collectionName={collectionName}
-            manufacturer={publisherName}
-            year={publicationYear}
-            condition={condition}
-            rarity={details.rarity}
-            size={isSingleColumn ? 'md' : 'compact'}
-            cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
-            imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
-            containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
-            owned={false}
-            onSelect={() => {
-              if (!collectionId) return;
-              router.push({
-                pathname: '/CollectionItems',
-                params: buildCollectionItemsParams({ collectionId: String(collectionId), collectionName }),
-              } as any);
-            }}
-            onLongPress={(event) =>
-              handleOpenItemInspector(item, {
-                x: event.nativeEvent.pageX,
-                y: event.nativeEvent.pageY,
-              })
-            }
-            delayLongPress={180}
-          />
-          <View style={styles.trackerWrapCard}>
-            <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} />
-          </View>
-        </View>
-      );
-    }
-
-    return (
-      <View style={styles.entryShell}>
-        <ItemCard
+        <ItemVersionCard
           name={displayName}
           number={displayNumber}
           imageUrl={details.imageUrl}
@@ -514,8 +502,8 @@ export default function Screen() {
           cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
           imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
           containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
-          nickname={undefined}
           owned={false}
+          wishlistBadge={badge}
           onSelect={() => {
             if (!collectionId) return;
             router.push({
@@ -531,60 +519,96 @@ export default function Screen() {
           }
           delayLongPress={180}
         />
-        <View style={styles.trackerWrapCard}>
-          <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} />
-        </View>
-      </View>
+      );
+    }
+
+    return (
+      <ItemCard
+        id={details.id ? String(details.id) : undefined}
+        name={displayName}
+        number={displayNumber}
+        tagName={details.tagName || details.collectionTagName}
+        variantsCount={details.variantsCount}
+        copiesCount={0}
+        imageUrl={details.imageUrl}
+        collectionName={collectionName}
+        manufacturer={publisherName}
+        year={publicationYear}
+        condition={condition}
+        rarity={details.rarity}
+        size={isSingleColumn ? 'md' : 'compact'}
+        cardWidthOverride={!isSingleColumn ? gridCardWidth : undefined}
+        imageHeightOverride={!isSingleColumn ? gridImageHeight : undefined}
+        containerStyle={isSingleColumn ? { alignSelf: 'center' } : undefined}
+        nickname={undefined}
+        owned={false}
+        wishlistBadge={badge}
+        onSelect={() => {
+          if (!collectionId) return;
+          router.push({
+            pathname: '/CollectionItems',
+            params: buildCollectionItemsParams({ collectionId: String(collectionId), collectionName }),
+          } as any);
+        }}
+        onLongPress={(event) =>
+          handleOpenItemInspector(item, {
+            x: event.nativeEvent.pageX,
+            y: event.nativeEvent.pageY,
+          })
+        }
+        delayLongPress={180}
+      />
     );
   };
 
   const renderListEntry = ({ item }: { item: WishlistEntry }) => {
+    const badge: 'advisor' | 'agent' | null = item.agentEnabled
+      ? 'agent'
+      : item.trackerEnabled
+        ? 'advisor'
+        : null;
     if (item.kind === 'collection') {
       const details = item.data || {};
       const id = String(details.id || item.key);
 
       return (
-        <View style={styles.entryShellList}>
-          <CollectionList
-            id={id}
-            name={details.name}
-            tagName={
-              details.collectionTag?.name ||
-              details.tagName ||
-              details.collectionTagName
-            }
-            imageUrl={details.imageUrl}
-            manufacturer={details.publisherName}
-            year={details.year}
-            density={density}
-            nickname={undefined}
-            onSelect={() => {
-              const collectionId = details.id;
-              const collectionName = details.name;
-              if (!collectionId) return;
-              router.push({
-                pathname: '/CollectionItems',
-                params: buildCollectionItemsParams({
-                  collectionId: String(collectionId),
-                  collectionName,
-                  ownedItemsCount: details.ownedItemsCount,
-                  totalItemsCount: details.totalItemsCount ?? details.collection?.totalItems,
-                  copiesCount: details.copiesCount,
-                }),
-              } as any);
-            }}
-            onLongPress={(event) =>
-              handleOpenCollectionInspector(item, {
-                x: event.nativeEvent.pageX,
-                y: event.nativeEvent.pageY,
-              })
-            }
-            delayLongPress={180}
-          />
-          <View style={styles.trackerWrapList}>
-            <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} compact />
-          </View>
-        </View>
+        <CollectionList
+          id={id}
+          name={details.name}
+          tagName={
+            details.collectionTag?.name ||
+            details.tagName ||
+            details.collectionTagName
+          }
+          imageUrl={details.imageUrl}
+          manufacturer={details.publisherName}
+          year={details.year}
+          density={density}
+          nickname={undefined}
+          wishlistBadge={badge}
+          onSelect={() => {
+            const collectionId = details.id;
+            const collectionName = details.name;
+            if (!collectionId) return;
+            router.push({
+              pathname: '/CollectionItems',
+              params: buildCollectionItemsParams({
+                collectionId: String(collectionId),
+                collectionName,
+                ownedItemsCount: details.ownedItemsCount,
+                totalItemsCount: details.totalItemsCount ?? details.collection?.totalItems,
+                copiesCount: details.copiesCount,
+              }),
+            } as any);
+          }}
+          onLongPress={(event) =>
+            handleOpenCollectionInspector(item, {
+              x: event.nativeEvent.pageX,
+              y: event.nativeEvent.pageY,
+            })
+          }
+          delayLongPress={180}
+        />
       );
     }
 
@@ -600,44 +624,7 @@ export default function Screen() {
 
     if (isVersion) {
       return (
-        <View style={styles.entryShellList}>
-          <ItemVersionList
-            id={String(details.id || item.targetId || item.key)}
-            name={displayName}
-            number={displayNumber}
-            imageUrl={details.imageUrl}
-            collectionName={collectionName}
-            manufacturer={publisherName}
-            year={publicationYear}
-            condition={condition}
-            rarity={details.rarity}
-            density={density}
-            userStatus="WISHLISTED"
-            onSelect={() => {
-              if (!collectionId) return;
-              router.push({
-                pathname: '/CollectionItems',
-                params: buildCollectionItemsParams({ collectionId: String(collectionId), collectionName }),
-              } as any);
-            }}
-            onLongPress={(event) =>
-              handleOpenItemInspector(item, {
-                x: event.nativeEvent.pageX,
-                y: event.nativeEvent.pageY,
-              })
-            }
-            delayLongPress={180}
-          />
-          <View style={styles.trackerWrapList}>
-            <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} compact />
-          </View>
-        </View>
-      );
-    }
-
-    return (
-      <View style={styles.entryShellList}>
-        <ItemList
+        <ItemVersionList
           id={String(details.id || item.targetId || item.key)}
           name={displayName}
           number={displayNumber}
@@ -648,9 +635,8 @@ export default function Screen() {
           condition={condition}
           rarity={details.rarity}
           density={density}
-          nickname={undefined}
           userStatus="WISHLISTED"
-          onSelect={() => {
+          wishlistBadge={badge}          onSelect={() => {
             if (!collectionId) return;
             router.push({
               pathname: '/CollectionItems',
@@ -665,48 +651,41 @@ export default function Screen() {
           }
           delayLongPress={180}
         />
-        <View style={styles.trackerWrapList}>
-          <WishlistTrackerButton enabled={item.trackerEnabled} onPress={() => void toggleTrackerForEntry(item)} compact />
-        </View>
-      </View>
+      );
+    }
+
+    return (
+      <ItemList
+        id={String(details.id || item.targetId || item.key)}
+        name={displayName}
+        number={displayNumber}
+        imageUrl={details.imageUrl}
+        collectionName={collectionName}
+        manufacturer={publisherName}
+        year={publicationYear}
+        condition={condition}
+        rarity={details.rarity}
+        density={density}
+        nickname={undefined}
+        userStatus="WISHLISTED"
+        wishlistBadge={badge}        onSelect={() => {
+          if (!collectionId) return;
+          router.push({
+            pathname: '/CollectionItems',
+            params: buildCollectionItemsParams({ collectionId: String(collectionId), collectionName }),
+          } as any);
+        }}
+        onLongPress={(event) =>
+          handleOpenItemInspector(item, {
+            x: event.nativeEvent.pageX,
+            y: event.nativeEvent.pageY,
+          })
+        }
+        delayLongPress={180}
+      />
     );
   };
 
-  // Styles derived from palette (computed inline to access palette)
-  const dynStyles = {
-    fabAdvisor: {
-      backgroundColor: withAlpha(palette.primary, 0.92),
-    },
-    modalOverlay: {
-      backgroundColor: withAlpha('#000', 0.55),
-    },
-    modalSheet: {
-      backgroundColor: palette.background ?? palette.card,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-    },
-    modalTitle: { color: palette.text },
-    modalTokens: { color: palette.primary },
-    requirementText: { color: withAlpha(palette.text, 0.55) },
-    queryInput: {
-      borderColor: withAlpha(palette.primary, 0.3),
-      color: palette.text,
-      backgroundColor: withAlpha(palette.collectorSurface, 0.6),
-    },
-    sendBtn: { backgroundColor: palette.primary },
-    sendBtnDisabled: { backgroundColor: withAlpha(palette.primary, 0.4) },
-    sendBtnText: { color: palette.primaryForeground ?? '#fff' },
-    responseArea: {
-      backgroundColor: withAlpha(palette.collectorSurface, 0.7),
-      borderColor: withAlpha(palette.primary, 0.2),
-    },
-    responseText: { color: withAlpha(palette.text, 0.85) },
-    agentBtn: {
-      borderColor: withAlpha(palette.primary, 0.5),
-    },
-    agentBtnText: { color: palette.primary },
-    divider: { backgroundColor: withAlpha(palette.text, 0.1) },
-  };
   const inspectorItem = useMemo(() => {
     if (!itemInspectorEntry) return null;
     const details = itemInspectorEntry.data || {};
@@ -791,9 +770,8 @@ export default function Screen() {
         collection={collectionInspector}
         wishlistEntryId={collectionInspectorEntry?.wishlistId}
         wishlistTrackerEnabled={collectionInspectorEntry?.trackerEnabled}
-        onWishlistChanged={() => {
-          void fetchWishlist();
-        }}
+        wishlistAgentEnabled={collectionInspectorEntry?.agentEnabled}
+        onWishlistChanged={applyWishlistPatch}
         origin={inspectorOrigin}
         onClose={() => {
           setCollectionInspector(null);
@@ -810,124 +788,15 @@ export default function Screen() {
         collectionName={inspectorItemCollectionName}
         wishlistEntryId={itemInspectorEntry?.wishlistId}
         wishlistTrackerEnabled={itemInspectorEntry?.trackerEnabled}
+        wishlistAgentEnabled={itemInspectorEntry?.agentEnabled}
         wishlistTargetType={itemInspectorEntry?.kind}
         wishlistTargetId={itemInspectorEntry?.targetId}
-        onWishlistChanged={() => {
-          void fetchWishlist();
-        }}
+        onWishlistChanged={applyWishlistPatch}
         onClose={() => {
           setItemInspectorEntry(null);
           setInspectorOrigin(null);
         }}
       />
-      {/* ── Advisor floating action button ──────────────────────────────────── */}
-      <Pressable
-        style={[
-          styles.fabAdvisor,
-          dynStyles.fabAdvisor,
-          { bottom: menuHeight + 14 },
-        ]}
-        onPress={() => setAdvisorOpen(true)}
-        accessibilityLabel={t('wishlist.advisor.activate')}
-      >
-        <Text style={styles.fabAdvisorText}>🤖</Text>
-      </Pressable>
-
-      {/* ── Advisor Modal ────────────────────────────────────────────────────── */}
-      <Modal
-        visible={advisorOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAdvisorOpen(false)}
-      >
-        <Pressable style={[styles.modalOverlay, dynStyles.modalOverlay]} onPress={() => setAdvisorOpen(false)} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.kvContainer}
-        >
-          <View style={[styles.modalSheet, dynStyles.modalSheet]}>
-            {/* Header */}
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, dynStyles.modalTitle]}>
-                {t('wishlist.advisor.title')}
-              </Text>
-              {tokenBalance ? (
-                <Text style={[styles.modalTokens, dynStyles.modalTokens]}>
-                  {t('wishlist.advisor.tokenBalance', { count: Number(tokenBalance.balance) })}
-                </Text>
-              ) : null}
-              <Pressable onPress={() => setAdvisorOpen(false)} hitSlop={12}>
-                <Text style={[styles.closeBtn, dynStyles.modalTitle]}>
-                  {t('wishlist.advisor.close')}
-                </Text>
-              </Pressable>
-            </View>
-
-            <View style={[styles.divider, dynStyles.divider]} />
-
-            <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled">
-              {/* Plan restriction for FREE users */}
-              {currentPlan === 'FREE' ? (
-                <Text style={[styles.requirementText, dynStyles.requirementText]}>
-                  {t('wishlist.advisor.requiresPlan')}
-                </Text>
-              ) : null}
-
-              {/* Query input */}
-              <TextInput
-                style={[styles.queryInput, dynStyles.queryInput]}
-                value={advisorQuery}
-                onChangeText={setAdvisorQuery}
-                placeholder={t('wishlist.advisor.askPlaceholder')}
-                placeholderTextColor={withAlpha(palette.text, 0.35)}
-                multiline
-                numberOfLines={3}
-                editable={currentPlan !== 'FREE' && !advisorLoading}
-              />
-
-              {/* Send button */}
-              <Pressable
-                style={[
-                  styles.sendBtn,
-                  advisorLoading || !advisorQuery.trim() ? dynStyles.sendBtnDisabled : dynStyles.sendBtn,
-                ]}
-                onPress={() => void handleAdvisorQuery()}
-                disabled={advisorLoading || !advisorQuery.trim()}
-              >
-                <Text style={[styles.sendBtnText, dynStyles.sendBtnText]}>
-                  {advisorLoading ? t('wishlist.advisor.sending') : t('wishlist.advisor.send')}
-                </Text>
-              </Pressable>
-
-              {/* Response area */}
-              {advisorResponse ? (
-                <View style={[styles.responseArea, dynStyles.responseArea]}>
-                  <Text style={[styles.responseText, dynStyles.responseText]}>{advisorResponse}</Text>
-                </View>
-              ) : null}
-
-              {/* Agent button */}
-              <View style={[styles.divider, dynStyles.divider, { marginVertical: 12 }]} />
-              <Text style={[styles.modalTitle, dynStyles.modalTitle, styles.agentSectionTitle]}>
-                {t('wishlist.advisor.agentTitle')}
-              </Text>
-              <Pressable
-                style={[styles.agentBtn, dynStyles.agentBtn]}
-                onPress={() => void handleAgentActivate()}
-              >
-                <Text style={[styles.agentBtnText, dynStyles.agentBtnText]}>
-                  {t('wishlist.advisor.agentActivate')}
-                </Text>
-              </Pressable>
-              {currentPlan !== 'PRO' ? (
-                <Text style={[styles.requirementText, dynStyles.requirementText]}>
-                  {t('wishlist.advisor.agentRequiresPro')}
-                </Text>
-              ) : null}
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
     </TabScreen>
   );
 }
@@ -936,113 +805,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
-  },
-  fabAdvisor: {
-    position: 'absolute',
-    right: 16,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    zIndex: 50,
-  },
-  fabAdvisorText: { fontSize: 20 },
-  modalOverlay: {
-    position: 'absolute',
-    inset: 0,
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  kvContainer: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    maxHeight: '80%',
-    paddingTop: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 32,
-    gap: 10,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    gap: 8,
-  },
-  modalTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  modalTokens: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  closeBtn: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  divider: {
-    height: 1,
-    marginVertical: 2,
-  },
-  modalBody: {
-    gap: 10,
-  },
-  requirementText: {
-    fontSize: 13,
-    marginBottom: 8,
-  },
-  queryInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    minHeight: 80,
-    textAlignVertical: 'top',
-    marginBottom: 8,
-  },
-  sendBtn: {
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  sendBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  responseArea: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 8,
-  },
-  responseText: { fontSize: 14 },
-  agentSectionTitle: {
-    flex: 0,
-    marginBottom: 8,
-  },
-  agentBtn: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  agentBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
   },
   safeArea: { flex: 1 },
   gestureRoot: { flex: 1 },

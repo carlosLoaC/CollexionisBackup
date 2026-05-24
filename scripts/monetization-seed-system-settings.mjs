@@ -117,27 +117,130 @@ const SETTINGS = [
     category: 'monetization',
     description: 'Wompi environment: sandbox | production.',
   },
+  {
+    key: 'billing.subscription_price_cop',
+    value: j({ PLUS: 20000, PRO: 40000 }),
+    category: 'monetization',
+    description: 'Checkout monthly subscription prices in COP (runtime-mutable). Annual checkout multiplies by 12.',
+  },
 
   // --------------------------------------------------------------------
-  // TOKENS — algorithmic advisor/agent economy (NOT AI cost-based)
-  // Prices reflect VALUE of continuous vigilance, not compute cost.
+  // TOKENS — algorithmic advisor/agent economy (NOT AI cost-based).
+  // Source of truth for the formula: services/domains/billing/policies/
+  //   token-pricing.v2.json. These SystemSettings are the runtime-mutable
+  //   knobs that mirror the policy so ops can hot-tune without redeploy.
   // --------------------------------------------------------------------
+  {
+    key: 'tokens.policy_version',
+    value: '2.0.0',
+    category: 'tokens',
+    description: 'Active token-pricing policy version. Must match the policy JSON shipped in services/domains/billing/policies/.',
+  },
+  {
+    key: 'tokens.ai_token_value_usd',
+    value: '0.005',
+    category: 'tokens',
+    description: '1 AIToken = USD 0.005 accounting value. Drives translation between token counts and the scarcity formula in USD.',
+  },
   {
     key: 'tokens.price_table',
     value: j({
-      advisor_watch_monthly: 5,
-      agent_watch_monthly: 15,
+      // Floor prices in tokens (shown in UI before per-item scarcity preview
+      // resolves). The real charge is computed by computeTokenCost(): floor
+      // applies only for items without rarity/market data.
+      advisor_watch_monthly: 2,
+      agent_watch_monthly: 6,
       auto_pricing_suggest: 1,
       bulk_wishlist_snapshot: 2,
     }),
     category: 'tokens',
-    description: 'Tokens charged per operation. advisor_watch_monthly/agent_watch_monthly debited monthly per watched wishlist item. Alerts themselves cost 0.',
+    description: 'Floor tokens per operation. advisor_watch_monthly/agent_watch_monthly are minimums; the scarcity+marketValue formula can raise (and the marketValueCap can lower) the actual charge.',
+  },
+  {
+    key: 'tokens.market_value_cap',
+    value: j({ advisor_pct: 0.08, agent_pct: 0.25 }),
+    category: 'tokens',
+    description: 'Justicia clause: advisor charge ≤ 8% of item market value, agent ≤ 25%. Mirrors token-pricing.v2.json::multipliers.marketValueCap.',
+  },
+  {
+    key: 'tokens.action_intensity',
+    value: j({ advisor: 1.0, agent: 3.0 }),
+    category: 'tokens',
+    description: 'Multiplier reflecting matching workload per action. Agent runs ~3× more comparisons than advisor.',
   },
   {
     key: 'tokens.plan_monthly_allowance',
-    value: j({ free: 20, pioneer: 80, pioneer_pro: 250, elite: 700, publisher: 5000 }),
+    value: j({
+      // FREE without pioneer achievement: 0.
+      // PIONEER achievement is now one-time grant (2000) and no monthly top-up.
+      // PLUS/PRO are pure subscription grants.
+      free: 0,
+      pioneer_achievement: 0,
+      plus: 500,
+      pro: 1500,
+      publisher: 5000,
+    }),
     category: 'tokens',
-    description: 'Tokens granted at the start of each billing cycle per plan.',
+    description: 'Tokens granted at the start of each billing cycle per plan/achievement. Pioneer has no monthly top-up in v2.0.0.',
+  },
+  {
+    key: 'tokens.welcome_grant_on_join',
+    value: '15',
+    category: 'tokens',
+    description: 'One-time welcome grant for any new user.',
+  },
+  {
+    key: 'tokens.pioneer_grant_on_join',
+    value: '2000',
+    category: 'tokens',
+    description: 'One-time pioneer vitalicio grant.',
+  },
+  {
+    key: 'tokens.pioneer_bundle_discount_pct',
+    value: '0.5',
+    category: 'tokens',
+    description: 'Permanent pioneer discount over bundle prices (0.5 = 50%).',
+  },
+  {
+    key: 'tokens.bundle_catalog_v2',
+    value: j([
+      { code: 'BUNDLE_STARTER', name: 'Starter', tokens: 50, price_cop: 2000 },
+      { code: 'BUNDLE_STANDARD', name: 'Estandar', tokens: 150, price_cop: 5000 },
+      { code: 'BUNDLE_PLUS', name: 'Plus', tokens: 500, price_cop: 14000 },
+      { code: 'BUNDLE_MEGA', name: 'Mega', tokens: 1500, price_cop: 35000 },
+      { code: 'BUNDLE_WHALE', name: 'Ballena', tokens: 5000, price_cop: 100000 },
+    ]),
+    category: 'tokens',
+    description: 'Canonical token bundles (v2.0.0).',
+  },
+  {
+    key: 'marketplace.commission_rate',
+    value: '0.08',
+    category: 'monetization',
+    description: 'Marketplace commission in token-equivalent terms (8% of agreed sale amount).',
+  },
+  {
+    key: 'marketplace.commission_floor_tokens',
+    value: '1',
+    category: 'monetization',
+    description: 'Minimum tokens charged as marketplace commission per completed sale.',
+  },
+  {
+    key: 'marketplace.commission_ceiling_tokens',
+    value: '50',
+    category: 'monetization',
+    description: 'Maximum tokens charged as marketplace commission per completed sale.',
+  },
+  {
+    key: 'marketplace.publication_fee_schedule',
+    value: j([
+      { maxPriceCop: 1000, tokens: 1 },
+      { maxPriceCop: 5000, tokens: 2 },
+      { maxPriceCop: 20000, tokens: 3 },
+      { maxPriceCop: null, tokens: 5 },
+    ]),
+    category: 'monetization',
+    description: 'Token fee schedule to publish ForSale/ForAuction listings.',
   },
   {
     key: 'tokens.max_rollover_months',
@@ -148,12 +251,14 @@ const SETTINGS = [
   {
     key: 'tokens.bundle_catalog',
     value: j([
-      { sku: 'nano', tokens: 30, price_cop: 2900 },
-      { sku: 'boost', tokens: 120, price_cop: 9900 },
-      { sku: 'power', tokens: 400, price_cop: 28900 },
+      { sku: 'starter', tokens: 50, price_cop: 2000 },
+      { sku: 'standard', tokens: 150, price_cop: 5000 },
+      { sku: 'plus', tokens: 500, price_cop: 14000 },
+      { sku: 'mega', tokens: 1500, price_cop: 35000 },
+      { sku: 'whale', tokens: 5000, price_cop: 100000 },
     ]),
     category: 'tokens',
-    description: 'One-shot token packs. Priced to incentivize larger purchases (per-token price drops with size).',
+    description: 'One-shot token packs (v2.0.0). Priced to incentivize larger purchases with capped 50% max discount.',
   },
   {
     key: 'tokens.monthly_debit_strategy',

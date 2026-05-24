@@ -22,13 +22,15 @@
 
 import { useCollectionInspector } from '@/common/hooks/useCollectionInspector';
 import { useInspectorActions } from '@/common/hooks/useInspectorActions';
-import { WishlistTrackerButton } from '@/components/features/WishlistTracker.button';
+import type { WishlistChangedPatch } from '@/common/hooks/useItemInspector';
+import { WishlistCommerceRow } from '@/components/features/WishlistCommerceRow';
 import { InspectorActionsRow } from '@/components/inspectors/InspectorActionsRow';
 import { TransferFlowSheet } from '@/components/inspectors/TransferFlowSheet';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { CachedImage } from '@/components/ui/CachedImage';
 import { InspectorImageMorphContent, type MorphSlide } from '@/components/ui/InspectorImageMorphContent';
 import { LocalLoadingOverlay } from '@/components/ui/LocalLoadingOverlay';
+import { CoinStackIcon } from '@/components/ui/icons/CoinStackIcon';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
@@ -39,6 +41,9 @@ import { tEnum, tField } from '@/utils/inspector-i18n';
 import { ImageSourceModal, type ImageSource } from '@/components/ui/ImageSourceModal';
 import { tradingApi, wikiApi } from '@collexionis/lib';
 import { localFirst, clearLocalSnapshot } from '@/utils/local-first-cache';
+import {
+  ensureTokensForActivation,
+} from '@/utils/wishlist-token-gate';
 import type { DisplayCollection } from '@collexionis/lib/models';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -94,7 +99,8 @@ type CollectionInspectorProps = {
   selectedCopyId?: string | null;
   wishlistEntryId?: string;
   wishlistTrackerEnabled?: boolean;
-  onWishlistChanged?: () => void;
+  wishlistAgentEnabled?: boolean;
+  onWishlistChanged?: (patch?: WishlistChangedPatch) => void;
   onClose: () => void;
 };
 
@@ -142,6 +148,7 @@ export function CollectionInspector({
   selectedCopyId = null,
   wishlistEntryId,
   wishlistTrackerEnabled,
+  wishlistAgentEnabled,
   onWishlistChanged,
   onClose,
 }: CollectionInspectorProps) {
@@ -180,6 +187,7 @@ export function CollectionInspector({
   const [wishlistActionError, setWishlistActionError] = useState<string | null>(null);
   const [wishlistEntryIdState, setWishlistEntryIdState] = useState<string | null>(null);
   const [wishlistTrackerEnabledState, setWishlistTrackerEnabledState] = useState(false);
+  const [wishlistAgentEnabledState, setWishlistAgentEnabledState] = useState(false);
   const [transferNotice, setTransferNotice] = useState<{ text: string; tone: 'info' | 'success' } | null>(null);
   const transferNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -478,6 +486,7 @@ export function CollectionInspector({
         if (!cancelled) {
           setWishlistEntryIdState(String(wishlistEntryId));
           setWishlistTrackerEnabledState(Boolean(wishlistTrackerEnabled));
+          setWishlistAgentEnabledState(Boolean(wishlistAgentEnabled));
         }
         return;
       }
@@ -502,6 +511,8 @@ export function CollectionInspector({
         if (!cancelled) {
           setWishlistEntryIdState(entry ? String(entry.id) : null);
           setWishlistTrackerEnabledState(Boolean(entry?.trackerEnabled));
+          const ag = entry as { trackerAllowAutoBid?: boolean; trackerAllowAutoPurchase?: boolean; trackerAllowAutoTrade?: boolean } | undefined;
+          setWishlistAgentEnabledState(Boolean(ag?.trackerAllowAutoBid || ag?.trackerAllowAutoPurchase || ag?.trackerAllowAutoTrade));
         }
       } catch {
         if (!cancelled) {
@@ -513,7 +524,7 @@ export function CollectionInspector({
 
     void hydrateWishlistState();
     return () => { cancelled = true; };
-  }, [visible, hasInventoryMode, wishlistEntryId, wishlistTrackerEnabled, actorId, user?.id, activeCollection?.id, activeCollection?.collectionId]);
+  }, [visible, hasInventoryMode, wishlistEntryId, wishlistTrackerEnabled, wishlistAgentEnabled, actorId, user?.id, activeCollection?.id, activeCollection?.collectionId]);
 
   // ── edit handlers ────────────────────────────────────────────────────────
   const commitWikiEdit = async () => {
@@ -608,16 +619,22 @@ export function CollectionInspector({
       setIsAddingWishlist(true);
       setWishlistActionError(null);
       const existing = await tradingApi.checkWishlistTarget(userId, 'collection', targetCollectionId);
+      let createdId: string | null = null;
       if (!existing?.inWishlist) {
         const created = await tradingApi.addTargetToWishlistEntry(userId, 'collection', targetCollectionId);
         const nextWishlistId = created?.id;
         if (nextWishlistId) {
-          await tradingApi.updateWishlistTracker(nextWishlistId, userId, { trackerEnabled: true });
-          setWishlistEntryIdState(String(nextWishlistId));
+          createdId = String(nextWishlistId);
+          await tradingApi.updateWishlistTracker(createdId, userId, { trackerEnabled: true });
+          setWishlistEntryIdState(createdId);
           setWishlistTrackerEnabledState(true);
         }
       }
-      onWishlistChanged?.();
+      onWishlistChanged?.(
+        createdId
+          ? { kind: 'added', wishlistId: createdId, trackerEnabled: true, agentEnabled: false }
+          : undefined,
+      );
       emitInventoryRefresh('wishlist');
       void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
@@ -641,7 +658,7 @@ export function CollectionInspector({
       await tradingApi.removeFromWishlist(entryId, userId);
       setWishlistEntryIdState(null);
       setWishlistTrackerEnabledState(false);
-      onWishlistChanged?.();
+      onWishlistChanged?.({ kind: 'removed', wishlistId: entryId });
       emitInventoryRefresh('wishlist');
       void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
@@ -659,13 +676,49 @@ export function CollectionInspector({
       setWishlistActionError(t('inspectorMisc.wishlistTrackerMissing'));
       return;
     }
+    const next = !wishlistTrackerEnabledState;
+    if (next) {
+      const gate = await ensureTokensForActivation(userId, 'advisor', t);
+      if (!gate.ok) return;
+    }
     try {
       setIsAddingWishlist(true);
       setWishlistActionError(null);
-      const next = !wishlistTrackerEnabledState;
       await tradingApi.updateWishlistTracker(entryId, userId, { trackerEnabled: next });
       setWishlistTrackerEnabledState(next);
-      onWishlistChanged?.();
+      onWishlistChanged?.({ kind: 'updated', wishlistId: entryId, trackerEnabled: next });
+      emitInventoryRefresh('wishlist');
+      void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
+    } catch (err) {
+      setWishlistActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistTrackerFailed'));
+    } finally {
+      setIsAddingWishlist(false);
+    }
+  };
+
+  const handleToggleAgent = async () => {
+    if (isAddingWishlist) return;
+    const userId = actorId || user?.id;
+    const entryId = String(wishlistEntryIdState || '').trim();
+    if (!userId || !entryId) {
+      setWishlistActionError(t('inspectorMisc.wishlistTrackerMissing'));
+      return;
+    }
+    const next = !wishlistAgentEnabledState;
+    if (next) {
+      const gate = await ensureTokensForActivation(userId, 'agent', t);
+      if (!gate.ok) return;
+    }
+    try {
+      setIsAddingWishlist(true);
+      setWishlistActionError(null);
+      await tradingApi.updateWishlistTracker(entryId, userId, {
+        trackerAllowAutoBid: next,
+        trackerAllowAutoPurchase: next,
+        trackerAllowAutoTrade: next,
+      });
+      setWishlistAgentEnabledState(next);
+      onWishlistChanged?.({ kind: 'updated', wishlistId: entryId, agentEnabled: next });
       emitInventoryRefresh('wishlist');
       void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
@@ -677,9 +730,30 @@ export function CollectionInspector({
 
   // ── strict market gate UX (mirrors ItemInspector) ────────────────────────
   const marketActions = [
-    { type: 'TRADE' as const, status: 'ForTrade', label: t('inspectorEnums.marketAction.Trade'), icon: 'swap-horizontal-outline' as const },
-    { type: 'SALE' as const, status: 'ForSale', label: t('inspectorEnums.marketAction.Sale'), icon: 'pricetag-outline' as const },
-    { type: 'AUCTION' as const, status: 'ForAuction', label: t('inspectorEnums.marketAction.Auction'), icon: 'gavel' as const },
+    {
+      type: 'TRADE' as const,
+      status: 'ForTrade',
+      label: t('inspectorEnums.marketAction.Trade'),
+      icon: 'swap-horizontal-outline' as const,
+      pricingLabel: t('inspectorEnums.marketActionCost.free'),
+      isFree: true,
+    },
+    {
+      type: 'SALE' as const,
+      status: 'ForSale',
+      label: t('inspectorEnums.marketAction.Sale'),
+      icon: 'pricetag-outline' as const,
+      pricingLabel: t('inspectorEnums.marketActionCost.publishFrom'),
+      isFree: false,
+    },
+    {
+      type: 'AUCTION' as const,
+      status: 'ForAuction',
+      label: t('inspectorEnums.marketAction.Auction'),
+      icon: 'gavel' as const,
+      pricingLabel: t('inspectorEnums.marketActionCost.publishFrom'),
+      isFree: false,
+    },
   ];
 
   // Bundle-level PricePaid is editable: collectors can set a real acquisition
@@ -870,6 +944,40 @@ export function CollectionInspector({
                         />
                       )}
                       <Text style={[styles.actionButtonText, { color: isActive ? palette.pastelGold : palette.collectorTextMeta }]}>{btn.label}</Text>
+                      <View
+                        style={[
+                          styles.actionCostChip,
+                          {
+                            borderColor: isActive
+                              ? withAlpha(palette.pastelGold, 0.66)
+                              : withAlpha(palette.collectorBorderSoft, 0.55),
+                            backgroundColor: btn.isFree
+                              ? withAlpha(palette.collectorAccent, 0.16)
+                              : withAlpha(palette.collectorSurfaceSoft, 0.6),
+                          },
+                        ]}
+                      >
+                        {btn.isFree ? null : (
+                          <CoinStackIcon
+                            size={10}
+                            color={isActive ? palette.pastelGold : palette.collectorTextMeta}
+                          />
+                        )}
+                        <Text
+                          style={[
+                            styles.actionCostText,
+                            {
+                              color: btn.isFree
+                                ? palette.collectorAccent
+                                : isActive
+                                  ? palette.pastelGold
+                                  : palette.collectorTextMeta,
+                            },
+                          ]}
+                        >
+                          {btn.pricingLabel}
+                        </Text>
+                      </View>
                     </View>
                   </TouchableOpacity>
                 );
@@ -951,18 +1059,16 @@ export function CollectionInspector({
       <View style={styles.stickyActions}>
         <View style={styles.actionRow}>
           {wishlistEntryIdState ? (
-            <>
-              <View style={styles.actionButton}>
-                <WishlistTrackerButton enabled={wishlistTrackerEnabledState} onPress={handleToggleTracker} disabled={isAddingWishlist} />
-              </View>
-              <TouchableOpacity
-                style={[styles.actionButton, { backgroundColor: withAlpha(palette.destructive, 0.14), borderColor: withAlpha(palette.destructive, 0.45) }]}
-                onPress={handleRemoveFromWishlist}
+            <View style={{ flex: 1 }}>
+              <WishlistCommerceRow
+                advisorEnabled={wishlistTrackerEnabledState}
+                agentEnabled={wishlistAgentEnabledState}
                 disabled={isAddingWishlist}
-              >
-                <Text style={[styles.actionButtonText, { color: palette.destructive }]}>{t('inspectorMisc.wishlistRemove')}</Text>
-              </TouchableOpacity>
-            </>
+                onToggleAdvisor={handleToggleTracker}
+                onToggleAgent={handleToggleAgent}
+                onRemove={handleRemoveFromWishlist}
+              />
+            </View>
           ) : (
             <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: withAlpha(palette.collectorSurfaceSoft, 0.7), borderColor: withAlpha(palette.collectorBorderSoft, 0.5) }]}
@@ -1771,6 +1877,16 @@ const styles = StyleSheet.create({
   actionButton: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   actionButtonText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
   actionButtonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  actionCostChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  actionCostText: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.2 },
   actionErrorText: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   inlineNotice: {
     marginHorizontal: 14,

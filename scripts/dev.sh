@@ -150,11 +150,31 @@ if [ ! -f "$ENTRY" ]; then
   # Don't fail - might be a different structure
 fi
 
-echo "🏗️  Building..."
-acquire_build_lock
-echo "🔒 Shared build lock acquired."
-pnpm build
-release_build_lock
+# Build gating policy (Plan Maestro 2026 — reliability without blocking dev loop):
+# - Services (NestJS) compile-then-run, so the build is mandatory.
+# - Mobile (Expo/Metro) bundles TS on the fly; a blocking tsc breaks hot-reload
+#   iteration when there are non-runtime type errors. The IDE/LSP and the
+#   pre-deploy gate (`prod:predeploy`) keep the strict typecheck for release.
+# Honor COLLEXIONIS_DEV_SKIP_BUILD=1 to opt out, and run a non-blocking
+# background typecheck for visibility when skipped.
+if [ "${COLLEXIONIS_DEV_SKIP_BUILD:-0}" = "1" ]; then
+  echo "⏭️  Skipping pre-start build (COLLEXIONIS_DEV_SKIP_BUILD=1)."
+  if [ -f "tsconfig.json" ] && command -v pnpm >/dev/null 2>&1; then
+    TSC_LOG="${TMPDIR:-/tmp}/collexionisapp-dev-typecheck-${SERVICE_NAME}.log"
+    echo "🧪 Background typecheck → $TSC_LOG"
+    (
+      pnpm exec tsc --noEmit >"$TSC_LOG" 2>&1 \
+        && echo "✅ Background typecheck OK ($SERVICE_NAME)" \
+        || echo "⚠️  Background typecheck found issues in $SERVICE_NAME — see $TSC_LOG"
+    ) &
+  fi
+else
+  echo "🏗️  Building..."
+  acquire_build_lock
+  echo "🔒 Shared build lock acquired."
+  pnpm build
+  release_build_lock
+fi
 
 echo "▶️  Starting dev server on port $PORT..."
 if [ -z "${NODE_OPTIONS:-}" ]; then

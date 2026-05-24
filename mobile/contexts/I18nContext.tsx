@@ -244,6 +244,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [locale, ready, setLocale, t]
   );
 
+  // Hydration-first: do NOT render children until i18next has been initialized.
+  // Otherwise the first paint calls `t()` before the instance exists and
+  // user-visible strings flash through humanized fallbacks ("Menu Items
+  // Library") before swapping to the real translation. The splash overlay
+  // covers this gap visually — the gate only adds at most a few frames of
+  // delay on cold start.
+  if (!ready) {
+    return null;
+  }
+
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

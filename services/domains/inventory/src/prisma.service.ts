@@ -112,6 +112,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       connectionTimeoutMillis: Number.isFinite(connectTimeoutMs) ? connectTimeoutMs : 15000,
       max: poolMax,
       ssl,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+      idleTimeoutMillis: 30_000,
+    });
+    pool.on('error', (err) => {
+      // eslint-disable-next-line no-console
+      console.warn('[prisma-pool] idle client error (recovered)', (err as Error)?.message ?? err);
     });
     const adapter = new PrismaPg(pool);
     super({ adapter });

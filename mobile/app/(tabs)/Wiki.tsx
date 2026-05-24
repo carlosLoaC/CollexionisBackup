@@ -228,15 +228,19 @@ export default function WikiScreen() {
 		}
 	};
 
-	const suggestHeader: ContextualHeaderProps = {
+	const isEntity = activePanel === 'entity' && !!entityFocus;
+	const isSuggest = activePanel === 'suggest';
+
+	const wikiHeader: ContextualHeaderProps = {
 		chips: [
 			{
 				key: 'suggest',
 				icon: 'add' as const,
-				label: t('menu.items.Suggest'),
-				active: suggestMenuOpen,
+				iconRotateDeg: isEntity ? 45 : 0,
+				label: isEntity ? '' : t('menu.items.Suggest'),
+				active: !isEntity && suggestMenuOpen,
 				tone: 'cta' as const,
-				onPress: () => setSuggestMenuOpen((prev) => !prev),
+				onPress: isEntity ? closeEntity : () => setSuggestMenuOpen((prev) => !prev),
 			},
 		],
 	};
@@ -277,51 +281,57 @@ export default function WikiScreen() {
 		</Modal>
 	) : null;
 
-	if (activePanel === 'entity' && entityFocus) {
-		return (
-			<ApiDataTab title="menu.items.Wiki" loading={false}>
+	const renderPanelBody = () => {
+		if (isEntity) {
+			return (
 				<WikiEncyclopedia
-					focus={entityFocus}
+					focus={entityFocus!}
 					onOpenEntity={openEntity}
 					onClose={closeEntity}
 				/>
-			</ApiDataTab>
-		);
-	}
-
-	if (activePanel === 'suggest') {
+			);
+		}
+		if (isSuggest) {
+			return (
+				<>
+					{renderSuggestForm()}
+					{suggestContextMenu}
+				</>
+			);
+		}
 		return (
-			<ApiDataTab title="menu.items.Wiki" loading={false} header={suggestHeader}>
-				{renderSuggestForm()}
+			<>
+				{safeFeedRows.map((item) => (
+					<WikiActivityList key={item.Id} entry={item} onPress={openEntity} />
+				))}
+				{feedLoadingMore ? (
+					<View style={styles.endLoader}>
+						<ActivityIndicator color={palette.accentGold} />
+					</View>
+				) : null}
 				{suggestContextMenu}
-			</ApiDataTab>
+			</>
 		);
-	}
+	};
+
+	const isFeedPanel = !isEntity && !isSuggest;
 
 	return (
 		<ApiDataTab
 			title="menu.items.Wiki"
-			loading={feedLoading}
-			refreshing={feedRefreshing}
-			error={feedError}
-			onRefresh={() => void loadFeed('refresh')}
-			header={suggestHeader}
-			onEndReached={() => {
+			loading={isFeedPanel ? feedLoading : false}
+			refreshing={isFeedPanel ? feedRefreshing : false}
+			error={isFeedPanel ? feedError : null}
+			onRefresh={isFeedPanel ? () => void loadFeed('refresh') : undefined}
+			header={wikiHeader}
+			onEndReached={isFeedPanel ? () => {
 				if (!feedHasMore) return;
 				if (feedLoadingMore || feedLoading || feedRefreshing) return;
 				if (safeFeedRows.length === 0) return;
 				void loadFeed('more');
-			}}
+			} : undefined}
 		>
-			{safeFeedRows.map((item) => (
-				<WikiActivityList key={item.Id} entry={item} onPress={openEntity} />
-			))}
-			{feedLoadingMore ? (
-				<View style={styles.endLoader}>
-					<ActivityIndicator color={palette.accentGold} />
-				</View>
-			) : null}
-			{suggestContextMenu}
+			{renderPanelBody()}
 		</ApiDataTab>
 	);
 }

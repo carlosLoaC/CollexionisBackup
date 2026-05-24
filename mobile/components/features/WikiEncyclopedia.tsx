@@ -15,12 +15,13 @@
  */
 import { wikiApi } from '@collexionis/lib';
 import { ThemedText } from '@/components/ui/themed-text';
+import { TabLoadingState } from '@/components/ui/TabLoadingState';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import { Ionicons } from '@expo/vector-icons';
 import type { WikiEntityFocus, WikiEntityType } from '@/contexts/WikiContext';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CachedImage } from '../ui/CachedImage';
 
 type Props = {
@@ -62,14 +63,23 @@ export function WikiEncyclopedia({ focus, onOpenEntity, onClose }: Props) {
     setLoading(true);
     setError(null);
     try {
+      console.log('[wiki-encyclopedia] fetch', { apiType, id: focus.id });
       const payload = await wikiApi.getEntityWiki(apiType, focus.id, { limit: 250 });
+      console.log('[wiki-encyclopedia] payload', {
+        apiType,
+        id: focus.id,
+        hasError: Boolean((payload as any)?.error),
+        errorValue: (payload as any)?.error,
+        keys: payload && typeof payload === 'object' ? Object.keys(payload) : null,
+      });
       if ((payload as any)?.error) {
-        setError((payload as any).error);
+        setError(String((payload as any).error));
         setData(null);
       } else {
         setData(payload as unknown as WikiPayload);
       }
     } catch (e) {
+      console.warn('[wiki-encyclopedia] fetch threw', { apiType, id: focus.id, err: (e as any)?.message ?? String(e) });
       setError(e instanceof Error ? e.message : 'No se pudo cargar la información de Wiki');
       setData(null);
     } finally {
@@ -91,11 +101,7 @@ export function WikiEncyclopedia({ focus, onOpenEntity, onClose }: Props) {
   );
 
   if (loading) {
-    return (
-      <View style={[styles.center, { paddingVertical: 64 }]}>
-        <ActivityIndicator color={palette.accentGold} />
-      </View>
-    );
+    return <TabLoadingState />;
   }
   if (error || !data) {
     return (
@@ -103,9 +109,6 @@ export function WikiEncyclopedia({ focus, onOpenEntity, onClose }: Props) {
         <ThemedText style={[styles.errorText, { color: palette.textSecondary }]}>
           {error || 'No hay información disponible para este elemento.'}
         </ThemedText>
-        <Pressable onPress={onClose} style={[styles.backBtn, { borderColor: palette.uiListBorder }]}>
-          <ThemedText style={{ color: palette.textSecondary }}>Volver</ThemedText>
-        </Pressable>
       </View>
     );
   }
@@ -124,17 +127,6 @@ export function WikiEncyclopedia({ focus, onOpenEntity, onClose }: Props) {
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      {/* Top bar */}
-      <View style={styles.topBar}>
-        <Pressable onPress={onClose} style={({ pressed }) => [styles.topBtn, { opacity: pressed ? 0.6 : 1 }]}>
-          <Ionicons name="arrow-back" size={20} color={palette.textPrimary} />
-          <ThemedText style={[styles.topBtnText, { color: palette.textPrimary }]}>Wiki</ThemedText>
-        </Pressable>
-        <ThemedText style={[styles.entityTypeBadge, { color: palette.collectorTextMeta, borderColor: withAlpha(palette.uiListBorder, 0.6) }]}>
-          {humanizeEntityType(entityType)}
-        </ThemedText>
-      </View>
-
       {/* Title + subtitle */}
       <View style={styles.headBlock}>
         <ThemedText style={[styles.title, { color: palette.collectorTextHeading, fontFamily: Fonts.serif }]}>{title}</ThemedText>
@@ -155,10 +147,9 @@ export function WikiEncyclopedia({ focus, onOpenEntity, onClose }: Props) {
         </View>
       ) : null}
 
-      {/* Narrative (prose) */}
+      {/* Narrative (prose) — main encyclopedic body */}
       {narrative?.length ? (
         <View style={styles.section}>
-          <SectionHeading palette={palette} label="Resumen" />
           {narrative.map((line, idx) => (
             <ThemedText key={idx} style={[styles.prose, { color: palette.textPrimary }]}>
               {line}
@@ -481,18 +472,6 @@ function buildSubtitle(entityType: string, header: any, related: Record<string, 
   return bits.length ? bits.join(' · ') : null;
 }
 
-function humanizeEntityType(entityType: string): string {
-  switch (entityType) {
-    case 'COLLECTION': return 'Colección';
-    case 'ITEM': return 'Item';
-    case 'ITEM_VERSION': return 'Versión';
-    case 'COLLECTION_TAG': return 'Tag';
-    case 'COLLECTION_TYPE': return 'Tipo';
-    case 'PUBLISHER': return 'Editorial';
-    default: return entityType;
-  }
-}
-
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -510,26 +489,6 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   errorBlock: { padding: 24, alignItems: 'center', gap: 12 },
   errorText: { fontSize: 13, textAlign: 'center' },
-  backBtn: { paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, borderRadius: 8 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-    marginBottom: 8,
-  },
-  topBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  topBtnText: { fontSize: 14, fontWeight: '600' },
-  entityTypeBadge: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderRadius: 999,
-  },
   headBlock: { paddingVertical: 4, alignItems: 'center' },
   title: { fontSize: 26, fontWeight: '700', textAlign: 'center', lineHeight: 32 },
   subtitle: { fontSize: 12, textAlign: 'center', marginTop: 4, fontStyle: 'italic' },

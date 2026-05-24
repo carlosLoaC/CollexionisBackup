@@ -1,0 +1,244 @@
+{
+  "$schema": "./token-pricing.schema.json",
+  "policyId": "token-pricing",
+  "version": "2.0.0",
+  "effectiveDate": "2026-05-24",
+  "status": "active",
+  "description": "Política canónica de pricing por escasez para los servicios de Asesor y Agente sobre wishlist. v2.0.0: modelo de créditos internos (no criptomoneda, no convertibles a dinero), paquetes de volumen con descuento logarítmico, grant pionero vitalicio one-time, welcome grant usuario común. Calibración Collexionis 2026.",
+  "unit": {
+    "aiTokenValueUsd": 0.005,
+    "aiTokenValueCop": 20,
+    "description": "1 Crédito = USD 0.005 valor contable (~COP 20). Nunca convertible a dinero real. Sólo válido dentro de la plataforma. Se usa para traducir computeTokenCost USD → créditos y para aplicar marketValueCap."
+  },
+  "formula": {
+    "expression": "scarcityCost = base_infra_cost_usd * scarcity_multiplier * market_friction * margin * action_intensity ; finalCostUsd = marketValueUsd > 0 ? min(scarcityCost, marketValueUsd * cap_pct) : scarcityCost ; tokensConsumed = max(floor[actionType], round(finalCostUsd / aiTokenValueUsd))",
+    "rarityFactorExpression": "clamp((rarityMaxLog10 - log10(max(worldCount, 1))) / rarityMaxLog10, 0, 1)",
+    "scarcityMultiplierExpression": "clamp(1 + rarityWeight * rarity_factor * (1 - supply_ratio) * (1 - visibility_ratio), scarcityBounds.min, scarcityBounds.max)",
+    "rationale": "rarity_factor es lineal en log10(worldCount). Refleja la percepción humana de la rareza: pasar de 1M a 100k ejemplares se siente igual de raro que pasar de 100k a 10k. El multiplicador resultante crece de ~1.2× (común) a 6.0× (único)."
+  },
+  "inputs": {
+    "base_infra_cost_usd": {
+      "description": "Costo de infraestructura por match. Piso del cálculo.",
+      "source": "ops-dashboard",
+      "defaultUsd": 0.005
+    },
+    "rarity_score": {
+      "description": "worldCount: copias conocidas del ítem en el universo Collexionis (≥ 1). Se convierte a rarity_factor mediante log10.",
+      "source": "inventory.ItemWorldCount"
+    },
+    "rarity_max_log10": {
+      "description": "log10 esperado del catálogo total (referencia 10M de ítems). Define el techo de la escala de rareza.",
+      "default": 7
+    },
+    "rarity_weight": {
+      "description": "Multiplicador máximo que la rareza puede aportar al scarcity_multiplier cuando supply y visibility son 0.",
+      "default": 5
+    },
+    "supply_ratio": {
+      "description": "repeated_units_in_user_inventories / active_collectors, clamp [0,1]. Mayor supply abarata.",
+      "source": "inventory.UserItemDuplicates"
+    },
+    "visibility_ratio": {
+      "description": "exp(-days_since_last_listed / half_life_days), en (0,1]. Mayor visibilidad reciente abarata.",
+      "source": "marketplace.Listing.lastSeenAt",
+      "halfLifeDays": 30
+    },
+    "market_value_usd": {
+      "description": "Mediana de venta en los últimos 90 días para el ítem. Opcional. Cuando existe aplica marketValueCap (cláusula de justicia: el cobro nunca excede una fracción del valor real).",
+      "source": "marketplace.SalePriceMedian90d"
+    }
+  },
+  "multipliers": {
+    "marketFriction": { "default": 1.1, "description": "Premium operativo (matchmaking, notificaciones, disputas)." },
+    "margin": { "default": 4.5, "description": "Margen plataforma. Calibrado para que el piso advisor = 5 tk y agent = 15 tk a scarcity≈1." },
+    "scarcityBounds": { "min": 1.0, "max": 6.0, "description": "Clamp del scarcity_multiplier." },
+    "actionIntensity": { "advisor": 1.0, "agent": 3.0, "description": "Agent corre ~3× más operaciones de match que advisor." },
+    "marketValueCap": { "advisorPct": 0.12, "agentPct": 0.35, "description": "Cláusula de justicia: advisor ≤ 12% / agent ≤ 35% del marketValueUsd. Nunca confiscatorio." }
+  },
+  "floors": {
+    "advisorTokens": 5,
+    "agentTokens": 15,
+    "description": "Piso mínimo por activación. Se aplica si la fórmula da menos (por ejemplo cuando marketValueCap muerde en commons baratos)."
+  },
+  "entitlements": {
+    "FREE": {
+      "aiTokensMonthly": 0,
+      "aiTokensGrantOnJoin": 15,
+      "accumulates": true,
+      "description": "Welcome grant: 15 créditos al registrarse. Suficiente para 3 activaciones advisor o 1 agent. Objetivo: enganchar al usuario con la experiencia antes de pedir compra. Los tokens no expiran mientras la cuenta esté activa. Sin grant mensual posterior."
+    },
+    "PIONEER_ACHIEVEMENT": {
+      "aiTokensMonthly": 0,
+      "aiTokensGrantOnJoin": 2000,
+      "bundleDiscountPct": 0.5,
+      "accumulates": true,
+      "neverExpires": true,
+      "description": "Grant vitalicio ONE-TIME para los primeros 5.000 registros verificados. Se suma al welcome grant (15 tk). Total al registrarse: 2.015 créditos. NO hay refresh mensual: los créditos son finitos y se consumen con el uso. A uso moderado (25 tk/sem) duran ~80 semanas; a uso intenso (~125 tk/sem) crean conversión natural en ~4 meses. Equivale a ~$56k COP en valor de mercado. Además, los pioneros conservan 50% de descuento permanente en bundles (grandfathered)."
+    },
+    "PLUS": {
+      "aiTokensMonthly": 500,
+      "aiTokensGrantOnJoin": 0,
+      "accumulates": true,
+      "description": "Suscripción de entrada. 500 créditos/mes. Acumulan (sin rollover hard cap: el techo es 2× el grant mensual = 1.000). Objetivo: usuario PLUS mantiene stock constante y no necesita comprar bundles si uso es moderado."
+    },
+    "PRO": {
+      "aiTokensMonthly": 1500,
+      "aiTokensGrantOnJoin": 0,
+      "accumulates": true,
+      "description": "Tier avanzado. 1.500 créditos/mes. Acumulan (techo 3.000). Incluye agent ilimitado y experiencia sin publicidad. Subida de 3000→1500 porque el modelo C2C elimina la necesidad de over-provisioning."
+    }
+  },
+  "bundles": {
+    "description": "Paquetes de créditos con descuento logarítmico por volumen (teoría de segunda discriminación de precios + ley Weber-Fechner). Los créditos nunca expiran y no son convertibles a dinero. Descuento máximo 50% en Whale para evitar señal negativa de calidad.",
+    "tiers": [
+      {
+        "code": "BUNDLE_STARTER",
+        "name": "Starter",
+        "tokens": 50,
+        "priceCopCents": 200000,
+        "priceCop": 2000,
+        "copPerToken": 40,
+        "discountVsBase": 0.0,
+        "description": "Para probar. Captura usuarios que aún no confían en la plataforma."
+      },
+      {
+        "code": "BUNDLE_STANDARD",
+        "name": "Estándar",
+        "tokens": 150,
+        "priceCopCents": 500000,
+        "priceCop": 5000,
+        "copPerToken": 33,
+        "discountVsBase": 0.17,
+        "description": "Opción base más popular. Ancla el gasto casual. 17% más barato por token."
+      },
+      {
+        "code": "BUNDLE_PLUS",
+        "name": "Plus",
+        "tokens": 500,
+        "priceCopCents": 1400000,
+        "priceCop": 14000,
+        "copPerToken": 28,
+        "discountVsBase": 0.30,
+        "description": "El punto óptimo: 30% descuento. Efecto señuelo hace que la mayoría elija este tier. Equivale a 100 activaciones advisor."
+      },
+      {
+        "code": "BUNDLE_MEGA",
+        "name": "Mega",
+        "tokens": 1500,
+        "priceCopCents": 3500000,
+        "priceCop": 35000,
+        "copPerToken": 23,
+        "discountVsBase": 0.42,
+        "description": "Para power users y vacas grupales. 42% descuento."
+      },
+      {
+        "code": "BUNDLE_WHALE",
+        "name": "Ballena",
+        "tokens": 5000,
+        "priceCopCents": 10000000,
+        "priceCop": 100000,
+        "copPerToken": 20,
+        "discountVsBase": 0.50,
+        "description": "Máximo descuento permitido (50%) por teoría de señales: más descuento hace sospechar trampa. Para coleccionistas profesionales o grupos grandes."
+      }
+    ]
+  },
+  "marketplaceCommission": {
+    "rate": 0.08,
+    "description": "Comisión del 8% sobre precio acordado de venta, cobrada en créditos al vendedor al publicar o cerrar venta. Formula: commissionCop = priceCop * 0.08; tokensToCharge = ceil(commissionCop / aiTokenValueCop). Piso: 1 token. Techo: 50 tokens (equivale a $100k COP de venta).",
+    "floor": 1,
+    "ceiling": 50,
+    "publicationFee": {
+      "description": "Costo fijo de publicar según rango de precio. No reembolsable. Disuade spam.",
+      "schedule": [
+        { "maxPriceCop": 1000, "tokens": 1 },
+        { "maxPriceCop": 5000, "tokens": 2 },
+        { "maxPriceCop": 20000, "tokens": 3 },
+        { "maxPriceCop": null, "tokens": 5 }
+      ]
+    }
+  },
+  "refunds": {
+    "description": "Política de devolución aplicada cuando el usuario DESACTIVA advisor/agent en una entrada de wishlist, O elimina la entrada mientras el protector está activo.",
+    "schedule": [
+      { "withinHours": 24, "refundPct": 1.0, "label": "mistake_cancel", "description": "Dentro de las primeras 24h: devolución completa (se asume error del usuario)." },
+      { "withinHours": 168, "refundPct": 0.5, "label": "early_cancel", "description": "Entre 1 y 7 días: 50% del cargo original." },
+      { "withinHours": 720, "refundPct": 0.0, "label": "month_consumed", "description": "Entre 7 y 30 días: sin devolución (ciclo consumido)." },
+      { "withinHours": null, "refundPct": 0.0, "label": "expired_cycle", "description": "Más de 30 días: la suscripción ya se renovó al menos una vez; no hay devolución de ciclos pasados." }
+    ],
+    "rules": [
+      "Las devoluciones se acreditan al wallet del usuario en EconomyTokenLedger con razón CREDIT_REFUND_ADVISOR / CREDIT_REFUND_AGENT.",
+      "Si el DEBIT original consumió tokens del grant PIONEER_ACHIEVEMENT y el ciclo actual ya rotó, la devolución se PIERDE (no se re-acredita retroactivamente): la regla de no-acumulación tiene precedencia.",
+      "Si el usuario activó → desactivó → reactivó dentro del mismo ciclo, la segunda activación cobra el monto completo de nuevo (no hay re-trial gratuito acumulable).",
+      "Las desactivaciones forzadas por Collexionis (suspensión de cuenta, retiro de catálogo, error material del cálculo) devuelven 100% sin importar el tiempo transcurrido."
+    ]
+  },
+  "purchaseRules": {
+    "description": "Reglamento de compra de créditos y suscripciones.",
+    "tokenBundles": {
+      "refundable": false,
+      "chargebackPolicy": "Cuenta en revisión automática; créditos consumidos durante disputa se consideran deuda interna hasta resolver el caso.",
+      "rules": [
+        "Las compras de bundles son finales y no reembolsables una vez acreditadas.",
+        "Los créditos no son dinero electrónico ni activo financiero y no son convertibles a COP.",
+        "En fraude comprobado (tarjeta robada, suplantación), Collexionis puede revertir créditos y bloquear compras futuras."
+      ]
+    },
+    "subscriptions": {
+      "refundable": false,
+      "graceHours": 24,
+      "rules": [
+        "Suscripciones PLUS/PRO no tienen devolución prorrateada luego del periodo de gracia.",
+        "La cancelación detiene renovaciones futuras pero no revierte consumos del ciclo en curso.",
+        "Incumplimientos de pago colocan la cuenta en estado PAST_DUE y limitan funciones premium."
+      ]
+    }
+  },
+  "marketplaceEnforcement": {
+    "description": "Sanciones por faltas operativas en entrega/pago dentro del marketplace.",
+    "sellerNonDelivery": {
+      "strikeThresholds": [1, 2, 3],
+      "penalties": [
+        "Advertencia + monitoreo de cumplimiento por 7 días",
+        "Bloqueo temporal de publicaciones por 14 días",
+        "Suspensión de cuenta marketplace y revisión manual"
+      ],
+      "automaticTokenPenalty": {
+        "enabled": true,
+        "tokens": 25,
+        "reason": "Incumplimiento confirmado de entrega"
+      }
+    },
+    "buyerNoShow": {
+      "strikeThresholds": [1, 2, 3],
+      "penalties": [
+        "Advertencia por incumplimiento",
+        "Bloqueo temporal para crear ofertas por 7 días",
+        "Bloqueo temporal para crear ofertas por 21 días"
+      ],
+      "automaticTokenPenalty": {
+        "enabled": true,
+        "tokens": 10,
+        "reason": "Incumplimiento confirmado de pago/recogida"
+      }
+    }
+  },
+  "auditability": {
+    "ledgerColumns": [
+      "baseCostUsd", "finalCostUsd", "rarityScore", "rarityFactor", "supplyRatio", "visibilityRatio",
+      "marketValueUsd", "marketValueCapUsd", "scarcityMultiplier",
+      "actionIntensityMultiplier", "marketFrictionMultiplier", "marginMultiplier",
+      "floorTokensApplied", "pricingVersion", "actionType",
+      "refundPolicyApplied", "refundPct", "refundReason"
+    ],
+    "requirement": "Cada fila de EconomyTokenLedger DEBE persistir estas columnas al momento de la transacción. Las filas de devolución persisten además el originalLedgerId y las horas transcurridas usadas para seleccionar el tier."
+  },
+  "changeManagement": {
+    "semverRules": {
+      "patch": "Solo editorial/documental.",
+      "minor": "Añade inputs o multiplicadores con defaults compatibles hacia atrás.",
+      "major": "Cambia semántica de la fórmula, bounds o entitlements; requiere plan de migración para suscripciones abiertas."
+    },
+    "rollout": "Cambios mayores se publican en /legal/economy con al menos 14 días de antelación para usuarios pagos. Cambios menores se anuncian en banner in-app antes del effectiveDate."
+  }
+}

@@ -3,6 +3,7 @@ import {
     CormorantGaramond_700Bold,
     useFonts,
 } from '@expo-google-fonts/cormorant-garamond';
+import { FontAwesome5 } from '@expo/vector-icons';
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Slot } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -31,6 +32,7 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     CormorantGaramond_600SemiBold,
     CormorantGaramond_700Bold,
+    ...FontAwesome5.font,
   });
 
   return (

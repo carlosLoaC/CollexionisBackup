@@ -3,9 +3,59 @@ import { withAlpha } from '@/constants/globals';
 import { useI18n } from '@/contexts/I18nContext';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 import type { ContextualHeaderProps } from '@/components/ui/ContextualHeader';
-import { Ionicons } from '@expo/vector-icons';
+import { FontAwesome5, Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { CoinStackIcon } from '@/components/ui/icons/CoinStackIcon';
+
+/** Animated chip icon that rotates smoothly when rotateDeg changes. */
+function RotatableChipIcon({
+  name,
+  family,
+  size,
+  color,
+  rotateDeg,
+  style,
+}: {
+  name: string;
+  family?: 'ionicons' | 'material' | 'fontawesome5' | 'coinstack';
+  size: number;
+  color: string;
+  rotateDeg: number;
+  style?: object;
+}) {
+  const rotation = useRef(new Animated.Value(rotateDeg)).current;
+  useEffect(() => {
+    Animated.timing(rotation, {
+      toValue: rotateDeg,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [rotateDeg, rotation]);
+  const transform = [
+    {
+      rotate: rotation.interpolate({
+        inputRange: [0, 360],
+        outputRange: ['0deg', '360deg'],
+      }),
+    },
+  ];
+  return (
+    <Animated.View style={[style, { transform }]}>
+      {family === 'material' ? (
+        <MaterialCommunityIcons name={name as any} size={size} color={color} />
+      ) : family === 'fontawesome5' ? (
+        <FontAwesome5 name={name as any} size={size} color={color} solid />
+      ) : family === 'coinstack' ? (
+        <CoinStackIcon size={size + 1} color={color} />
+      ) : (
+        <Ionicons name={name as any} size={size} color={color} />
+      )}
+    </Animated.View>
+  );
+}
 
 import { ThemedText } from '@/components/ui/themed-text';
 
@@ -26,11 +76,8 @@ export function CollectorLayerHeader({ title, subtitle, header }: Props) {
   const tightWidth = width <= 360;
   const iconSize = tightWidth ? 18 : 19;
 
-  // Cross-fade del título: cuando cambia, el viejo se desvanece y el nuevo
-  // entra. Usamos two-layer crossfade con Animated nativo para que sea
-  // suave y no abrupto. Iniciamos en 0 y fade-in tras un tick para
-  // ocultar el snap de `adjustsFontSizeToFit` en el primer paint.
-  const titleOpacity = useRef(new Animated.Value(0)).current;
+  // Keep first paint instant (opacity 1). Only animate when title actually changes.
+  const titleOpacity = useRef(new Animated.Value(1)).current;
   const [displayTitle, setDisplayTitle] = useState(resolvedTitle);
   const lastTitleRef = useRef(resolvedTitle);
   const didMountRef = useRef(false);
@@ -38,13 +85,6 @@ export function CollectorLayerHeader({ title, subtitle, header }: Props) {
   useEffect(() => {
     if (!didMountRef.current) {
       didMountRef.current = true;
-      Animated.timing(titleOpacity, {
-        toValue: 1,
-        duration: 220,
-        delay: 80,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
       return;
     }
     if (resolvedTitle === lastTitleRef.current) return;
@@ -162,7 +202,16 @@ export function CollectorLayerHeader({ title, subtitle, header }: Props) {
               const visualColor = isActive ? activeColor : toneStyle.fg;
               const content = (
                 <>
-                  {chip.icon ? <Ionicons name={chip.icon} size={iconSize} color={visualColor} style={styles.icon} /> : null}
+                  {chip.icon ? (
+                    <RotatableChipIcon
+                      name={chip.icon as any}
+                      family={chip.iconFamily}
+                      size={iconSize}
+                      color={visualColor}
+                      rotateDeg={chip.iconRotateDeg ?? 0}
+                      style={styles.icon}
+                    />
+                  ) : null}
                   {hasValue ? (
                     <ThemedText style={[styles.value, { color: visualColor }]} numberOfLines={1}>
                       {String(chip.value)}

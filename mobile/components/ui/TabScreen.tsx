@@ -6,8 +6,8 @@ import {
   getGlobalTabTopFadePlateauRatio,
 } from '@/utils/tab-content-inset';
 import MaskedView from '@react-native-masked-view/masked-view';
-import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useMemo, useRef } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 
 export function TabScreen({
   children,
@@ -123,26 +123,10 @@ export function TabScreen({
     1,
   ] as const;
 
-  // Mount-fade: cuando una tab se monta (lazy en el navigator), el
-  // contenido entra con un fade suave. Combinado con el cross-fade del
-  // título en CollectorLayerHeader, la transición entre tabs lee como
-  // un swap natural (header primero, contenido después).
-  const mountOpacity = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(mountOpacity, {
-      toValue: 1,
-      duration: 280,
-      delay: 80,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [mountOpacity]);
-
   const content = (
     <Animated.View
       style={[
         styles.content,
-        { opacity: mountOpacity },
         respectLayerSpacing
           ? {
               paddingTop: topDeadSpace,

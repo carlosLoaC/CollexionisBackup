@@ -1,18 +1,27 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { FontAwesome5, Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useEffect, useRef, type ComponentProps } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
+import { CoinStackIcon } from '@/components/ui/icons/CoinStackIcon';
 import { ThemedText } from '@/components/ui/themed-text';
 import { withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
 
 type IoniconsName = ComponentProps<typeof Ionicons>['name'];
+type MaterialName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+type FontAwesome5Name = ComponentProps<typeof FontAwesome5>['name'];
 
 export type ContextualChipTone = 'info' | 'cta' | 'warn' | 'success';
+export type ContextualChipIconFamily = 'ionicons' | 'material' | 'fontawesome5' | 'coinstack';
 
 export interface ContextualChip {
 	key: string;
-	icon?: IoniconsName;
+	icon?: IoniconsName | MaterialName | FontAwesome5Name;
+	/** Optional icon family. Defaults to 'ionicons'. */
+	iconFamily?: ContextualChipIconFamily;
+	/** Optional rotation in degrees applied to the icon. Animated when value changes. */
+	iconRotateDeg?: number;
 	label: string;
 	value?: string | number;
 	tone?: ContextualChipTone;
@@ -38,10 +47,16 @@ export function ContextualHeader({ chips, rightSlot }: ContextualHeaderProps) {
 						const tone = chip.tone ?? 'info';
 						const tones = resolveTone(tone, palette);
 						const hasValue = chip.value !== undefined && chip.value !== null && chip.value !== '';
+						const iconColor = chip.onPress ? tones.fg : tones.fgStrong;
 						const content = (
 							<>
 								{chip.icon ? (
-									<Ionicons name={chip.icon} size={12} color={chip.onPress ? tones.fg : tones.fgStrong} style={styles.chipIcon} />
+									<AnimatedChipIcon
+										name={chip.icon as any}
+										family={chip.iconFamily}
+										color={iconColor}
+										rotateDeg={chip.iconRotateDeg ?? 0}
+									/>
 								) : null}
 								<ThemedText
 									style={[chip.onPress ? styles.chipLabel : styles.plainLabel, { color: chip.onPress ? tones.fg : tones.fgStrong }]}
@@ -87,6 +102,46 @@ export function ContextualHeader({ chips, rightSlot }: ContextualHeaderProps) {
 			)}
 			{rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
 		</View>
+	);
+}
+
+interface AnimatedChipIconProps {
+	name: IoniconsName | MaterialName | FontAwesome5Name;
+	family?: ContextualChipIconFamily;
+	color: string;
+	rotateDeg: number;
+}
+
+function AnimatedChipIcon({ name, family, color, rotateDeg }: AnimatedChipIconProps) {
+	const rotation = useRef(new Animated.Value(rotateDeg)).current;
+	useEffect(() => {
+		Animated.timing(rotation, {
+			toValue: rotateDeg,
+			duration: 220,
+			easing: Easing.out(Easing.cubic),
+			useNativeDriver: true,
+		}).start();
+	}, [rotateDeg, rotation]);
+	const transform = [
+		{
+			rotate: rotation.interpolate({
+				inputRange: [0, 360],
+				outputRange: ['0deg', '360deg'],
+			}),
+		},
+	];
+	return (
+		<Animated.View style={[styles.chipIcon, { transform }]}>
+			{family === 'material' ? (
+				<MaterialCommunityIcons name={name as any} size={12} color={color} />
+			) : family === 'fontawesome5' ? (
+				<FontAwesome5 name={name as any} size={12} color={color} solid />
+			) : family === 'coinstack' ? (
+				<CoinStackIcon size={13} color={color} />
+			) : (
+				<Ionicons name={name as any} size={12} color={color} />
+			)}
+		</Animated.View>
 	);
 }
 

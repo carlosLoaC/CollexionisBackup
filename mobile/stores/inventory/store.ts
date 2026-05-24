@@ -78,6 +78,7 @@ let queuePersistTimer: ReturnType<typeof setTimeout> | null = null;
 let bootstrapPromise: Promise<void> | null = null;
 let bootstrappedActorId: string | null = null;
 let libraryPersistTimer: ReturnType<typeof setTimeout> | null = null;
+let libraryInFlight: Promise<void> | null = null;
 const collectionPersistTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function notify(): void {
@@ -274,16 +275,20 @@ export function bootstrapInventoryStore(actorId?: string | null): Promise<void> 
   // for its library so the next hydrateLibrary() can serve from disk and
   // skip the network entirely.
   if (bootstrappedActorId === null && requested !== null && bootstrapPromise !== null) {
+    console.log('[inventory-store] adopt actor after actorless bootstrap', { actor: requested.slice(0, 8) });
     bootstrappedActorId = requested;
     bootstrapPromise = bootstrapPromise.then(async () => {
       const lib = await loadPersistedLibrary(requested);
       if (lib && Array.isArray(lib.collections)) {
+        console.log('[inventory-store] disk snapshot loaded', { count: lib.collections.length, ageMs: Date.now() - lib.hydratedAt });
         state.library.collections = lib.collections as LibrarySlice['collections'];
         state.library.status = 'ready';
         state.library.hydratedAt = lib.hydratedAt;
         state.library.error = null;
         state.library.revision += 1;
         notify();
+      } else {
+        console.log('[inventory-store] no disk snapshot for actor');
       }
     });
     return bootstrapPromise;
@@ -302,14 +307,19 @@ export function bootstrapInventoryStore(actorId?: string | null): Promise<void> 
         // 2. Library snapshot.
         const lib = await loadPersistedLibrary(requested);
         if (lib && Array.isArray(lib.collections)) {
+          console.log('[inventory-store] bootstrap disk hit', { count: lib.collections.length, ageMs: Date.now() - lib.hydratedAt });
           state.library.collections = lib.collections as LibrarySlice['collections'];
           state.library.status = 'ready';
           state.library.hydratedAt = lib.hydratedAt;
           state.library.error = null;
           state.library.revision += 1;
+        } else {
+          console.log('[inventory-store] bootstrap with actor: no snapshot');
         }
         // 3. Per-scope collection snapshots: we don't preload them all here
         //    (could be many); they're loaded lazily on first hydrateCollection.
+      } else {
+        console.log('[inventory-store] bootstrap actorless (queue only)');
       }
 
       notify();
@@ -350,42 +360,64 @@ export async function hydrateLibrary(
 
   if (!options?.force) {
     if (state.library.status === 'loading') return;
-    if (isLibraryFresh()) return; // local-first: serve from disk, no network.
+    if (isLibraryFresh()) {
+      console.log('[inventory-store] hydrateLibrary served from disk', { ageMs: Date.now() - state.library.hydratedAt });
+      return; // local-first: serve from disk, no network.
+    }
   }
-  state.library.status = 'loading';
+  // Coalesce concurrent hydrations: parallel callers (mount + focus +
+  // refresh event) must share a single in-flight network request so we
+  // avoid notify-storms (status=loading → ready → loading…) that produce
+  // visible mount/unmount flicker in consumer screens.
+  if (libraryInFlight) {
+    console.log('[inventory-store] hydrateLibrary join in-flight');
+    return libraryInFlight;
+  }
+  console.log('[inventory-store] hydrateLibrary fetching from network', { force: !!options?.force, status: state.library.status, hydratedAt: state.library.hydratedAt });
+  // Stale-while-revalidate: only surface a "loading" status when we have
+  // nothing to render yet. Otherwise keep `ready` so cards stay mounted.
+  const hadData = state.library.collections.length > 0 && state.library.hydratedAt > 0;
+  if (!hadData) {
+    state.library.status = 'loading';
+  }
   state.library.error = null;
   notify();
 
-  try {
-    const pageSize = 120;
-    const collected: any[] = [];
-    for (let page = 1; page <= 10; page += 1) {
-      const chunk = await withTimeout(
-        inventoryApi.getMyCollections(actorId, page, pageSize),
-        'getMyCollections',
-      );
-      if (!Array.isArray(chunk) || chunk.length === 0) break;
-      collected.push(...chunk);
-      if (chunk.length < pageSize) break;
-    }
-    state.library.collections = collected;
-    state.library.status = 'ready';
-    state.library.hydratedAt = Date.now();
-    state.library.revision += 1;
-    schedulePersistLibrary();
-    notify();
-  } catch (err) {
-    // If we have a stale-but-usable snapshot, prefer it over surfacing the
-    // error: local-first is also failure-resilient.
-    if (state.library.collections.length > 0 && state.library.hydratedAt > 0) {
+  libraryInFlight = (async () => {
+    try {
+      const pageSize = 120;
+      const collected: any[] = [];
+      for (let page = 1; page <= 10; page += 1) {
+        const chunk = await withTimeout(
+          inventoryApi.getMyCollections(actorId, page, pageSize),
+          'getMyCollections',
+        );
+        if (!Array.isArray(chunk) || chunk.length === 0) break;
+        collected.push(...chunk);
+        if (chunk.length < pageSize) break;
+      }
+      state.library.collections = collected;
       state.library.status = 'ready';
-      state.library.error = null;
-    } else {
-      state.library.status = 'error';
-      state.library.error = err instanceof Error ? err.message : 'Library load failed';
+      state.library.hydratedAt = Date.now();
+      state.library.revision += 1;
+      schedulePersistLibrary();
+      notify();
+    } catch (err) {
+      // If we have a stale-but-usable snapshot, prefer it over surfacing the
+      // error: local-first is also failure-resilient.
+      if (state.library.collections.length > 0 && state.library.hydratedAt > 0) {
+        state.library.status = 'ready';
+        state.library.error = null;
+      } else {
+        state.library.status = 'error';
+        state.library.error = err instanceof Error ? err.message : 'Library load failed';
+      }
+      notify();
+    } finally {
+      libraryInFlight = null;
     }
-    notify();
-  }
+  })();
+  return libraryInFlight;
 }
 
 /**
@@ -446,7 +478,14 @@ export async function hydrateCollection(
     if (slice.status === 'loading') return;
     if (isCollectionFresh(slice)) return; // local-first: serve from disk.
   }
-  slice.status = 'loading';
+  // Stale-while-revalidate: only flip to 'loading' when we have nothing to
+  // render yet. Otherwise keep the slice 'ready' so the screen never
+  // unmounts its cards (which would replay StaggeredAppear and read as a
+  // visual flicker on every focus regain).
+  const sliceHadData = slice.items.length > 0 && slice.hydratedAt > 0;
+  if (!sliceHadData) {
+    slice.status = 'loading';
+  }
   slice.error = null;
   bumpCollectionRevision(slice);
   notify();

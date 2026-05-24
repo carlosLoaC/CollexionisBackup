@@ -99,6 +99,8 @@ export interface WishlistEntry {
   ActorId: string;
   TargetType: 'COLLECTION' | 'ITEM' | 'ITEM_VERSION';
   TargetId: string;
+  AdvisorConsumptionLedgerId?: string | null;
+  AgentConsumptionLedgerId?: string | null;
   Notes?: string | null;
   TrackerEnabled?: boolean;
   TrackerLastRunAt?: string | null;

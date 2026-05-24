@@ -11,6 +11,7 @@ import { getGlobalTabPreContentInset } from '@/utils/tab-content-inset';
 import { enqueueUpdateUserCollection, useInventoryLibrary } from '@/stores/inventory';
 import type { DisplayCollection } from '@collexionis/lib/models';
 import { useIsFocused } from '@react-navigation/native';
+import { ContentTransition } from '@/components/ui/ContentTransition';
 import { ApiDataTab } from '@/components/ui/ApiDataTab';
 import { CollectorLayerHeader } from '@/components/ui/CollectorLayerHeader';
 import { TabScreen } from '@/components/ui/TabScreen';
@@ -307,31 +308,35 @@ export default function LibraryScreen() {
     />
   );
 
-  // Welcome / Welcome+Error / Loading -> patron canonico unificado del ecosistema
-  if (loading || error || !hasCollections) {
-    return (
-      <ApiDataTab
-        title="menu.items.Library"
-        loading={loading}
-        error={error}
-        onRefresh={() => library.refresh()}
-      >
-        {/* empty -> ApiDataTab renders TabWelcome automatically */}
-      </ApiDataTab>
-    );
-  }
+  // Welcome / Welcome+Error / Loading -> renderizamos DENTRO del mismo
+  // TabScreen para que el shell padre nunca se reemplace. Esto elimina el
+  // remount de la lista y el parpadeo al volver atras desde CollectionItems.
+  const showEmptyShell = error || !hasCollections;
+  void loading;
 
   return (
     <TabScreen respectLayerSpacing={false}>
       <View style={styles.container}>
         <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-          <PinchGestureHandler onHandlerStateChange={onPinchStateChange}>
-            <View collapsable={false} style={styles.gestureRoot}>
-              <ViewModeTransition mode={viewMode} style={styles.gestureRoot}>
-                {viewMode === 'card' ? renderCardMode() : renderListMode()}
-              </ViewModeTransition>
-            </View>
-          </PinchGestureHandler>
+          <ContentTransition loading={loading && !hasCollections && !error} style={styles.gestureRoot}>
+            {showEmptyShell ? (
+              <ApiDataTab
+                title="menu.items.Library"
+                error={error}
+                onRefresh={() => library.refresh()}
+              >
+                {/* empty -> ApiDataTab renders TabWelcome automatically */}
+              </ApiDataTab>
+            ) : (
+              <PinchGestureHandler onHandlerStateChange={onPinchStateChange}>
+                <View collapsable={false} style={styles.gestureRoot}>
+                  <ViewModeTransition mode={viewMode} style={styles.gestureRoot}>
+                    {viewMode === 'card' ? renderCardMode() : renderListMode()}
+                  </ViewModeTransition>
+                </View>
+              </PinchGestureHandler>
+            )}
+          </ContentTransition>
         </SafeAreaView>
 
         <CollectionInspector

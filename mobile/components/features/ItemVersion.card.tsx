@@ -23,6 +23,7 @@ type ItemVersionCardProps = {
   isNew?: boolean;
   newCount?: number;
   isTransitioning?: boolean;
+  wishlistBadge?: 'advisor' | 'agent' | null;
   /** @deprecated brushstroke marker is not rendered on item-version cards */
   statusLabel?: string;
   size?: 'md' | 'sm' | 'xs' | 'compact';

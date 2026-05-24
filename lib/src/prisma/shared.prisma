@@ -126,6 +126,19 @@ model Actor {
   updatedAt          DateTime    @default(now()) @updatedAt @map("updatedAt")
   nickname           String?     @unique @map("nickname") @db.VarChar(30)
 
+  // --- Progreso de colección (anti-abuso + señal de coleccionista real) ---
+  // Calculado periódicamente por jobs batch. Se usa para:
+  // 1. Priorizar matching de Advisor/Agent en usuarios con colección activa real.
+  // 2. Detectar cuentas fake que consumen welcome grant sin actividad genuina.
+  // Fórmula: inventory_count*0.3 + wishlist_count*0.2 + trades_completed*0.5, capped 1000.
+  collectionProgressScore Int     @default(0) @map("collectionProgressScore")
+  totalInventoryItems     Int     @default(0) @map("totalInventoryItems")
+  totalTradesCompleted    Int     @default(0) @map("totalTradesCompleted")
+
+  // --- Estado de grants (evita doble emisión) ---
+  welcomeGrantIssued      Boolean @default(false) @map("welcomeGrantIssued")
+  pioneerGrantIssued      Boolean @default(false) @map("pioneerGrantIssued")
+
   profile                 Profile?               @relation(fields: [profileId], references: [id])
   organization            Organization?          @relation(fields: [organizationId], references: [id])
   memberships             ActorMembership[]      @relation("ActorMemberships")
@@ -1625,6 +1638,8 @@ model Wishlist {
   ActorId                  String                        @map("ActorId")
   TargetType               WishlistTargetType            @map("TargetType")
   TargetId                 String                        @map("TargetId")
+  AdvisorConsumptionLedgerId String?                     @map("AdvisorConsumptionLedgerId")
+  AgentConsumptionLedgerId   String?                     @map("AgentConsumptionLedgerId")
   Notes                    String?                       @map("Notes") @db.Text
   TrackerEnabled           Boolean                       @default(false) @map("TrackerEnabled")
   TrackerMaxPurchaseAmount Decimal?                      @map("TrackerMaxPurchaseAmount") @db.Decimal(10, 2)
@@ -2165,4 +2180,500 @@ model ContentReport {
   @@index([Reason, Status])
   @@index([EntityType, EntityId, Reason, Status])
   @@map("ContentReport")
+}
+
+// ==========================================================================
+// ECONOMY & MARKETPLACE — Plan Maestro 2026
+// Convenciones: PascalCase puro para modelos y campos. Decimal(18,8) para USD
+// finos; BigInt para montos COP (almacenados en centavos para evitar floats).
+// ==========================================================================
+
+enum EconomyPlanTier {
+  FREE
+  PLUS
+  PRO
+  PUBLISHER
+}
+
+enum EconomyAchievementCode {
+  PIONEER
+  FIRST_WIKI_EDIT
+  FIRST_TRADE_COMPLETED
+  FIRST_MARKETPLACE_SALE
+}
+
+enum EconomyTokenLedgerReason {
+  CONSUMPTION_ADVISOR_MATCH
+  CONSUMPTION_AGENT_MATCH
+  CONSUMPTION_MARKETPLACE_LIST
+  CONSUMPTION_MARKETPLACE_COMMISSION
+  CONSUMPTION_TOKEN_TRANSFER_SENT
+  GRANT_MONTHLY
+  GRANT_ACHIEVEMENT
+  GRANT_ONBOARDING
+  GRANT_WELCOME                // 15 tokens para usuario nuevo (any plan)
+  GRANT_PIONEER_VITALICIO      // 2000 tokens one-time para pioneros verificados
+  GRANT_BUNDLE_PURCHASE
+  GRANT_TOKEN_TRANSFER_RECEIVED // crédito al receptor de transferencia P2P
+  CREDIT_REFUND_ADVISOR
+  CREDIT_REFUND_AGENT
+  CYCLE_ROLLOVER_RESET
+  ADJUSTMENT_MANUAL
+}
+
+enum EconomySubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+  TRIALING
+}
+
+enum EconomyInvoiceStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  VOIDED
+}
+
+enum EconomyBundleStatus {
+  ACTIVE
+  HIDDEN
+  RETIRED
+}
+
+enum PaymentProvider {
+  WOMPI
+  MERCADO_PAGO
+  STRIPE
+  MANUAL
+}
+
+enum PaymentMethod {
+  NEQUI
+  BANCOLOMBIA_BUTTON
+  DAVIPLATA
+  PSE
+  CARD
+  WALLET_TOKENS
+  INTERNAL_CREDIT
+}
+
+enum PaymentIntentPurpose {
+  SUBSCRIPTION_PLUS
+  SUBSCRIPTION_PRO
+  TOKEN_BUNDLE
+  MARKETPLACE_ORDER
+}
+
+enum PaymentIntentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  VOIDED
+  ERROR
+  EXPIRED
+}
+
+enum MarketplaceListingStatus {
+  ACTIVE
+  PAUSED
+  SOLD
+  REMOVED
+  EXPIRED
+}
+
+enum MarketplaceOrderStatus {
+  PENDING_PAYMENT
+  PAID
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELED
+  DISPUTED
+  REFUNDED
+}
+
+enum EconomyPayoutRequestStatus {
+  REQUESTED
+  IN_REVIEW
+  APPROVED
+  PAID
+  REJECTED
+}
+
+// --------------------------------------------------------------------------
+// EconomyPlan: catalogo versionable de planes (FREE/PLUS/PRO/...).
+// Tokens del grant mensual NO se acumulan (Accumulates=false).
+// --------------------------------------------------------------------------
+model EconomyPlan {
+  Id                String          @id @default(uuid()) @map("Id")
+  Tier              EconomyPlanTier @unique @map("Tier")
+  Name              String          @map("Name") @db.VarChar(80)
+  PriceUsd          Decimal?        @map("PriceUsd") @db.Decimal(10, 2)
+  PriceCopCents     BigInt?         @map("PriceCopCents")
+  MonthlyTokenGrant Int             @default(0) @map("MonthlyTokenGrant")
+  Accumulates       Boolean         @default(false) @map("Accumulates")
+  IsActive          Boolean         @default(true) @map("IsActive")
+  PolicyVersion     String          @map("PolicyVersion") @db.VarChar(20)
+  Description       String?         @map("Description") @db.VarChar(500)
+  CreatedAt         DateTime        @default(now()) @map("CreatedAt")
+  UpdatedAt         DateTime        @default(now()) @updatedAt @map("UpdatedAt")
+
+  Subscriptions EconomySubscription[]
+
+  @@map("EconomyPlan")
+}
+
+// --------------------------------------------------------------------------
+// EconomyTokenLedger: libro mayor append-only del wallet de tokens.
+// Saldo unico por usuario (BalanceAfter es el running balance).
+// Todas las columnas auditables de la policy v1.0.0 estan presentes.
+// --------------------------------------------------------------------------
+model EconomyTokenLedger {
+  Id                        String                   @id @default(uuid()) @map("Id")
+  AuthUserId                String                   @map("AuthUserId")
+  Delta                     Int                      @map("Delta")
+  BalanceAfter              Int                      @map("BalanceAfter")
+  Reason                    EconomyTokenLedgerReason @map("Reason")
+  Operation                 String                   @map("Operation") @db.VarChar(120)
+  // Pricing breakdown (presente en consumos; null en grants/ajustes).
+  BaseCostUsd               Decimal?                 @map("BaseCostUsd") @db.Decimal(18, 8)
+  FinalCostUsd              Decimal?                 @map("FinalCostUsd") @db.Decimal(18, 8)
+  RarityScore               Float?                   @map("RarityScore")
+  RarityFactor              Float?                   @map("RarityFactor")
+  SupplyRatio               Float?                   @map("SupplyRatio")
+  VisibilityRatio           Float?                   @map("VisibilityRatio")
+  MarketValueUsd            Decimal?                 @map("MarketValueUsd") @db.Decimal(18, 6)
+  MarketValueCapUsd         Decimal?                 @map("MarketValueCapUsd") @db.Decimal(18, 8)
+  ScarcityMultiplier        Float?                   @map("ScarcityMultiplier")
+  ActionIntensityMultiplier Float?                   @map("ActionIntensityMultiplier")
+  MarketFrictionMultiplier  Float?                   @map("MarketFrictionMultiplier")
+  MarginMultiplier          Float?                   @map("MarginMultiplier")
+  FloorTokensApplied        Boolean?                 @map("FloorTokensApplied")
+  ActionType                String?                  @map("ActionType") @db.VarChar(20)
+  // Refund context (presente en CREDIT_REFUND_*).
+  OriginalLedgerId          String?                  @map("OriginalLedgerId")
+  RefundPolicyApplied       String?                  @map("RefundPolicyApplied") @db.VarChar(40)
+  RefundPct                 Float?                   @map("RefundPct")
+  RefundReason              String?                  @map("RefundReason") @db.VarChar(80)
+  // Auditoria + versionado.
+  PricingVersion            String                   @map("PricingVersion") @db.VarChar(20)
+  Metadata                  Json?                    @map("Metadata")
+  CreatedAt                 DateTime                 @default(now()) @map("CreatedAt")
+
+  @@index([AuthUserId, CreatedAt])
+  @@index([Reason, CreatedAt])
+  @@index([OriginalLedgerId])
+  @@index([Operation])
+  @@map("EconomyTokenLedger")
+}
+
+// --------------------------------------------------------------------------
+// EconomyAchievementUnlock: idempotente por (AuthUserId, Code).
+// --------------------------------------------------------------------------
+model EconomyAchievementUnlock {
+  Id            String                 @id @default(uuid()) @map("Id")
+  AuthUserId    String                 @map("AuthUserId")
+  Code          EconomyAchievementCode @map("Code")
+  Points        Int                    @default(0) @map("Points")
+  TokensGranted Int?                   @map("TokensGranted")
+  Metadata      Json?                  @map("Metadata")
+  CreatedAt     DateTime               @default(now()) @map("CreatedAt")
+
+  @@unique([AuthUserId, Code])
+  @@index([Code, CreatedAt])
+  @@map("EconomyAchievementUnlock")
+}
+
+// --------------------------------------------------------------------------
+// EconomySubscription: una fila ACTIVE por usuario.
+// Provider/ProviderSubscriptionId mapean al recurrente externo (Wompi).
+// --------------------------------------------------------------------------
+model EconomySubscription {
+  Id                     String                    @id @default(uuid()) @map("Id")
+  AuthUserId             String                    @map("AuthUserId")
+  PlanId                 String                    @map("PlanId")
+  Status                 EconomySubscriptionStatus @map("Status")
+  Provider               PaymentProvider           @map("Provider")
+  ProviderCustomerRef    String?                   @map("ProviderCustomerRef") @db.VarChar(120)
+  ProviderSubscriptionId String?                   @map("ProviderSubscriptionId") @db.VarChar(120)
+  CurrentCycleStart      DateTime                  @map("CurrentCycleStart")
+  CurrentCycleEnd        DateTime                  @map("CurrentCycleEnd")
+  CanceledAt             DateTime?                 @map("CanceledAt")
+  Metadata               Json?                     @map("Metadata")
+  CreatedAt              DateTime                  @default(now()) @map("CreatedAt")
+  UpdatedAt              DateTime                  @default(now()) @updatedAt @map("UpdatedAt")
+
+  Plan EconomyPlan @relation(fields: [PlanId], references: [Id])
+
+  @@index([AuthUserId, Status])
+  @@index([Status, CurrentCycleEnd])
+  @@index([Provider, ProviderSubscriptionId])
+  @@map("EconomySubscription")
+}
+
+// --------------------------------------------------------------------------
+// EconomyBundle: catalogo one-time de paquetes de tokens (NO expiran).
+// --------------------------------------------------------------------------
+model EconomyBundle {
+  Id            String              @id @default(uuid()) @map("Id")
+  Code          String              @unique @map("Code") @db.VarChar(40)
+  Name          String              @map("Name") @db.VarChar(120)
+  Tokens        Int                 @map("Tokens")
+  PriceUsd      Decimal             @map("PriceUsd") @db.Decimal(10, 2)
+  PriceCopCents BigInt              @map("PriceCopCents")
+  Status        EconomyBundleStatus @default(ACTIVE) @map("Status")
+  SortOrder     Int                 @default(0) @map("SortOrder")
+  Description   String?             @map("Description") @db.VarChar(500)
+  CreatedAt     DateTime            @default(now()) @map("CreatedAt")
+  UpdatedAt     DateTime            @default(now()) @updatedAt @map("UpdatedAt")
+
+  @@index([Status, SortOrder])
+  @@map("EconomyBundle")
+}
+
+// --------------------------------------------------------------------------
+// TokenTransfer: transferencias P2P de créditos entre usuarios (regalo,
+// vaca grupal, etc.). Cada transferencia genera DOS entradas en
+// EconomyTokenLedger: un DEBIT al emisor y un CREDIT al receptor.
+// Los créditos nunca salen de la plataforma: no son dinero, no se canjean.
+// --------------------------------------------------------------------------
+enum TokenTransferStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+model TokenTransfer {
+  Id              String              @id @default(uuid()) @map("Id")
+  FromAuthUserId  String              @map("FromAuthUserId")
+  ToAuthUserId    String              @map("ToAuthUserId")
+  Amount          Int                 @map("Amount")
+  Reason          String?             @map("Reason") @db.VarChar(120)
+  Note            String?             @map("Note") @db.VarChar(500)
+  Status          TokenTransferStatus @default(COMPLETED) @map("Status")
+  // Ledger entries generadas por esta transferencia
+  DebitLedgerId   String?             @map("DebitLedgerId")
+  CreditLedgerId  String?             @map("CreditLedgerId")
+  // Anti-abuse: score del emisor en el momento de la transferencia
+  SenderProgressScore Int?            @map("SenderProgressScore")
+  CreatedAt       DateTime            @default(now()) @map("CreatedAt")
+
+  @@index([FromAuthUserId, CreatedAt])
+  @@index([ToAuthUserId, CreatedAt])
+  @@index([Status, CreatedAt])
+  @@map("TokenTransfer")
+}
+
+// --------------------------------------------------------------------------
+// EconomyIssuanceAudit: registro inmutable de cada emisión de créditos
+// (welcome grant, pioneer grant, bundle compra). Complementa EconomyTokenLedger
+// con contexto de negocio para auditorías DIAN y estadísticas internas.
+// --------------------------------------------------------------------------
+model EconomyIssuanceAudit {
+  Id            String   @id @default(uuid()) @map("Id")
+  AuthUserId    String   @map("AuthUserId")
+  IssuanceType  String   @map("IssuanceType") @db.VarChar(40)  // WELCOME_GRANT | PIONEER_GRANT | BUNDLE_PURCHASE | MONTHLY_GRANT
+  TokensIssued  Int      @map("TokensIssued")
+  TriggerRef    String?  @map("TriggerRef") @db.VarChar(120)   // bundleCode, achievementCode, subscriptionId
+  LedgerId      String?  @map("LedgerId")                       // FK a EconomyTokenLedger
+  Metadata      Json?    @map("Metadata")
+  CreatedAt     DateTime @default(now()) @map("CreatedAt")
+
+  @@index([AuthUserId, IssuanceType])
+  @@index([IssuanceType, CreatedAt])
+  @@map("EconomyIssuanceAudit")
+}
+
+// --------------------------------------------------------------------------
+// EconomyInvoice: factura interna. Generada al confirmar pago de subs/bundle.
+// --------------------------------------------------------------------------
+model EconomyInvoice {
+  Id                String               @id @default(uuid()) @map("Id")
+  Number            String               @unique @map("Number") @db.VarChar(40)
+  AuthUserId        String               @map("AuthUserId")
+  Status            EconomyInvoiceStatus @default(PENDING) @map("Status")
+  Provider          PaymentProvider      @map("Provider")
+  ProviderReference String?              @map("ProviderReference") @db.VarChar(120)
+  AmountCopCents    BigInt               @map("AmountCopCents")
+  AmountUsd         Decimal              @map("AmountUsd") @db.Decimal(10, 2)
+  Description       String               @map("Description") @db.VarChar(500)
+  PaidAt            DateTime?            @map("PaidAt")
+  RefundedAt        DateTime?            @map("RefundedAt")
+  Metadata          Json?                @map("Metadata")
+  CreatedAt         DateTime             @default(now()) @map("CreatedAt")
+  UpdatedAt         DateTime             @default(now()) @updatedAt @map("UpdatedAt")
+
+  @@index([AuthUserId, CreatedAt])
+  @@index([Status, CreatedAt])
+  @@index([Provider, ProviderReference])
+  @@map("EconomyInvoice")
+}
+
+// --------------------------------------------------------------------------
+// PaymentIntent: registro unico por intento de pago (cobro real).
+// IdempotencyKey evita duplicados cuando el cliente reintenta.
+// --------------------------------------------------------------------------
+model PaymentIntent {
+  Id                String               @id @default(uuid()) @map("Id")
+  AuthUserId        String               @map("AuthUserId")
+  Provider          PaymentProvider      @map("Provider")
+  Method            PaymentMethod?       @map("Method")
+  Status            PaymentIntentStatus  @default(PENDING) @map("Status")
+  AmountCopCents    BigInt               @map("AmountCopCents")
+  IdempotencyKey    String               @unique @map("IdempotencyKey") @db.VarChar(120)
+  Purpose           PaymentIntentPurpose @map("Purpose")
+  PurposeRefId      String?              @map("PurposeRefId")
+  ProviderReference String?              @map("ProviderReference") @db.VarChar(120)
+  RedirectUrl       String?              @map("RedirectUrl") @db.VarChar(500)
+  RawRequest        Json?                @map("RawRequest")
+  RawResponse       Json?                @map("RawResponse")
+  ErrorMessage      String?              @map("ErrorMessage") @db.VarChar(500)
+  ExpiresAt         DateTime?            @map("ExpiresAt")
+  CompletedAt       DateTime?            @map("CompletedAt")
+  CreatedAt         DateTime             @default(now()) @map("CreatedAt")
+  UpdatedAt         DateTime             @default(now()) @updatedAt @map("UpdatedAt")
+
+  @@index([AuthUserId, CreatedAt])
+  @@index([Status, CreatedAt])
+  @@index([Provider, ProviderReference])
+  @@index([Purpose, PurposeRefId])
+  @@map("PaymentIntent")
+}
+
+// --------------------------------------------------------------------------
+// PaymentWebhookEvent: log inmutable de webhooks del proveedor.
+// Idempotente por (Provider, ProviderEventId). Soporta DLQ via Error/Processed.
+// --------------------------------------------------------------------------
+model PaymentWebhookEvent {
+  Id              String          @id @default(uuid()) @map("Id")
+  Provider        PaymentProvider @map("Provider")
+  ProviderEventId String          @map("ProviderEventId") @db.VarChar(120)
+  EventType       String          @map("EventType") @db.VarChar(80)
+  Signature       String?         @map("Signature") @db.VarChar(500)
+  Payload         Json            @map("Payload")
+  Processed       Boolean         @default(false) @map("Processed")
+  ProcessedAt     DateTime?       @map("ProcessedAt")
+  Error           String?         @map("Error") @db.VarChar(500)
+  RetryCount      Int             @default(0) @map("RetryCount")
+  CreatedAt       DateTime        @default(now()) @map("CreatedAt")
+
+  @@unique([Provider, ProviderEventId])
+  @@index([Processed, CreatedAt])
+  @@index([EventType, CreatedAt])
+  @@map("PaymentWebhookEvent")
+}
+
+// --------------------------------------------------------------------------
+// MarketplaceListing: publicacion de un vendedor (precio fijo, buy-now).
+// Subastas se modelaran en Beta-2 sin tocar este modelo.
+// --------------------------------------------------------------------------
+model MarketplaceListing {
+  Id               String                   @id @default(uuid()) @map("Id")
+  SellerAuthUserId String                   @map("SellerAuthUserId")
+  ItemId           String                   @map("ItemId")
+  ItemVersionId   String?                   @map("ItemVersionId")
+  PriceCopCents    BigInt                   @map("PriceCopCents")
+  Condition        String                   @map("Condition") @db.VarChar(40)
+  Quantity         Int                      @default(1) @map("Quantity")
+  Title            String                   @map("Title") @db.VarChar(180)
+  Description      String?                  @map("Description") @db.VarChar(2000)
+  Photos           Json?                    @map("Photos")
+  Status           MarketplaceListingStatus @default(ACTIVE) @map("Status")
+  PublishedAt      DateTime                 @default(now()) @map("PublishedAt")
+  ExpiresAt        DateTime?                @map("ExpiresAt")
+  Metadata         Json?                    @map("Metadata")
+  CreatedAt        DateTime                 @default(now()) @map("CreatedAt")
+  UpdatedAt        DateTime                 @default(now()) @updatedAt @map("UpdatedAt")
+
+  Orders MarketplaceOrder[]
+
+  @@index([SellerAuthUserId, Status])
+  @@index([Status, PublishedAt])
+  @@index([ItemId, Status])
+  @@map("MarketplaceListing")
+}
+
+// --------------------------------------------------------------------------
+// MarketplaceOrder: orden de compra buy-now. Cantidades fijas en COP.
+// Comision Collexionis + fee pasarela calculados al crear la orden.
+// --------------------------------------------------------------------------
+model MarketplaceOrder {
+  Id                  String                 @id @default(uuid()) @map("Id")
+  ListingId           String                 @map("ListingId")
+  BuyerAuthUserId     String                 @map("BuyerAuthUserId")
+  SellerAuthUserId    String                 @map("SellerAuthUserId")
+  Status              MarketplaceOrderStatus @default(PENDING_PAYMENT) @map("Status")
+  PriceCopCents       BigInt                 @map("PriceCopCents")
+  CommissionCopCents  BigInt                 @map("CommissionCopCents")
+  GatewayFeeCopCents  BigInt                 @map("GatewayFeeCopCents")
+  SellerNetCopCents   BigInt                 @map("SellerNetCopCents")
+  PaymentIntentId     String?                @map("PaymentIntentId")
+  PaidAt              DateTime?              @map("PaidAt")
+  ShippedAt           DateTime?              @map("ShippedAt")
+  TrackingCode        String?                @map("TrackingCode") @db.VarChar(80)
+  DeliveredAt         DateTime?              @map("DeliveredAt")
+  CompletedAt         DateTime?              @map("CompletedAt")
+  CanceledAt          DateTime?              @map("CanceledAt")
+  CancelReason        String?                @map("CancelReason") @db.VarChar(300)
+  Metadata            Json?                  @map("Metadata")
+  CreatedAt           DateTime               @default(now()) @map("CreatedAt")
+  UpdatedAt           DateTime               @default(now()) @updatedAt @map("UpdatedAt")
+
+  Listing MarketplaceListing @relation(fields: [ListingId], references: [Id])
+
+  @@index([BuyerAuthUserId, CreatedAt])
+  @@index([SellerAuthUserId, CreatedAt])
+  @@index([Status, CreatedAt])
+  @@index([ListingId])
+  @@map("MarketplaceOrder")
+}
+
+// --------------------------------------------------------------------------
+// SellerBalanceMovement: ledger append-only del saldo COP de cada vendedor
+// (separado del wallet de tokens). Source indica origen del movimiento.
+// --------------------------------------------------------------------------
+model SellerBalanceMovement {
+  Id                   String   @id @default(uuid()) @map("Id")
+  AuthUserId           String   @map("AuthUserId")
+  DeltaCopCents        BigInt   @map("DeltaCopCents")
+  BalanceAfterCopCents BigInt   @map("BalanceAfterCopCents")
+  Source               String   @map("Source") @db.VarChar(60)
+  SourceRefId          String?  @map("SourceRefId")
+  Notes                String?  @map("Notes") @db.VarChar(300)
+  Metadata             Json?    @map("Metadata")
+  CreatedAt            DateTime @default(now()) @map("CreatedAt")
+
+  @@index([AuthUserId, CreatedAt])
+  @@index([Source, CreatedAt])
+  @@map("SellerBalanceMovement")
+}
+
+// --------------------------------------------------------------------------
+// EconomyPayoutRequest: solicitud de retiro del saldo COP a una cuenta externa
+// (Nequi/Bancolombia/Daviplata). Procesado manualmente en beta.
+// --------------------------------------------------------------------------
+model EconomyPayoutRequest {
+  Id                 String                     @id @default(uuid()) @map("Id")
+  AuthUserId         String                     @map("AuthUserId")
+  AmountCopCents     BigInt                     @map("AmountCopCents")
+  Method             PaymentMethod              @map("Method")
+  DestinationAccount String                     @map("DestinationAccount") @db.VarChar(120)
+  DestinationName    String                     @map("DestinationName") @db.VarChar(120)
+  DestinationDocId   String                     @map("DestinationDocId") @db.VarChar(40)
+  Status             EconomyPayoutRequestStatus @default(REQUESTED) @map("Status")
+  Notes              String?                    @map("Notes") @db.VarChar(500)
+  ProcessedAt        DateTime?                  @map("ProcessedAt")
+  ProcessedByActorId String?                    @map("ProcessedByActorId")
+  ProviderReference  String?                    @map("ProviderReference") @db.VarChar(120)
+  Metadata           Json?                      @map("Metadata")
+  CreatedAt          DateTime                   @default(now()) @map("CreatedAt")
+  UpdatedAt          DateTime                   @default(now()) @updatedAt @map("UpdatedAt")
+
+  @@index([AuthUserId, Status])
+  @@index([Status, CreatedAt])
+  @@map("EconomyPayoutRequest")
 }

@@ -6,6 +6,8 @@ import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { BrandImage } from '@/components/ui/BrandImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     Animated,
@@ -32,6 +34,9 @@ export interface CollectionListProps {
   completionPercentage?: number;
   isNew?: boolean;
   isCollectionNew?: boolean;
+  /** When the collection represents a wishlisted target (not owned), render
+   *  an icon badge in the right block indicating advisor/agent tracking. */
+  wishlistBadge?: 'advisor' | 'agent' | null;
   onSelect?: () => void;
   onLongPress?: (event: GestureResponderEvent) => void;
   delayLongPress?: number;
@@ -52,6 +57,7 @@ export function CollectionList({
   completionPercentage = 0,
   isNew = false,
   isCollectionNew = false,
+  wishlistBadge = null,
   onSelect,
   onLongPress,
   delayLongPress,
@@ -273,6 +279,28 @@ export function CollectionList({
             },
           ]}
         >
+          {wishlistBadge ? (
+            <View
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: withAlpha(palette.uiBadgeBg, 0.9),
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: palette.uiBadgeBorder,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {wishlistBadge === 'agent' ? (
+                <MaterialCommunityIcons name="incognito" size={Math.max(16, Math.round(titleSize * 0.95))} color={palette.collectorAccent} />
+              ) : (
+                <Ionicons name="megaphone" size={Math.max(16, Math.round(titleSize * 0.95))} color={palette.collectorAccent} />
+              )}
+            </View>
+          ) : (
+            <>
           {/* Porcentaje con jerarquía tipográfica: cifra dominante, % secundario */}
           <Text
             style={[
@@ -334,6 +362,8 @@ export function CollectionList({
               },
             ]}
           />
+            </>
+          )}
         </Animated.View>
       </View>
       {isFreshCollection ? (

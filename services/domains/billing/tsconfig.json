@@ -10,8 +10,6 @@
     "node_modules",
     "dist",
     "src/**/*.spec.ts",
-    "src/**/*.test.ts",
-    "src/economy/**",
-    "src/payments/**"
+    "src/**/*.test.ts"
   ]
 }

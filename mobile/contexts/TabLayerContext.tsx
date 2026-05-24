@@ -24,6 +24,10 @@ export interface TabLayerMetrics {
   headerOverlayContent: ReactNode | null;
   /** Returns the highest-priority overlay registered for the given active tab key. */
   getHeaderOverlayForTab: (activeTabKey: string) => ReactNode | null;
+  /** Returns true iff at least one overlay is registered for the given tab key
+   *  (or a tab-agnostic overlay exists). Used by the tab-fade gate so the body
+   *  never paints before the tab's header has registered its final shape. */
+  hasHeaderOverlayForTab: (activeTabKey: string) => boolean;
   setHeaderOverlayContent: (content: ReactNode | null, ownerId: string, priorityOrOptions?: number | { priority?: number; tabKey?: string | null }) => void;
   clearHeaderOverlayContent: (ownerId: string) => void;
   setMenuVisualHeight: (h: number) => void;
@@ -161,6 +165,12 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
     return sorted[0]?.content ?? null;
   }, [headerOverlayRegistry]);
 
+  const hasHeaderOverlayForTab = useCallback((activeTabKey: string): boolean => {
+    return Object.values(headerOverlayRegistry).some(
+      (e) => (e.tabKey === null || e.tabKey === activeTabKey) && e.content != null,
+    );
+  }, [headerOverlayRegistry]);
+
   // Reset animated and state values when screen dimensions change (rotation, etc.).
   // menuProgressValue / menuVisualHeightValue are stable refs — in deps for exhaustive-deps compliance only.
   useEffect(() => {
@@ -182,6 +192,7 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
       menuExtraHeight,
       headerOverlayContent,
       getHeaderOverlayForTab,
+      hasHeaderOverlayForTab,
       setHeaderOverlayContent,
       clearHeaderOverlayContent,
       menuProgressValue,
@@ -196,7 +207,7 @@ export function TabLayerProvider({ children }: { children: React.ReactNode }) {
     // menuProgressValue / menuVisualHeightValue are stable refs;
     // setters from useState are also stable — safe to omit from deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [clearHeaderOverlayContent, getHeaderOverlayForTab, headerOverlayContent, metrics, menuCollapsedVisualHeight, menuExpandProgress, menuExtraHeight, menuHidden, menuVisualHeight, setHeaderOverlayContent]
+    [clearHeaderOverlayContent, getHeaderOverlayForTab, hasHeaderOverlayForTab, headerOverlayContent, metrics, menuCollapsedVisualHeight, menuExpandProgress, menuExtraHeight, menuHidden, menuVisualHeight, setHeaderOverlayContent]
   );
 
   return <TabLayerContext.Provider value={value}>{children}</TabLayerContext.Provider>;

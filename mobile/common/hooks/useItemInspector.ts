@@ -18,6 +18,9 @@ import { emitInventoryRefresh } from '@/utils/inventory-refresh-events';
 import { applyOverlay } from '@/utils/entity-overlay';
 import { enqueueMutation } from '@/utils/mutation-outbox';
 import { localFirst, clearLocalSnapshot } from '@/utils/local-first-cache';
+import {
+  ensureTokensForActivation,
+} from '@/utils/wishlist-token-gate';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/contexts/I18nContext';
 
@@ -127,12 +130,18 @@ export type ItemInspectorInput = {
   collectionName?: string;
   wishlistEntryId?: string | null;
   wishlistTrackerEnabled?: boolean;
+  wishlistAgentEnabled?: boolean;
   wishlistTargetId?: string;
   wishlistTargetType?: 'item' | 'itemVersion' | 'collection';
-  onWishlistChanged?: () => void;
+  onWishlistChanged?: (patch?: WishlistChangedPatch) => void;
   onCopyDeleted?: (copyId: string) => void;
   onClose: () => void;
 };
+
+export type WishlistChangedPatch =
+  | { kind: 'removed'; wishlistId: string }
+  | { kind: 'added'; wishlistId: string; trackerEnabled?: boolean; agentEnabled?: boolean }
+  | { kind: 'updated'; wishlistId: string; trackerEnabled?: boolean; agentEnabled?: boolean };
 
 export interface ItemInspectorHandle {
   // ── copy navigation ──────────────────────────────────────────────────────
@@ -237,10 +246,12 @@ export interface ItemInspectorHandle {
   // ── wishlist ─────────────────────────────────────────────────────────────
   wishlistEntryId: string | null;
   wishlistTrackerEnabled: boolean;
+  wishlistAgentEnabled: boolean;
   isWishlistMode: boolean;
   addToWishlist: () => Promise<void>;
   removeFromWishlist: () => Promise<void>;
   toggleWishlistTracker: () => Promise<void>;
+  toggleWishlistAgent: () => Promise<void>;
 
   // ── sibling versions ("centro de control") ───────────────────────────────
   /** Other ItemVersions of the same Item (incl. current, marked isCurrent). */
@@ -446,6 +457,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     collectionName: collectionNameProp,
     wishlistEntryId: wishlistEntryIdProp,
     wishlistTrackerEnabled: wishlistTrackerEnabledProp,
+    wishlistAgentEnabled: wishlistAgentEnabledProp,
     wishlistTargetId: wishlistTargetIdProp,
     wishlistTargetType: wishlistTargetTypeProp,
     onWishlistChanged,
@@ -463,6 +475,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
   const [actionError, setActionError] = useState<string | null>(null);
   const [wishlistEntryIdState, setWishlistEntryIdState] = useState<string | null>(null);
   const [wishlistTrackerEnabledState, setWishlistTrackerEnabledState] = useState(false);
+  const [wishlistAgentEnabledState, setWishlistAgentEnabledState] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [viewerInventoryMenuOpen, setViewerInventoryMenuOpen] = useState(false);
   const [viewerSuggestMenuOpen, setViewerSuggestMenuOpen] = useState(false);
@@ -876,6 +889,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
         if (!cancelled) {
           setWishlistEntryIdState(String(wishlistEntryIdProp));
           setWishlistTrackerEnabledState(Boolean(wishlistTrackerEnabledProp));
+          setWishlistAgentEnabledState(Boolean(wishlistAgentEnabledProp));
         }
         return;
       }
@@ -885,7 +899,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       try {
         const check = await tradingApi.checkWishlistTarget(userId, targetType, targetId);
         if (!check?.inWishlist) {
-          if (!cancelled) { setWishlistEntryIdState(null); setWishlistTrackerEnabledState(false); }
+          if (!cancelled) { setWishlistEntryIdState(null); setWishlistTrackerEnabledState(false); setWishlistAgentEnabledState(false); }
           return;
         }
         const rows = await localFirst<unknown[]>({
@@ -906,15 +920,17 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
         if (!cancelled) {
           setWishlistEntryIdState(entry ? String((entry as { id: unknown }).id) : null);
           setWishlistTrackerEnabledState(Boolean((entry as { trackerEnabled?: boolean })?.trackerEnabled));
+          const ag = entry as { trackerAllowAutoBid?: boolean; trackerAllowAutoPurchase?: boolean; trackerAllowAutoTrade?: boolean } | undefined;
+          setWishlistAgentEnabledState(Boolean(ag?.trackerAllowAutoBid || ag?.trackerAllowAutoPurchase || ag?.trackerAllowAutoTrade));
         }
       } catch {
-        if (!cancelled) { setWishlistEntryIdState(null); setWishlistTrackerEnabledState(false); }
+        if (!cancelled) { setWishlistEntryIdState(null); setWishlistTrackerEnabledState(false); setWishlistAgentEnabledState(false); }
       }
     };
 
     void hydrate();
     return () => { cancelled = true; };
-  }, [visible, isOwned, wishlistEntryIdProp, wishlistTrackerEnabledProp, wishlistTargetIdProp, wishlistTargetTypeProp, item?.id, actorId, user?.id, templateEntityVersionId]);
+  }, [visible, isOwned, wishlistEntryIdProp, wishlistTrackerEnabledProp, wishlistAgentEnabledProp, wishlistTargetIdProp, wishlistTargetTypeProp, item?.id, actorId, user?.id, templateEntityVersionId]);
 
   // ── flush pending text edits on close ────────────────────────────────────
   // Serialize concurrent flushes via a Promise queue so we never silently
@@ -1174,16 +1190,22 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       setIsLoading(true);
       setActionError(null);
       const existing = await tradingApi.checkWishlistTarget(userId, targetType, targetId);
+      let createdId: string | null = null;
       if (!existing?.inWishlist) {
         const created = await tradingApi.addTargetToWishlistEntry(userId, targetType, targetId);
         const wishlistId = (created as { id?: unknown })?.id;
         if (wishlistId) {
-          await tradingApi.updateWishlistTracker(String(wishlistId), userId, { trackerEnabled: true });
-          setWishlistEntryIdState(String(wishlistId));
+          createdId = String(wishlistId);
+          await tradingApi.updateWishlistTracker(createdId, userId, { trackerEnabled: true });
+          setWishlistEntryIdState(createdId);
           setWishlistTrackerEnabledState(true);
         }
       }
-      onWishlistChanged?.();
+      onWishlistChanged?.(
+        createdId
+          ? { kind: 'added', wishlistId: createdId, trackerEnabled: true, agentEnabled: false }
+          : undefined,
+      );
       emitInventoryRefresh('items');
       emitInventoryRefresh('wishlist');
       void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
@@ -1205,7 +1227,7 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
       await tradingApi.removeFromWishlist(entryId, userId);
       setWishlistEntryIdState(null);
       setWishlistTrackerEnabledState(false);
-      onWishlistChanged?.();
+      onWishlistChanged?.({ kind: 'removed', wishlistId: entryId });
       emitInventoryRefresh('wishlist');
       void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
@@ -1220,20 +1242,52 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     const userId = actorId || user?.id;
     const entryId = String(wishlistEntryIdState || '').trim();
     if (!userId || !entryId) { setActionError(t('inspectorMisc.wishlistEntryMissing')); return; }
+    const next = !wishlistTrackerEnabledState;
+    if (next) {
+      const gate = await ensureTokensForActivation(userId, 'advisor', t);
+      if (!gate.ok) return;
+    }
     try {
       setIsLoading(true);
       setActionError(null);
-      const next = !wishlistTrackerEnabledState;
       await tradingApi.updateWishlistTracker(entryId, userId, { trackerEnabled: next });
       setWishlistTrackerEnabledState(next);
-      onWishlistChanged?.();
+      onWishlistChanged?.({ kind: 'updated', wishlistId: entryId, trackerEnabled: next });
       void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistTrackerFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, actorId, user?.id, wishlistEntryIdState, wishlistTrackerEnabledState, onWishlistChanged]);
+  }, [isLoading, actorId, user?.id, wishlistEntryIdState, wishlistTrackerEnabledState, onWishlistChanged, t]);
+
+  const toggleWishlistAgent = useCallback(async () => {
+    if (isLoading) return;
+    const userId = actorId || user?.id;
+    const entryId = String(wishlistEntryIdState || '').trim();
+    if (!userId || !entryId) { setActionError(t('inspectorMisc.wishlistEntryMissing')); return; }
+    const next = !wishlistAgentEnabledState;
+    if (next) {
+      const gate = await ensureTokensForActivation(userId, 'agent', t);
+      if (!gate.ok) return;
+    }
+    try {
+      setIsLoading(true);
+      setActionError(null);
+      await tradingApi.updateWishlistTracker(entryId, userId, {
+        trackerAllowAutoBid: next,
+        trackerAllowAutoPurchase: next,
+        trackerAllowAutoTrade: next,
+      });
+      setWishlistAgentEnabledState(next);
+      onWishlistChanged?.({ kind: 'updated', wishlistId: entryId, agentEnabled: next });
+      void clearLocalSnapshot(`@trading/wishlistEntries:${userId}`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : t('inspectorMisc.wishlistTrackerFailed'));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isLoading, actorId, user?.id, wishlistEntryIdState, wishlistAgentEnabledState, onWishlistChanged, t]);
 
   // ── sibling versions (centro de control) ──────────────────────────────────
   // Loads ALL ItemVersions for the current item plus the user's copies and
@@ -1644,8 +1698,9 @@ export function useItemInspector(input: ItemInspectorInput): ItemInspectorHandle
     templateEditingField, templateEditValue, setTemplateEditValue, startTemplateEdit, commitTemplateSuggestion,
     wishlistEntryId: wishlistEntryIdState,
     wishlistTrackerEnabled: wishlistTrackerEnabledState,
+    wishlistAgentEnabled: wishlistAgentEnabledState,
     isWishlistMode,
-    addToWishlist, removeFromWishlist, toggleWishlistTracker,
+    addToWishlist, removeFromWishlist, toggleWishlistTracker, toggleWishlistAgent,
     siblingVersions, siblingVersionsLoading, siblingVersionPending, toggleSiblingVersionWishlist,
     inventoryImages, localImageUrl, setLocalImageUrl,
     headerMenuOpen, setHeaderMenuOpen,

@@ -7,13 +7,14 @@
  * Props use typed DisplayItem[] — no raw API responses, no readField fallbacks.
  */
 import { useInspectorActions } from '@/common/hooks/useInspectorActions';
-import { WishlistTrackerButton } from '@/components/features/WishlistTracker.button';
+import { WishlistCommerceRow } from '@/components/features/WishlistCommerceRow';
 import { InspectorActionsRow } from '@/components/inspectors/InspectorActionsRow';
 import { TransferFlowSheet } from '@/components/inspectors/TransferFlowSheet';
 import { LinearGradient } from '@/components/ui/AppLinearGradient';
 import { CachedImage } from '@/components/ui/CachedImage';
 import { InspectorImageMorphContent, type MorphSlide } from '@/components/ui/InspectorImageMorphContent';
 import { LocalLoadingOverlay } from '@/components/ui/LocalLoadingOverlay';
+import { CoinStackIcon } from '@/components/ui/icons/CoinStackIcon';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { useI18n } from '@/contexts/I18nContext';
 import { useWiki } from '@/contexts/WikiContext';
@@ -63,6 +64,7 @@ type ItemInspectorProps = {
   collectionName?: string;
   wishlistEntryId?: string | null;
   wishlistTrackerEnabled?: boolean;
+  wishlistAgentEnabled?: boolean;
   wishlistTargetId?: string;
   wishlistTargetType?: 'item' | 'itemVersion' | 'collection';
   onWishlistChanged?: () => void;
@@ -114,6 +116,7 @@ export function ItemInspector({
   collectionName,
   wishlistEntryId,
   wishlistTrackerEnabled,
+  wishlistAgentEnabled,
   wishlistTargetId,
   wishlistTargetType,
   onWishlistChanged,
@@ -150,7 +153,7 @@ export function ItemInspector({
   // ── logic hook ────────────────────────────────────────────────────────────
   const insp = useItemInspector({
     visible, item, copies, selectedCopyId, hydratingCopy, collectionName,
-    wishlistEntryId, wishlistTrackerEnabled, wishlistTargetId, wishlistTargetType,
+    wishlistEntryId, wishlistTrackerEnabled, wishlistAgentEnabled, wishlistTargetId, wishlistTargetType,
     onWishlistChanged, onCopyDeleted, onClose,
   });
 
@@ -298,8 +301,8 @@ export function ItemInspector({
     setEditValue, startEdit, commitEdit, commitEnum,
     templateDrafts, templateEntityVersionId, templateEditingField, templateEditValue,
     setTemplateEditValue, startTemplateEdit, commitTemplateSuggestion,
-    wishlistEntryId: wishlistEntryIdState, wishlistTrackerEnabled: wishlistTrackerEnabledState,
-    addToWishlist, removeFromWishlist, toggleWishlistTracker,
+    wishlistEntryId: wishlistEntryIdState, wishlistTrackerEnabled: wishlistTrackerEnabledState, wishlistAgentEnabled: wishlistAgentEnabledState,
+    addToWishlist, removeFromWishlist, toggleWishlistTracker, toggleWishlistAgent,
     siblingVersions, siblingVersionsLoading, siblingVersionPending, toggleSiblingVersionWishlist,
     inventoryImages, localImageUrl,
     uploadingInventoryImage, uploadingSuggestedImage,
@@ -457,9 +460,30 @@ export function ItemInspector({
   );
 
   const marketActions = [
-    { status: 'ForTrade' as const, label: t('inspectorEnums.marketAction.Trade'), icon: 'swap-horizontal-outline' as const, canActivate: canForTrade },
-    { status: 'ForSale' as const, label: t('inspectorEnums.marketAction.Sale'), icon: 'pricetag-outline' as const, canActivate: canForSale },
-    { status: 'ForAuction' as const, label: t('inspectorEnums.marketAction.Auction'), icon: 'gavel' as const, canActivate: canForAuction },
+    {
+      status: 'ForTrade' as const,
+      label: t('inspectorEnums.marketAction.Trade'),
+      icon: 'swap-horizontal-outline' as const,
+      canActivate: canForTrade,
+      pricingLabel: t('inspectorEnums.marketActionCost.free'),
+      isFree: true,
+    },
+    {
+      status: 'ForSale' as const,
+      label: t('inspectorEnums.marketAction.Sale'),
+      icon: 'pricetag-outline' as const,
+      canActivate: canForSale,
+      pricingLabel: t('inspectorEnums.marketActionCost.publishFrom'),
+      isFree: false,
+    },
+    {
+      status: 'ForAuction' as const,
+      label: t('inspectorEnums.marketAction.Auction'),
+      icon: 'gavel' as const,
+      canActivate: canForAuction,
+      pricingLabel: t('inspectorEnums.marketActionCost.publishFrom'),
+      isFree: false,
+    },
   ];
   const shouldBlockInspectorContent = Boolean(isHydratingCopy || isLoading);
 
@@ -558,6 +582,40 @@ export function ItemInspector({
                     <Text style={[styles.actionButtonText, { color: isActive ? palette.pastelGold : palette.collectorTextMeta }]}>
                       {btn.label}
                     </Text>
+                    <View
+                      style={[
+                        styles.actionCostChip,
+                        {
+                          borderColor: isActive
+                            ? withAlpha(palette.pastelGold, 0.66)
+                            : withAlpha(palette.collectorBorderSoft, 0.55),
+                          backgroundColor: btn.isFree
+                            ? withAlpha(palette.collectorAccent, 0.16)
+                            : withAlpha(palette.collectorSurfaceSoft, 0.6),
+                        },
+                      ]}
+                    >
+                      {btn.isFree ? null : (
+                        <CoinStackIcon
+                          size={10}
+                          color={isActive ? palette.pastelGold : palette.collectorTextMeta}
+                        />
+                      )}
+                      <Text
+                        style={[
+                          styles.actionCostText,
+                          {
+                            color: btn.isFree
+                              ? palette.collectorAccent
+                              : isActive
+                                ? palette.pastelGold
+                                : palette.collectorTextMeta,
+                          },
+                        ]}
+                      >
+                        {btn.pricingLabel}
+                      </Text>
+                    </View>
                   </View>
                 </TouchableOpacity>
               );
@@ -606,18 +664,16 @@ export function ItemInspector({
             </TouchableOpacity>
           )}
           {wishlistEntryIdState ? (
-            <>
-              <View style={[styles.actionButton, { flex: 1 }]}>
-                <WishlistTrackerButton enabled={wishlistTrackerEnabledState} onPress={() => { void toggleWishlistTracker(); }} disabled={isLoading} />
-              </View>
-              <TouchableOpacity
-                style={[styles.actionButton, { flex: 1, backgroundColor: withAlpha(palette.destructive, 0.14), borderColor: withAlpha(palette.destructive, 0.45) }]}
-                onPress={() => { void removeFromWishlist(); }}
+            <View style={{ flex: 1 }}>
+              <WishlistCommerceRow
+                advisorEnabled={wishlistTrackerEnabledState}
+                agentEnabled={wishlistAgentEnabledState}
                 disabled={isLoading}
-              >
-                <Text style={[styles.actionButtonText, { color: palette.destructive }]}>{t('inspectorMisc.wishlistRemove')}</Text>
-              </TouchableOpacity>
-            </>
+                onToggleAdvisor={() => { void toggleWishlistTracker(); }}
+                onToggleAgent={() => { void toggleWishlistAgent(); }}
+                onRemove={() => { void removeFromWishlist(); }}
+              />
+            </View>
           ) : (
             <TouchableOpacity
               style={[styles.actionButton, { flex: 1, backgroundColor: withAlpha(palette.collectorSurfaceSoft, 0.7), borderColor: withAlpha(palette.collectorBorderSoft, 0.5) }]}
@@ -1570,6 +1626,16 @@ const styles = StyleSheet.create({
   actionButton: { flex: 1, borderRadius: 12, borderWidth: 1, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   actionButtonText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
   actionButtonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  actionCostChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  actionCostText: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.2 },
   actionErrorText: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   gateHint: { fontSize: 11, lineHeight: 16, fontStyle: 'italic' },
   checklistBox: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 6 },

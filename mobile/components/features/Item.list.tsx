@@ -7,6 +7,8 @@ import { CachedImage } from '@/components/ui/CachedImage';
 import { Fonts, withAlpha } from '@/constants/globals';
 import { formatItemNumber } from '@/utils/format-item-number';
 import { useThemePalette } from '@/hooks/use-theme-palette';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useEffect, useRef } from 'react';
 import {
     Animated,
@@ -49,6 +51,9 @@ export interface ItemListProps {
   variantsCount?: number;
   isNew?: boolean;
   isTransitioning?: boolean;
+  /** When the item represents a wishlisted target (not owned), render a
+   *  small icon badge in the right block indicating advisor/agent tracking. */
+  wishlistBadge?: 'advisor' | 'agent' | null;
   onSelect?: () => void;
   onLongPress?: (event: GestureResponderEvent) => void;
   delayLongPress?: number;
@@ -76,6 +81,7 @@ export function ItemList({
   isNew = false,
   density = 'md',
   isTransitioning = false,
+  wishlistBadge = null,
   onSelect,
   onLongPress,
   delayLongPress,
@@ -317,6 +323,29 @@ export function ItemList({
               <Text style={[styles.counterBadgeText, { color: palette.collectorAccent, fontSize: counterFontSize }]} numberOfLines={1}>
                 {copiesLabel}
               </Text>
+            </View>
+          ) : null}
+          {!hasCopies && wishlistBadge ? (
+            <View
+              style={[
+                styles.counterBadge,
+                {
+                  minWidth: counterMinWidth,
+                  height: counterHeight,
+                  paddingHorizontal: counterPaddingX,
+                  backgroundColor: withAlpha(palette.uiBadgeBg, 0.9),
+                  borderColor: palette.uiBadgeBorder,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                },
+              ]}
+            >
+              {wishlistBadge === 'agent' ? (
+                <MaterialCommunityIcons name="incognito" size={counterFontSize + 2} color={palette.collectorAccent} />
+              ) : (
+                <Ionicons name="megaphone" size={counterFontSize + 2} color={palette.collectorAccent} />
+              )}
             </View>
           ) : null}
         </View>

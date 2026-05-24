@@ -13,7 +13,18 @@ import { resilientPost } from '../utils/resilient-fetch';
 const GOVERNANCE_URL = process.env.GOVERNANCE_API_URL || 'http://localhost:3005';
 const INVENTORY_API_URL = process.env.INVENTORY_API_URL || 'http://localhost:3012';
 const SYSTEM_API_KEY = process.env.SYSTEM_API_KEY || '';
-const ITEM_VERSION_INCLUDE = {} as const;
+const ITEM_VERSION_INCLUDE = {
+  item: {
+    include: {
+      collection: {
+        include: {
+          publisher: true,
+          collectionTag: true,
+        },
+      },
+    },
+  },
+} as const;
 
 @Injectable()
 export class ItemVersionService {

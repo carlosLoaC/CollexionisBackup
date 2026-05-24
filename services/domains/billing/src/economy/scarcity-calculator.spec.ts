@@ -56,4 +56,48 @@ describe('scarcity-calculator', () => {
   it('returns 0 visibility when lastListedAt is null', () => {
     expect(computeVisibilityRatio(null, policy)).toBe(0);
   });
+
+  it('escala fuerte con rareza (log-rareza): ítem único multiplica scarcity al menos 3× vs ultra-común', () => {
+    const common = computeTokenCost(
+      { rarityScore: 1_000_000, supplyRatio: 0, visibilityRatio: 0, actionType: 'advisor' },
+      policy,
+    );
+    const unique = computeTokenCost(
+      { rarityScore: 1, supplyRatio: 0, visibilityRatio: 0, actionType: 'advisor' },
+      policy,
+    );
+    expect(unique.scarcityMultiplier).toBeGreaterThan(common.scarcityMultiplier);
+    expect(unique.scarcityMultiplier / common.scarcityMultiplier).toBeGreaterThanOrEqual(3);
+    expect(unique.aiTokensConsumed).toBeGreaterThan(common.aiTokensConsumed);
+  });
+
+  it('aplica floor advisor=5 y agent=15 cuando la fórmula da menos', () => {
+    const advisor = computeTokenCost(
+      { rarityScore: 1_000_000, supplyRatio: 1, visibilityRatio: 1, actionType: 'advisor', marketValueUsd: 0.01 },
+      policy,
+    );
+    const agent = computeTokenCost(
+      { rarityScore: 1_000_000, supplyRatio: 1, visibilityRatio: 1, actionType: 'agent', marketValueUsd: 0.01 },
+      policy,
+    );
+    expect(advisor.aiTokensConsumed).toBe(policy.floors.advisorTokens);
+    expect(agent.aiTokensConsumed).toBe(policy.floors.agentTokens);
+    expect(advisor.floorTokensApplied).toBe(true);
+    expect(agent.floorTokensApplied).toBe(true);
+  });
+
+  it('marketValueCap nunca cobra más de 12% (advisor) / 35% (agent) del valor de mercado', () => {
+    const advisor = computeTokenCost(
+      { rarityScore: 1, supplyRatio: 0, visibilityRatio: 0, actionType: 'advisor', marketValueUsd: 1 },
+      policy,
+    );
+    const agent = computeTokenCost(
+      { rarityScore: 1, supplyRatio: 0, visibilityRatio: 0, actionType: 'agent', marketValueUsd: 1 },
+      policy,
+    );
+    expect(advisor.finalCostUsd).toBeLessThanOrEqual(0.12 + 1e-9);
+    expect(agent.finalCostUsd).toBeLessThanOrEqual(0.35 + 1e-9);
+    expect(advisor.capApplied).toBe(true);
+    expect(agent.capApplied).toBe(true);
+  });
 });

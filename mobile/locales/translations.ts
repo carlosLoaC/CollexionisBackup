@@ -206,6 +206,10 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				Sale: 'Venta',
 				Auction: 'Puja',
 			},
+			marketActionCost: {
+				free: 'Gratis',
+				publishFrom: 'Desde 1 crédito',
+			},
 			rarity: {
 				COMMON: 'Común',
 				UNCOMMON: 'Poco común',
@@ -950,6 +954,17 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				response: 'Respuesta del Advisor',
 			},
 		},
+		wishlistCommerce: {
+			advisor: 'Advisor',
+			agent: 'Agente',
+			remove: 'Quitar',
+			insufficientTokensTitle: 'Tokens insuficientes',
+			insufficientTokensBody:
+				'Necesitas {{cost}} tokens para activar este {{kind}}. Tu saldo actual es {{balance}}.',
+			insufficientTokensCta: 'Consigue tokens en Vitrina o en tu plan.',
+			actionAdvisor: 'Advisor',
+			actionAgent: 'Agente',
+		},
 	},
 	en: {
 		inspectorActions: {
@@ -1128,6 +1143,10 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				Trade: 'Trade',
 				Sale: 'Sell',
 				Auction: 'Auction',
+			},
+			marketActionCost: {
+				free: 'Free',
+				publishFrom: 'From 1 credit',
 			},
 			rarity: {
 				COMMON: 'Common',
@@ -1859,6 +1878,17 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				response: 'Advisor Response',
 			},
 		},
+		wishlistCommerce: {
+			advisor: 'Advisor',
+			agent: 'Agent',
+			remove: 'Remove',
+			insufficientTokensTitle: 'Not enough tokens',
+			insufficientTokensBody:
+				'You need {{cost}} tokens to activate this {{kind}}. Your current balance is {{balance}}.',
+			insufficientTokensCta: 'Get tokens in the Store or by upgrading your plan.',
+			actionAdvisor: 'Advisor',
+			actionAgent: 'Agent',
+		},
 	},
 	pt: {
 		inspectorActions: {
@@ -2037,6 +2067,10 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				Trade: 'Troca',
 				Sale: 'Venda',
 				Auction: 'Leilão',
+			},
+			marketActionCost: {
+				free: 'Grátis',
+				publishFrom: 'A partir de 1 crédito',
 			},
 			rarity: {
 				COMMON: 'Comum',
@@ -2767,6 +2801,17 @@ export const translations: Record<SupportedLocale, TranslationTree> = {
 				tokenBalance: '{{count}} tokens disponíveis',
 				response: 'Resposta do Advisor',
 			},
+		},
+		wishlistCommerce: {
+			advisor: 'Advisor',
+			agent: 'Agente',
+			remove: 'Remover',
+			insufficientTokensTitle: 'Tokens insuficientes',
+			insufficientTokensBody:
+				'Você precisa de {{cost}} tokens para ativar este {{kind}}. Seu saldo atual é {{balance}}.',
+			insufficientTokensCta: 'Obtenha tokens na Loja ou atualizando seu plano.',
+			actionAdvisor: 'Advisor',
+			actionAgent: 'Agente',
 		},
 	},
 };

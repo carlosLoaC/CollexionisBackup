@@ -238,6 +238,12 @@ const mapTradingWishlistToModel = (contract: WishlistEntry | unknown): WishlistE
     actorId: toStringOrUndefined(firstDefined(data.actorId, data.ActorId)),
     targetType: String(firstDefined(data.targetType, data.TargetType, 'ITEM')).toUpperCase() as WishlistEntryModel['targetType'],
     targetId: String(firstDefined(data.targetId, data.TargetId, '') || ''),
+    advisorConsumptionLedgerId: toNullableString(
+      firstDefined(data.advisorConsumptionLedgerId, data.AdvisorConsumptionLedgerId),
+    ),
+    agentConsumptionLedgerId: toNullableString(
+      firstDefined(data.agentConsumptionLedgerId, data.AgentConsumptionLedgerId),
+    ),
     notes: toNullableString(firstDefined(data.notes, data.Notes)),
     trackerEnabled: toBoolean(firstDefined(data.trackerEnabled, data.TrackerEnabled), false),
     trackerLastRunAt: toNullableString(firstDefined(data.trackerLastRunAt, data.TrackerLastRunAt)),

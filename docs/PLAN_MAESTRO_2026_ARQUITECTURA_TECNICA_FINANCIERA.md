@@ -276,3 +276,77 @@ Si no hay respuesta clara en los cinco puntos, el cambio no entra.
 - Producto estable en mobile con flujos core confiables.
 - Economia operando sin pay-to-win.
 - Infraestructura sostenible y migrable a planes pagos con flujo de caja propio.
+
+## 10) Metas calibradas de lanzamiento y enganche (vinculantes)
+
+Calibracion basada en datos publicos del mercado coleccionable colombiano y benchmarks LatAm de apps similares. Cada cifra es objetivo medible, no aspiracional.
+
+### 10.1 Captacion de pioneros (90 dias post-lanzamiento)
+
+- Pesimista: 2.000 pioneros verificados. Implica seguir iterando captacion antes de escalar marketing.
+- Medio (objetivo central): 5.000 pioneros verificados. Aporte minimo planeado al modelo.
+- Optimista: 10.000 pioneros verificados. Habilita aceleracion de marketing pago y expansion temprana LatAm.
+
+### 10.2 Conversion a pago
+
+- Suscripcion PLUS objetivo: 5% de pioneros activos mensuales. Minimo aceptable 3%.
+- Suscripcion PRO objetivo: 1% de pioneros activos mensuales. Minimo aceptable 0.5%.
+- Compra de bundles oportunistas: 8% de pioneros activos mensuales. Minimo aceptable 3%.
+
+### 10.3 Volumen marketplace
+
+- Transacciones objetivo: 500 buy-now por mes en regimen normal.
+- Ticket promedio objetivo: 8.000 COP. Tickets medios (10k-50k) son el rango con mayor margen.
+- Comision Collexionis sobre marketplace: 10% (incluye buffer ante cambios de pasarela).
+
+### 10.4 Ingresos mensuales y anuales por escenario
+
+Calculado con 5.000 pioneros, conversion media, sin Mundial-spike:
+
+- Suscripciones PLUS (250 usuarios): 5.000.000 COP/mes.
+- Suscripciones PRO (50 usuarios): 2.000.000 COP/mes.
+- Bundles tokens (400 compras/mes): 1.200.000 COP/mes.
+- Comision marketplace (500 txns x 8k x 10%): 400.000 COP/mes.
+- Total bruto: 8.6M COP/mes.
+- Costos operativos estimados (Wompi + infra + soporte): 1.2M COP/mes.
+- Neto realista: 7.4M COP/mes -> ~88M COP/ano.
+
+Multiplo sobre meta 10M COP: 8.8x en escenario medio, 1.4x en pesimista, 21x en optimista. La meta de 10M deja de ser techo y pasa a ser umbral minimo de exito.
+
+### 10.5 Metricas de retencion y salud del producto
+
+- D1 activacion: 60% minimo (usuario completa onboarding + abre wishlist).
+- D7 retencion: 35% minimo.
+- D30 retencion: 18% minimo.
+- Crash-free sessions: 99.5% minimo.
+- Latencia p95 activacion Asesor/Agente: < 800ms.
+
+### 10.6 Metricas de economia de tokens (closed beta)
+
+- Tiempo medio hasta agotar grant pionero (500 tokens): meta 10-15 dias. Si > 30 dias -> precios demasiado bajos. Si < 5 dias -> demasiado caros, ajustar margen.
+- Distribucion del cobro real por activacion: 60% en piso (5 tk advisor / 15 tk agent), 30% en rango medio, 10% en cap por valor de mercado.
+- Tasa de devolucion (refund tier mistake_cancel <=24h): meta < 10% (mas alto indica friccion de UX, no error real).
+- Conversion paywall al agotar grant: 12% minimo (pionero que llega a 0 tokens compra bundle o PLUS).
+
+### 10.7 Mix de pagos esperado
+
+- Nequi: 55-65% de las transacciones.
+- Bancolombia boton: 15-20%.
+- Daviplata: 8-12%.
+- PSE: 10-15% (solo montos >= 20.000 COP).
+- Tarjeta: 0% (excluida por politica).
+
+### 10.8 Limites antifraude y regulatorios beta
+
+- Maximo 200.000 COP por transaccion marketplace.
+- Maximo 5.000.000 COP acumulados por usuario antes de KYC ampliado.
+- Operacion solo Colombia hasta cierre de closed beta.
+- Payouts a vendedores: manuales en beta, automatizados en Beta-2.
+
+### 10.9 Cadencia de medicion
+
+- Diario: crash-free, latencia, errores.
+- Semanal: activacion, retencion, conversion, GMV, ingresos acumulados.
+- Mensual: revision completa de fees Wompi, ajuste de buffer, recalibracion de precios PLUS/PRO/bundles si retencion D30 baja.
+
+Cualquier desviacion mayor al 30% sostenida por dos semanas activa revision de calibracion del Plan Maestro.

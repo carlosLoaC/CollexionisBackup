@@ -1298,9 +1298,14 @@ export default function PublicShowcaseScreen() {
     );
   }, [formatPriceForGrid, gridCardWidth, gridImageHeight, handleLongPressCard, resolveMarketStatusIcon]);
 
+  // Keep the current surface visible during background refreshes. We only
+  // block with ApiDataTab when there is no deck data to render yet.
+  const hasDeckData = deckItems.length > 0;
+  const shouldBlockWithWelcome = !hasDeckData;
+
   // Global canonical pattern: loading/error/empty resolved by ApiDataTab +
-  // TabWelcome. We only switch welcome source based on public/private mode.
-  if (loading || error || deckItems.length === 0) {
+  // TabWelcome, but only for first-load/empty states.
+  if (shouldBlockWithWelcome) {
     return (
       <ApiDataTab
         title={showcaseWelcomeTabKey}

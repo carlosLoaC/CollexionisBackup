@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Logger, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { resolveRequiredActorIdFromRequest } from '../common/auth-context.util';
+import { serializeBigInt } from '../common/bigint-serializer';
 import { ItemService } from './item.service';
 
 @Controller('wiki/items')
@@ -11,24 +12,24 @@ export class ItemController {
 
   @Get()
   async findAll(@Query('collectionId') collectionId: string) {
-    return this.itemService.findAll(collectionId);
+    return serializeBigInt(await this.itemService.findAll(collectionId));
   }
 
   @Get(':id')
   async findById(@Param('id') id: string) {
-    return this.itemService.findById(id);
+    return serializeBigInt(await this.itemService.findById(id));
   }
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() body: any, @Req() req: Request) {
     const actorId = resolveRequiredActorIdFromRequest(req, this.logger, 'wiki.item.create');
-    return this.itemService.create(body, actorId);
+    return serializeBigInt(await this.itemService.create(body, actorId));
   }
 
   @Patch(':id')
   async update(@Param('id') id: string, @Body() dto: any, @Req() req: Request) {
     const actorId = resolveRequiredActorIdFromRequest(req, this.logger, 'wiki.item.update');
-    return this.itemService.updateWithSuggestionLogic(id, dto, actorId);
+    return serializeBigInt(await this.itemService.updateWithSuggestionLogic(id, dto, actorId));
   }
 }
